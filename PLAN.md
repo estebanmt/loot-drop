@@ -9,7 +9,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 ## Progress
 
 - [x] 1. Project skeleton, git, first Vercel deployment
-- [ ] 2. Database connection and the `loot_drop` schema
+- [x] 2. Database connection and the `loot_drop` schema
 - [ ] 3. Catalogue sync, part 1: games, facets, aliases
 - [ ] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 - [ ] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
