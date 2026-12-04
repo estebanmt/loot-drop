@@ -1,0 +1,491 @@
+# Loot Drop — Implementation Plan
+
+Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`docs/CLAUDE_CODE_PROMPT.md`](docs/CLAUDE_CODE_PROMPT.md) · Reference project: `../game-grid` (read-only).
+
+**How this plan runs:** one step at a time. At the end of each step Claude runs `npm run lint`, `npm run typecheck` and `npm test` (and `npm run test:e2e` once it exists), reports what changed and how to test it locally, then **stops**. After your go-ahead the step is committed to `main` and pushed. Every push deploys to production on Vercel. Steps marked 🎨 **STOP** end with a design lab and wait for your choice; each choice is recorded in `DECISIONS.md`.
+
+---
+
+## Progress
+
+- [x] 1. Project skeleton, git, first Vercel deployment
+- [ ] 2. Database connection and the `loot_drop` schema
+- [ ] 3. Catalogue sync, part 1: games, facets, aliases
+- [ ] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
+- [ ] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
+- [ ] 6. Category engine: facets, templates, names in two languages, pool rules
+- [ ] 7. Puzzle tables, freezing and the sample-puzzle seed
+- [ ] 8. Game API: runs, room timer, answers, search, rate limits
+- [ ] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
+- [ ] 10. 🎨 Design lab: art style — **STOP**
+- [ ] 11. Build the chosen art style
+- [ ] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
+- [ ] 13. Build the room scene, HUD and room transitions
+- [ ] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
+- [ ] 15. Build the chest and item animations
+- [ ] 16. 🎨 Design lab: boss encounter — **STOP**
+- [ ] 17. Build the boss encounter
+- [ ] 18. 🎨 Design lab: result screen and character sheet — **STOP**
+- [ ] 19. Build the result screen, reveal, share and answer reports
+- [ ] 20. 🎨 Design lab: home screen and mode select — **STOP**
+- [ ] 21. Build the home screen, stats modal, language switch and footer
+- [ ] 22. Puzzle generator: candidates for upcoming days
+- [ ] 23. Admin page: approve, reroll, rename, reports
+- [ ] 24. Player data: answer log, blended popularity, day lock, cron
+- [ ] 25. Tuning: simulated runs and boss requirements
+- [ ] 26. Hardening: security, accessibility, performance, error states
+- [ ] 27. Production launch: environment, cron, secrets, launch checklist
+
+---
+
+## Decisions made in Phase 1 (changes to the spec)
+
+These go into `DECISIONS.md` in step 1.
+
+| # | Decision | Spec section affected |
+|---|---|---|
+| D1 | Reference project is `../game-grid`: Next.js 16 (App Router; Loot Drop uses 16.4.6 because 16.3.8 has critical security advisories), React 19.2, TypeScript, Tailwind v4, shadcn/ui (`base-nova`), Drizzle ORM on `postgres`, Neon, npm, `node:test` via `tsx`, ESLint. | §12 |
+| D2 | All Loot Drop tables live in the Postgres schema **`loot_drop`** of the existing Neon production database, with Loot Drop's own migrations table (`loot_drop.__drizzle_migrations`). Nothing in `public` (game-grid) is read or written. Development also uses this production database; there is no separate dev branch. | §12 |
+| D3 | **Loot Drop keeps its own IGDB catalogue** in `loot_drop` instead of reading game-grid's tables, because game-grid only stores games with 5+ ratings (it has 260 of about 390 official N64 games). | §5.4, §12 |
+| D4 | **Catalogue filter:** IGDB main games, standalone expansions, remakes and remasters with a cover and a release date, not tagged homebrew, that meet one of: **(a) complete tier**: an official full release on a console or handheld of generation ≤ 7 within that platform's commercial years; **(b) light tier**: 3+ IGDB ratings. About 37k games, about 120–150 MB. | §5.4 |
+| D5 | **Ports and expanded editions** fold into their parent game (their names become search aliases, their platforms count for the parent). **Remakes and remasters are separate answers** (unlike game-grid). | §5.4 |
+| D6 | Extra IGDB data fetched: **collections**, **release dates per platform and region**, **age ratings**. Not fetched: characters (too sparse in IGDB), supported languages, multiplayer details, time to beat. | §6.1 |
+| D7 | **Popularity prior = option A:** `0.6 · norm(log(1 + Played · 1e6)) + 0.4 · norm(log(1 + total_rating_count))`, each term min–max normalised over the catalogue to [0, 1]. "Played" is IGDB popularity type 4 (the value game-grid also stores). No Visits or Playing. | §5.2 |
+| D8 | **Both modes accept any catalogue game.** Normal's popularity floor (70th percentile) only decides which categories can be chosen (pool-size rules, difficulty), not which answers count. Autocomplete searches the whole catalogue in both modes. | §3, §5.4 |
+| D9 | Hardcore may use **one niche facet** (15–150 games) as well as two combined facets. | §3, §6.1 |
+| D10 | Autocomplete **hides the release year**. Hardcore needs 4+ characters, except **exact alias matches** (e.g. "FF7", "KH2"), which work from 2. Normal: 2+ characters, with covers. | §3, §7 |
+| D11 | Language: **Chilean Spanish (es-CL) by default**, with a switch to English. Category names are generated and stored in both languages. | §6.1, §8 |
+| D12 | No character categories. Collections (series) give sub-series that franchises miss. JRPGs come from the IGDB keyword `jrpg`. | §6.1 |
+| D13 | **Day lock:** approving a puzzle freezes its categories and valid sets. Popularity values and tier cutoffs are snapshotted when the day is **locked** (nightly, before it starts) and never change afterwards. Cutoffs are stored as popularity thresholds, so a game added later through an approved report gets a consistent tier. | §5.5, §6.4 |
+| D14 | The **server owns the room timer**: it records when a room's input becomes active and enforces start + timer + grace. The client's `elapsedMs` is informational. | §7, §10.1 |
+| D15 | Cron runs at **22:00 UTC** to lock tomorrow's puzzle (Vercel Hobby only guarantees the hour), with an on-request fallback that locks the top candidate if a day is still missing. | §6.4, §12 |
+| D16 | Work happens only on `main`; `main` deploys to production. Design labs and dev tools only work under `npm run dev` (`NODE_ENV=development`) and return 404 in every deployed build, so labs are reviewed locally. | §10.2, §11 |
+| D17 | Unreleased games (release date after the puzzle date) are never valid answers. | §5.4 |
+| D18 | End-to-end tests use **Playwright** (game-grid has none). E2E runs use a reserved past date (`2000-01-01`) through the dev date override and clean up after themselves; dates before `LAUNCH_DATE` never count toward stats or observed popularity. | §11 |
+
+| D19 | **Same-name games** in autocomplete: a "Remake" / "Remaster" badge, and the year is shown **only** when two results in the list share the same name. | §7 |
+| D20 | **Non-standalone expansions** (IGDB game type "expansion", e.g. *Blood and Wine*) are included as answers, under the same catalogue filter (D4). | §5.4 |
+
+---
+
+## Architecture overview
+
+```
+loot-drop/
+  docs/                    spec and prompt
+  drizzle/                 migrations for the loot_drop schema only
+  e2e/                     Playwright tests
+  scripts/                 tsx scripts (catalogue, categories, puzzles, tuning), each imports scripts/load-env.ts
+  src/
+    app/                   pages and API routes (App Router)
+      api/                 runs, answer, search, reports, admin, cron, health
+      admin/               password-protected admin pages
+      design-lab/[topic]/  dev-only design labs
+      dev/                 dev-only inspection pages (catalogue, categories, puzzle)
+    components/            ui/ (shadcn), game/, scene/, admin/, design-lab/
+    config/game.ts         every tunable number (timers, thresholds, GS, boss, pool sizes, weights…)
+    db/                    schema.ts (loot_drop tables), index.ts (app client), client.ts (script factory)
+    i18n/                  es-CL and en dictionaries, locale helpers
+    lib/                   igdb/, catalogue/, popularity/, rarity/, categories/, puzzles/, runs/, search/, share/, stats/, admin/, rate-limit/, dev/
+```
+
+Conventions follow game-grid: kebab-case files, camelCase columns mapped to snake_case, logic in `src/lib/<domain>` with `*.test.ts` next to it, API in `src/app/api/**/route.ts`. Code that can be reused (IGDB client, version folding, fuzzy search SQL, category slug lists, player-id storage, share helpers) is **copied and adapted** from game-grid, never imported from it.
+
+**Main tables (`loot_drop` schema):**
+- *Catalogue:* `games`, `game_aliases`, `platforms`, `platform_families`, `companies`, `franchises`, `collections`, `genres`, `themes`, `game_modes`, `player_perspectives`, `game_engines`, `keywords` (curated keywords only), their link tables, `game_platforms` (with the first release date and regions per platform), `game_age_ratings`, `catalogue_sync_runs`
+- *Popularity:* `game_popularity` (prior, observed count and share, blended)
+- *Puzzles:* `puzzles` (mode, date, status: candidate / approved / locked), `puzzle_rooms` (category, names in es-CL and en, frozen valid game ids, popularity snapshot, tier cutoffs)
+- *Play:* `runs`, `run_rooms` (server timer, attempts, result), `guesses`, `answer_reports`, `rate_limits`
+
+**Environment variables** (all documented in `.env.example`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, `CRON_SECRET`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL`. Local values come from game-grid's `.env` (copied, never committed).
+
+---
+
+## Steps
+
+### Step 1 — Project skeleton, git, first Vercel deployment
+
+- **Goal:** an empty Loot Drop app with the same stack and tooling as game-grid, deployed to Vercel, so deployment problems show up on day one.
+- **Touches:** `package.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `postcss.config.mjs`, `components.json`, `.gitignore`, `.env.example`, `AGENTS.md` / `CLAUDE.md` (same Next 16 notice as game-grid), `src/app/{layout,page}.tsx`, `src/app/globals.css`, `src/lib/utils.ts`, `src/lib/env.test.ts`, `DECISIONS.md`, `README.md`, `PLAN.md`.
+- **Work:** create the app with the same versions as game-grid (Next 16.4.6, the patched release of game-grid's 16.3.8; React 19.2.8, Tailwind 4, shadcn base-nova, lucide, sonner) and npm scripts `dev`, `build`, `start`, `lint`, `typecheck`, `test`. Before writing Next code, read the relevant guides in `node_modules/next/dist/docs/`, as game-grid's `AGENTS.md` requires. Placeholder home page: "Loot Drop — próximamente", with an IGDB credit in the footer. `git init`, branch `main`, remote `git@github-personal:estebanmt/loot-drop.git`. Write `DECISIONS.md` with D1–D20.
+- **Run:**
+  ```
+  npm install
+  npm run dev        # http://localhost:3000
+  npm run lint; npm run typecheck; npm test; npm run build
+  ```
+- **You see / test:** the placeholder page locally. After approval, commit and push; Vercel builds, and the production URL shows the same page.
+- **Automated tests:** a trivial `node:test` test, so `npm test` runs.
+- **Done when:** lint, typecheck, test and build pass; the Vercel production deployment is green and serves the page.
+
+### Step 2 — Database connection and the `loot_drop` schema
+
+- **Goal:** Loot Drop connects to Neon and owns a `loot_drop` schema with its own migration history, without touching game-grid's tables.
+- **Touches:** `drizzle.config.ts` (`schemaFilter: ["loot_drop"]`, `migrations: { schema: "loot_drop", table: "__drizzle_migrations" }`, `casing: "snake_case"`), `src/db/{schema,index,client}.ts`, `scripts/load-env.ts`, `drizzle/0000_*.sql`, `src/app/api/health/route.ts`, `.env.example`.
+- **Work:** create the schema with `pgSchema("loot_drop")` and a first small table (`app_meta`). Add `db:generate`, `db:migrate`, `db:studio`. `GET /api/health` returns `{ ok, db: "up", schema: "loot_drop", migrations: n }`. Check that `pg_trgm` (already installed in `public`) can be used from `loot_drop`.
+- **Run:**
+  ```
+  copy ..\game-grid\.env .env      # PowerShell; then keep only the variables Loot Drop uses
+  npm run db:generate
+  npm run db:migrate
+  npm run dev                      # open http://localhost:3000/api/health
+  ```
+- **You see / test:** `/api/health` reports the database up. In Neon (or `npm run db:studio`), `loot_drop` exists and `public` is unchanged (`drizzle.__drizzle_migrations` still has 4 rows). After the push: add `DATABASE_URL` in Vercel if it isn't there, and `/api/health` on the production URL also reports up.
+- **Automated tests:** a unit test for the health payload builder (no DB). A script check, `npm run db:check`, confirms the migrations table lives in `loot_drop`.
+- **Done when:** migrations apply cleanly, game-grid's migration table is untouched, and health is green locally and on Vercel.
+
+### Step 3 — Catalogue sync, part 1: games, facets, aliases
+
+- **Goal:** Loot Drop's own IGDB catalogue with the D4 filter and D5 folding, loadable with a small sample first.
+- **Touches:** `src/lib/igdb/{client,types,mappers}.ts` (adapted from game-grid), `src/lib/catalogue/{filter,platform-eras,fold,keywords}.ts`, `scripts/catalogue/sync.ts`, schema and migration for the catalogue tables, `src/app/dev/catalogue/page.tsx`.
+- **Work:**
+  - `platform-eras.ts`: curated list of consoles and handhelds of generation ≤ 7 with the last year of their commercial life (e.g. N64 → 2002, Saturn → 2000), and merged groups (SNES + Super Famicom + Satellaview).
+  - Filter: complete tier (official full release on a listed platform within its era, release status "Full Release" or empty, not tagged homebrew) **or** light tier (`total_rating_count ≥ 3`); cover and release date required; no unreleased games.
+  - Folding: ports and expanded editions (and editions pointing at a parent through `version_parent`) are not stored as games. Their names become aliases (`source = "version"`) and their platforms are added to the parent with `via_version = true`. Remakes and remasters stay separate, and keep a link to their original.
+  - Facets: platforms, companies (developer / publisher / porting), franchises, genres, themes, game modes, player perspectives, engines, curated keywords (e.g. `jrpg`, `metroidvania`, `roguelike`, `souls-like`), alternative names and localizations, and IGDB "Played" popularity.
+  - Writes only rows that changed (no delete-and-reinsert), to avoid table bloat. Flags: `--full`, `--limit N`, `--dry-run`, `--since`.
+  - Dev page `/dev/catalogue`: game counts per tier and per platform, and a search box that shows a game's facets, aliases and folded versions.
+- **Run:**
+  ```
+  npm run db:generate; npm run db:migrate
+  npm run catalogue:sync -- --limit 500 --dry-run   # prints what would be written
+  npm run catalogue:sync -- --limit 500
+  npm run dev                                       # http://localhost:3000/dev/catalogue
+  ```
+- **You see / test:** a 500-game sample in `/dev/catalogue`. Search "Final Fantasy VII": the PC and PS4 ports appear as aliases or platforms of the 1997 game, and the 2020 *Remake* is its own game.
+- **Automated tests:** filter rules (complete vs light tier, homebrew, unreleased, era cut-off), folding (port chains, cycles, remake kept separate), mappers. Fixtures are recorded IGDB JSON, so tests need no network.
+- **Done when:** the sample sync is correct and re-running it writes 0 changed rows.
+
+### Step 4 — Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
+
+- **Goal:** the full catalogue with the extra data (D6), a storage guard and a weekly refresh.
+- **Touches:** `src/lib/catalogue/{release-dates,collections,age-ratings,size}.ts`, `scripts/catalogue/{sync,size}.ts`, migration, `.github/workflows/catalogue-sync.yml`, `/dev/catalogue` (new panels).
+- **Work:**
+  - Release dates are compacted to one row per game and platform: the first full-release date plus a region bitmask (Japan, North America, Europe, …). This enables "launch titles", "released only in Japan" and "PS2 games of 2004".
+  - Collections: names and memberships, limited to catalogue games (drops fan-hack noise).
+  - Age ratings: ESRB, PEGI and CERO only.
+  - Size guard: the sync aborts when the `loot_drop` schema would exceed `CATALOGUE_MAX_MB` (config, default 250). `npm run db:size` prints the size per table and the whole database's size against the 1 GB limit.
+  - GitHub Action: Mondays 08:00 UTC (two hours after game-grid's sync), plus manual runs with an optional `--full`. It needs repository secrets `DATABASE_URL_UNPOOLED`, `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` (you add them in GitHub; instructions in the README).
+- **Run:**
+  ```
+  npm run catalogue:sync -- --full     # about 5–10 minutes
+  npm run db:size
+  npm run dev                          # http://localhost:3000/dev/catalogue
+  ```
+- **You see / test:** about 37k games. N64 has 380–400 games and Saturn about 950. *Hey You, Pikachu!* is present. `db:size` shows `loot_drop` ≤ 150 MB. A rerun is incremental and fast.
+- **Automated tests:** release-date compaction and region masks, collection filtering, age-rating mapping, the size-guard decision.
+- **Done when:** the full load finishes under the size limit, the N64 count is in range, and the Action file passes a dry run (`workflow_dispatch` once secrets exist; may be deferred to step 27).
+
+### Step 5 — Game config, popularity prior, rarity, GS, boss and share logic
+
+- **Goal:** all scoring rules as pure, unit-tested functions before any UI depends on them.
+- **Touches:** `src/config/game.ts`, `src/lib/popularity/prior.ts`, `src/lib/rarity/tiers.ts`, `src/lib/scoring/{gs,boss}.ts`, `src/lib/runs/rules.ts`, `src/lib/share/share-text.ts`, `scripts/popularity/compute-prior.ts`, `scripts/rarity/report.ts`, migration for `game_popularity`.
+- **Work:**
+  - `config/game.ts` holds every tunable number: timers (30 / 15 s), latency grace, attempts per mode, tier thresholds (Normal 50/30/15/4/1, Hardcore 40/30/20/8/2), GS per tier, boss requirements (150 / 250), autocomplete minimum lengths, pool-size rules, popularity weights (0.6 / 0.4), Normal floor percentile (70), blend constant (200), reset hour, `LAUNCH_DATE`, `CATALOGUE_MAX_MB`.
+  - Prior (D7), with the formula documented in code. `npm run popularity:prior` fills `game_popularity.prior`.
+  - Tiers by popularity share: sort descending, and give each game the tier where the running total **before** it falls, so the first game is always Common. Cutoffs are returned as popularity thresholds (D13). Small sets (1, 2 or 3 games) produce sensible tiers.
+  - GS totals, the boss check, attempt and timer rules (first wrong guess in Normal allows one retry; Hardcore none; deadline = start + timer + grace), item names ("Botas Legendarias de Okami" / "Legendary Boots of Okami"), and share text in both languages.
+  - `npm run rarity:report -- --platform n64 --mode normal`: prints the tier distribution for a platform as a quick sanity check.
+- **Run:**
+  ```
+  npm test
+  npm run popularity:prior
+  npm run rarity:report -- --platform n64 --mode normal
+  ```
+- **You see / test:** the report prints counts per tier for N64, plus example games per tier.
+- **Automated tests:** first game always Common; tiny categories; thresholds by share, not count; cutoffs agree with the walk; GS totals (7×Common = 70, max 700); boss win/loss at the boundary; attempt and timer rules including grace; share text for win and loss in both languages; item-name grammar in Spanish (gender and number agreement) and English.
+- **Done when:** all rule tests pass and every number lives in `config/game.ts`.
+
+### Step 6 — Category engine: facets, templates, names in two languages, pool rules
+
+- **Goal:** turn IGDB facets into categories with natural names in es-CL and en, and measure their valid sets.
+- **Touches:** `src/lib/categories/{facets,membership,templates,names,catalogue-seed,rules}.ts`, `scripts/categories/preview.ts`, `src/app/dev/categories/page.tsx`.
+- **Work:**
+  - Facets: platform, platform group (handhelds, SNES + Super Famicom…), platform family, developer and publisher (company groups such as "Nintendo" = EAD, EPD…, adapted from game-grid's seed), franchise, collection, genre, theme, curated keyword, release year / decade / range, engine, game mode, player perspective, age rating, launch titles, region-only releases, platform + year, exclusives, number of platforms, critic score.
+  - Which versions count per facet: platforms, genres and similar include folded versions; developer, franchise, engine and release year use the game itself.
+  - Templates: Normal uses one facet. Hardcore uses two facets from an allowed list of pairs (e.g. genre × platform, theme × decade, franchise × platform group, developer × decade), or one niche facet (D9).
+  - Names come from typed phrase parts per language (noun phrases and qualifiers), e.g. "RPG japoneses lanzados en Sega Saturn" / "JRPGs released on the Sega Saturn".
+  - Pool rules: Normal needs 40–400 floor-eligible games, 10+ of them in the top popularity quartile of the Normal pool. Hardcore needs 15–150 games in the full catalogue. Keyword and theme categories are rare in Normal.
+  - `npm run categories:preview -- --mode hardcore --sample 30`: names, pool sizes, tier distribution and the top and bottom 3 games.
+- **Run:**
+  ```
+  npm run categories:preview -- --mode normal --sample 30
+  npm run categories:preview -- --mode hardcore --sample 30
+  npm run dev        # http://localhost:3000/dev/categories (filter by facet, switch language)
+  ```
+- **You see / test:** lists of generated categories in both languages with their sizes; you can flag names that read badly.
+- **Automated tests:** name generation per language (articles, plurals, decades), pool-rule acceptance and rejection, version scope per facet (fixture games), allowed hardcore pairs.
+- **Done when:** both modes produce at least 100 valid categories each, names read naturally in both languages, and the spec's example categories that pass the size rules appear.
+
+### Step 7 — Puzzle tables, freezing and the sample-puzzle seed
+
+- **Goal:** a frozen, locked puzzle for today in both modes, so the game can be played without the admin flow (§11).
+- **Touches:** migration for `puzzles` and `puzzle_rooms`, `src/lib/puzzles/{freeze,lock,queries,day}.ts`, `scripts/puzzles/seed.ts`, `src/app/dev/puzzle/page.tsx`.
+- **Work:**
+  - `freeze`: store the category, names in both languages and valid game ids.
+  - `lock`: snapshot popularity, compute tier cutoffs, set status `locked` (D13).
+  - Day helpers: today in UTC with the configurable reset hour; puzzle number = days since `LAUNCH_DATE` + 1.
+  - `npm run seed:sample [-- --date YYYY-MM-DD]` builds 7 fixed rooms per mode from the category engine (e.g. "Juegos de Nintendo 64" … in Normal; two-facet rooms in Hardcore), ordered by difficulty, then freezes and locks them. It refuses to overwrite a date that has runs unless `--force`.
+  - `/dev/puzzle?date=`: rooms, valid-set sizes and tier cutoffs (dev only).
+- **Run:**
+  ```
+  npm run db:generate; npm run db:migrate
+  npm run seed:sample
+  npm run seed:sample -- --date 2000-01-01   # the E2E date (D18)
+  npm run dev                                 # http://localhost:3000/dev/puzzle
+  ```
+- **You see / test:** today's 7 rooms for each mode with sizes growing harder from room 1 to 7, and tier cutoffs per room.
+- **Automated tests:** freeze and lock are immutable afterwards; difficulty order; puzzle numbering and the reset hour; the seed refuses to overwrite played dates.
+- **Done when:** both modes have a locked puzzle today and on 2000-01-01.
+
+### Step 8 — Game API: runs, room timer, answers, search, rate limits
+
+- **Goal:** the server side of a full run, enforcing every rule, with answers never sent to the browser.
+- **Touches:** migration for `runs`, `run_rooms`, `guesses`, `rate_limits`; `src/lib/runs/{service,rules}.ts`, `src/lib/search/search.ts`, `src/lib/rate-limit/*`, `src/lib/dev/date-override.ts`, routes:
+  - `GET /api/puzzle?mode=` → number, room names and slots, timer; no answers
+  - `POST /api/runs` `{ mode, playerId }` → create or resume today's run (one per player, mode and day)
+  - `POST /api/runs/:runId/rooms/:room/start` → records the server start time when the input becomes active
+  - `POST /api/answer` `{ runId, room, gameId, attempt, elapsedMs }` → `{ valid, tier, gs, itemName }` or `{ valid: false, retryAllowed }`
+  - `POST /api/runs/:runId/rooms/:room/timeout` → empty slot (a late answer is also treated as a timeout)
+  - `GET /api/search?q=&mode=` → up to 8 `{ id, name, badge?, coverUrl? }`; no year (D10, Q1)
+  - dev only: `?date=` override and `POST /api/dev/reset-run`
+- **Work:**
+  - The server enforces room order, no reusing a game within a run, attempts per mode, the deadline with grace, and one run per mode per day. Rooms whose deadline passed while the tab was closed become empty.
+  - Search: fuzzy matching over names and aliases (pg_trgm, adapted from game-grid), whole catalogue, same-name versions collapsed, Hardcore minimum 4 characters except exact alias matches from 2. CDN caching per `(q, mode)`, and a best-effort in-memory rate limit.
+  - Production rejects any date other than today.
+- **Run:**
+  ```
+  npm run db:generate; npm run db:migrate
+  npm run dev
+  # Example requests (PowerShell), listed in the step report:
+  # Invoke-RestMethod "http://localhost:3000/api/search?q=zelda&mode=normal"
+  ```
+- **You see / test:** with the requests in the step report you can play a run from the terminal: start a room, answer correctly and wrongly, reuse a game, wait out a timer.
+- **Automated tests:** the rules module (order, reuse, attempts, deadline and grace, lazy expiry), search option parsing and the alias exception, date override disabled in production, response shapes contain no valid-answer data.
+- **Done when:** a full run through the API ends with the right GS and boss outcome, and every invalid action is refused with a clear error.
+
+### Step 9 — Languages and a plain playable game (no art yet) + end-to-end smoke test
+
+- **Goal:** the whole game playable in the browser with plain components, in Spanish and English, before any visual design.
+- **Touches:** `src/i18n/{es-CL,en,index}.ts`, `src/app/page.tsx` (plain home), `src/app/play/[mode]/page.tsx`, `src/components/game/{run-flow,answer-input,inventory-bar,timer,result-plain,stats-modal}.tsx`, `src/lib/plays/storage.ts` (player id, run cache, stats), `src/lib/stats/*`, `playwright.config.ts`, `e2e/smoke.spec.ts`.
+- **Work:**
+  - Typed dictionaries, locale kept in a cookie (default es-CL), `<html lang>` set accordingly.
+  - Home: mode buttons, puzzle number, countdown, and today's result if finished.
+  - Run: room banner, timer (starts when the input appears), autocomplete with debounce and used games greyed out, retry shake in Normal, item text on correct, empty slot on wrong or timeout.
+  - Plain result: GS, boss outcome, share text.
+  - Stats in localStorage per mode.
+  - Dev bar: date override and "reset today's run".
+  - Footer credits IGDB.
+- **Run:**
+  ```
+  npm run dev                      # http://localhost:3000
+  npx playwright install chromium  # first time only
+  npm run test:e2e
+  ```
+- **You see / test:** play a full Normal and a full Hardcore run on today's sample puzzle; switch language; reload mid-run (it resumes); open stats.
+- **Automated tests:** stats calculations (streaks, win %, tier counts), storage helpers. **E2E smoke:** plays one full run on 2000-01-01 and checks the result and share text, then resets the run.
+- **Done when:** both modes are playable start to finish in both languages, and the E2E test passes locally.
+
+### Step 10 — 🎨 Design lab: art style — **STOP**
+
+- **Goal:** compare 4 genuinely different art styles before drawing anything for real.
+- **Touches:** `src/app/design-lab/art-style/page.tsx`, `src/components/design-lab/art-style/*`, a dev-only guard shared by every lab.
+- **Options shown side by side**, each with the adventurer (idle and walking), a closed and open chest, one item per tier with its glow, a room background, a door and the banner:
+  1. Pixel art drawn in code (canvas or CSS grid, crisp scaling)
+  2. Flat vector SVG (clean shapes, soft shadows)
+  3. CSS-only shapes (gradients and pseudo-elements, no images)
+  4. Hand-drawn look (SVG with roughness filters, ink outlines)
+- All original, drawn in code; no external assets unless their licence allows commercial use (credited in the lab).
+- **Run:** `npm run dev` → http://localhost:3000/design-lab/art-style (toggles: walk, open chest, tier glow).
+- **Automated tests:** the lab returns 404 in a production build (E2E against `next build && next start`).
+- **Done when:** you pick a style. The choice and reasons go into `DECISIONS.md`.
+
+### Step 11 — Build the chosen art style
+
+- **Goal:** the real art kit in the chosen style.
+- **Touches:** `src/components/scene/{adventurer,chest,item-icon,room-background,door,banner,boss-placeholder}.tsx`, `CREDITS.md` if any asset is licensed.
+- **Work:** an original adventurer with idle, walk and open-chest poses, chests, 7 slot item icons with tier variants, a room kit, all themable by tier colour. Used in the plain game from step 9 where it fits (inventory icons).
+- **Run:** `npm run dev` → `/design-lab/art-style?kit=1` (kit gallery) and the game.
+- **Automated tests:** component render tests for each tier and slot (no crashes, accessible labels).
+- **Done when:** every asset in the kit exists, looks consistent and scales crisply on mobile and desktop.
+
+### Step 12 — 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
+
+- **Goal:** choose where everything sits in a room on a phone with the keyboard open, and on desktop.
+- **Touches:** `src/app/design-lab/room-layout/page.tsx`, `src/components/design-lab/room-layout/*`.
+- **Options:** 3–4 layouts (e.g. scene on top with input docked above the keyboard; full-bleed scene with an overlay HUD; split panel on desktop; compact "card" room), each showing the banner, chest, door, timer, input and inventory bar. A phone frame simulates the on-screen keyboard (uses the `visualViewport` approach the final build will use).
+- **Run:** `npm run dev` → `/design-lab/room-layout` (toggle device: phone, phone + keyboard, desktop).
+- **Done when:** you pick a layout. Recorded in `DECISIONS.md`.
+
+### Step 13 — Build the room scene, HUD and room transitions
+
+- **Goal:** the real room screen with walk-in, walk-to-chest, walk-out and the next-room transition.
+- **Touches:** `src/components/scene/{room-scene,hud,transition}.tsx`, `src/components/game/run-flow.tsx`.
+- **Work:** the chosen layout; the input stays visible above the keyboard; transitions total ≤ 2.5 s; the timer starts only when the input is active; `prefers-reduced-motion` uses simple fades.
+- **Run:** `npm run dev`; test on a phone through your LAN IP, and in desktop browser device mode.
+- **Automated tests:** E2E smoke still passes; a timing test that the room-to-room sequence stays under the configured limit.
+- **Done when:** a run feels fast on mobile, the input never hides behind the keyboard, and reduced motion works.
+
+### Step 14 — 🎨 Design lab: chest opening and item reveal per tier — **STOP**
+
+- **Goal:** choose how a chest opens and how items appear for each tier, and how failure looks.
+- **Touches:** `src/app/design-lab/chest/page.tsx`, `src/components/design-lab/chest/*`.
+- **Options:** 3–4 animation sets, each with Common → Legendary (Legendary biggest), the item flying to its slot, and both failure variants (rattles and stays locked / opens to dust). Buttons replay each tier and failure.
+- **Run:** `npm run dev` → `/design-lab/chest`.
+- **Done when:** you pick a set. Recorded in `DECISIONS.md`.
+
+### Step 15 — Build the chest and item animations
+
+- **Goal:** the chosen animations in the real game.
+- **Touches:** `src/components/scene/{chest-sequence,item-reveal,fly-to-slot}.tsx`.
+- **Work:** tier-driven effects, reduced-motion fallbacks, kept inside the 2.5 s budget.
+- **Run:** `npm run dev`; the dev bar gains "force tier" to preview each tier in a real room.
+- **Automated tests:** animation-sequence state machine (correct, retry, wrong, timeout) unit-tested.
+- **Done when:** every tier and failure plays correctly in the game, on mobile too.
+
+### Step 16 — 🎨 Design lab: boss encounter — **STOP**
+
+- **Goal:** choose a 2–4 s boss fight whose outcome follows from GS.
+- **Touches:** `src/app/design-lab/boss/page.tsx`, `src/components/design-lab/boss/*`.
+- **Options:** 3–4 encounters (e.g. a gear-vs-boss power bar clash; a turn-based strike exchange; a single dramatic charge; a silhouette duel), each with win and loss versions and a GS slider.
+- **Run:** `npm run dev` → `/design-lab/boss`.
+- **Done when:** you pick one. Recorded in `DECISIONS.md`.
+
+### Step 17 — Build the boss encounter
+
+- **Goal:** the boss room after room 7.
+- **Touches:** `src/components/scene/{boss-room,boss}.tsx`, `run-flow.tsx`.
+- **Work:** the adventurer wears the 7 items found, the GS against the requirement, the outcome animation, then the result screen.
+- **Run:** `npm run dev`; use the dev bar to force a win and a loss.
+- **Automated tests:** E2E smoke covers the boss step; unit test that the animation outcome always matches the server outcome.
+- **Done when:** win and loss both play in 2–4 s and lead to the result screen.
+
+### Step 18 — 🎨 Design lab: result screen and character sheet — **STOP**
+
+- **Goal:** choose how the result, character sheet and reveal look.
+- **Touches:** `src/app/design-lab/result/page.tsx`, `src/components/design-lab/result/*`.
+- **Options:** 3–4 layouts (e.g. RPG character sheet with paper-doll slots; an inventory grid; a loot-receipt scroll; a stacked card per room), each with a win and a loss sample, the reveal per room and the share button.
+- **Run:** `npm run dev` → `/design-lab/result`.
+- **Done when:** you pick one. Recorded in `DECISIONS.md`.
+
+### Step 19 — Build the result screen, reveal, share and answer reports
+
+- **Goal:** the full result screen from §8.
+- **Touches:** `src/components/game/{result-screen,character-sheet,room-reveal,share-button,report-answer}.tsx`, `GET /api/runs/:runId/result`, `POST /api/reports`, migration for `answer_reports`.
+- **Work:**
+  - Character sheet with tier colours and item names; GS, requirement and outcome.
+  - Share: Web Share API on mobile, clipboard as the fallback.
+  - Reveal per room: the player's answer and tier, the 3 most common and 3 of the rarest valid answers (from the frozen popularity order until enough real answers exist; the threshold is in config).
+  - "Creo que era correcta" / "I think this was correct" after a wrong answer, rate-limited.
+  - Countdown to the next puzzle and a link to the other mode.
+- **Run:** `npm run dev`; finish a run; try share on a phone and on desktop; report a wrong answer.
+- **Automated tests:** reveal selection (common vs rarest, with and without real data), the result endpoint refuses unfinished runs, report validation. E2E checks the result screen and copies the share text.
+- **Done when:** everything in §8 works in both languages, and reports reach the database.
+
+### Step 20 — 🎨 Design lab: home screen and mode select — **STOP**
+
+- **Goal:** choose the home screen and the mode picker.
+- **Touches:** `src/app/design-lab/home/page.tsx`, `src/components/design-lab/home/*`.
+- **Options:** 3–4 homes (e.g. dungeon entrance with two doors; a quest board; a title screen with a menu; a map with two paths), each showing the puzzle number, countdown, the finished-today state, the stats button and the language switch.
+- **Run:** `npm run dev` → `/design-lab/home`.
+- **Done when:** you pick one. Recorded in `DECISIONS.md`.
+
+### Step 21 — Build the home screen, stats modal, language switch and footer
+
+- **Goal:** the final home screen and the stats modal (§9).
+- **Touches:** `src/app/page.tsx`, `src/components/game/{home,mode-select,stats-modal,language-switch,site-footer}.tsx`, metadata and Open Graph image.
+- **Run:** `npm run dev`.
+- **Automated tests:** E2E: start from home, pick each mode, see the finished state after a run, open stats, switch language.
+- **Done when:** home and stats match the chosen design on mobile and desktop.
+
+### Step 22 — Puzzle generator: candidates for upcoming days
+
+- **Goal:** generate candidate puzzles for both modes for the next 7 days (§6.4).
+- **Touches:** `src/lib/puzzles/generator.ts`, `scripts/puzzles/generate.ts`.
+- **Work:**
+  - Several candidates per day and mode, seeded by date for reproducibility, ranked by a quality score.
+  - Pool rules, a difficulty arc from room 1 to 7, a variety of facet types, no repeated facet within a run, and a cooldown so categories don't repeat across recent days.
+  - Never touches approved or locked puzzles.
+- **Run:**
+  ```
+  npm run puzzles:generate -- --days 7 --dry-run
+  npm run puzzles:generate -- --days 7
+  npm run dev     # /dev/puzzle?date=… shows candidates
+  ```
+- **Automated tests:** reproducibility for a fixed seed, difficulty arc ordering, cooldown, variety, approved puzzles left alone.
+- **Done when:** 7 days × 2 modes of candidates exist and read well in `/dev/puzzle`.
+
+### Step 23 — Admin page: approve, reroll, rename, reports
+
+- **Goal:** the password-protected review flow.
+- **Touches:** `src/app/admin/*`, `src/app/api/admin/*`, `src/lib/admin/{auth,actions}.ts`.
+- **Work:**
+  - Login with `ADMIN_PASSWORD`; signed, httpOnly session cookie (`ADMIN_SESSION_SECRET`).
+  - Upcoming 7 days per mode: approve a candidate, reroll one room, edit a room name in either language.
+  - Pending answer reports: approve (adds the game to that day's valid set with a tier from the stored cutoffs) or reject.
+  - A small panel with win rate and GS distribution per mode and day, for tuning.
+- **Run:** `npm run dev` → http://localhost:3000/admin
+- **Automated tests:** auth (wrong password, tampered cookie, expiry), reroll keeps the difficulty arc and pool rules, report approval tiering, rename validation.
+- **Done when:** you can approve a week of puzzles and handle a report locally.
+
+### Step 24 — Player data: answer log, blended popularity, day lock, cron
+
+- **Goal:** §5.5 and the nightly job.
+- **Touches:** `src/lib/popularity/blend.ts`, `src/lib/puzzles/lock.ts`, `src/app/api/cron/daily/route.ts`, `vercel.json`.
+- **Work:**
+  - Valid answers are logged (game, category, mode, date; only dates ≥ `LAUNCH_DATE`).
+  - Blending: per-game count `n` and observed share; `effective = w · observed + (1 − w) · prior` with `w = n / (n + 200)`, both normalised to the same scale (formula documented in code).
+  - The cron (22:00 UTC, protected by `CRON_SECRET`):
+    1. recompute blended popularity
+    2. auto-approve tomorrow's top candidate if none is approved
+    3. lock tomorrow (snapshot and cutoffs)
+    4. top up candidates to 7 days ahead
+    5. clean up old rate-limit rows
+  - On-request fallback: if today isn't locked, lock it under an advisory lock.
+- **Run:**
+  ```
+  npm run dev
+  # with CRON_SECRET set in .env:
+  # Invoke-RestMethod http://localhost:3000/api/cron/daily -Headers @{ Authorization = "Bearer $env:CRON_SECRET" }
+  ```
+- **Automated tests:** blend formula (n = 0 gives the prior; large n approaches observed), lock is idempotent and immutable, auto-approve picks the top candidate, the cron refuses requests without the secret.
+- **Done when:** the cron run locally locks tomorrow and reports what it did.
+
+### Step 25 — Tuning: simulated runs and boss requirements
+
+- **Goal:** boss requirements that give roughly a 30–40% win rate (§4).
+- **Touches:** `scripts/tuning/simulate.ts`, `src/config/game.ts`.
+- **Work:** simulate thousands of runs over generated puzzles with simple player models (players who name popular games, players with mixed knowledge, players who time out), report the GS distribution and win rate per mode, and propose new requirement and threshold values. **You approve any change to the numbers.**
+- **Run:** `npm run tuning:simulate -- --days 14 --runs 2000`
+- **Automated tests:** simulator determinism for a fixed seed.
+- **Done when:** you approve the tuned values in `config/game.ts`.
+
+### Step 26 — Hardening: security, accessibility, performance, error states
+
+- **Goal:** ready for real players.
+- **Work:**
+  - Security: check that no response before the result contains valid answers; rate limits on every write endpoint; input validation; security headers.
+  - Accessibility: keyboard play, screen-reader labels, colour contrast with tier symbols, not only colours.
+  - Performance: Lighthouse on mobile, image sizes for covers from the IGDB CDN.
+  - Error and offline states; a "puzzle not available" page; i18n review of every string.
+- **Run:** `npm run build; npm start`, plus Lighthouse in Chrome DevTools.
+- **Automated tests:** E2E for keyboard-only play and an API-leak check; unit tests for validators.
+- **Done when:** Lighthouse mobile performance and accessibility ≥ 90, and the leak check passes.
+
+### Step 27 — Production launch: environment, cron, secrets, launch checklist
+
+- **Goal:** Loot Drop live on Vercel with automation running.
+- **Work and checklist:**
+  - [ ] Vercel production variables: `DATABASE_URL`, `CRON_SECRET`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL` (all marked Sensitive except the public one)
+  - [ ] `LAUNCH_DATE` set in `config/game.ts` (puzzle #1)
+  - [ ] GitHub Action secrets added and one manual catalogue-sync run succeeds
+  - [ ] `vercel.json` cron visible under Vercel → Settings → Cron Jobs; one manual run succeeds and locks tomorrow
+  - [ ] 7 days of puzzles approved in `/admin` for both modes
+  - [ ] Design labs and `/dev/*` return 404 on the production URL; the date override is ignored
+  - [ ] Full Normal and Hardcore runs played on a phone and a desktop, in both languages
+  - [ ] Share text checked in WhatsApp and on X
+  - [ ] `npm run db:size`: whole database comfortably under 1 GB
+  - [ ] IGDB credit in the footer; asset credits present; no ads or payments
+  - [ ] README: setup, scripts, environment, operations (approving puzzles, handling reports, rerunning the sync)
+- **Run:** `npm run build` locally, then push; checks run against the production URL.
+- **Done when:** every checklist item is ticked and puzzle #1 is live.

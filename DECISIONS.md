@@ -1,0 +1,32 @@
+# Decisions
+
+Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md), newest last. Design-lab choices (spec §10.2) are added here as each lab is decided.
+
+## Phase 1 — data and scope (2026-12-04)
+
+| # | Decision | Spec |
+|---|---|---|
+| D1 | Reference project is `../game-grid`: Next.js 16 (App Router; Loot Drop uses 16.4.6 because 16.3.8 has critical security advisories), React 19.2, TypeScript, Tailwind v4, shadcn/ui (`base-nova`), Drizzle ORM on `postgres`, Neon, npm, `node:test` via `tsx`, ESLint. Its code is copied and adapted, never imported. | §12 |
+| D2 | All Loot Drop tables live in the Postgres schema `loot_drop` of the existing Neon production database, with Loot Drop's own migrations table (`loot_drop.__drizzle_migrations`). Nothing in `public` (game-grid) is read or written. Development uses this same database; there is no dev branch. | §12 |
+| D3 | Loot Drop keeps its own IGDB catalogue in `loot_drop`, because game-grid only stores games with 5+ ratings (e.g. 260 of about 390 official N64 games). | §5.4, §12 |
+| D4 | Catalogue filter: IGDB main games, expansions, standalone expansions, remakes and remasters with a cover and a release date, not tagged homebrew, that meet one of: (a) complete tier, an official full release on a console or handheld of generation ≤ 7 within that platform's commercial years; (b) light tier, 3+ IGDB ratings. About 37k games, about 120–150 MB. | §5.4 |
+| D5 | Ports and expanded editions fold into their parent game (names become search aliases, platforms count for the parent). Remakes and remasters are separate answers. | §5.4 |
+| D6 | Extra IGDB data fetched: collections, release dates per platform and region, age ratings. Not fetched: characters (too sparse in IGDB), supported languages, multiplayer details, time to beat. | §6.1 |
+| D7 | Popularity prior: `0.6 · norm(log(1 + Played · 1e6)) + 0.4 · norm(log(1 + total_rating_count))`, each term min–max normalised over the catalogue. "Played" is IGDB popularity type 4. No Visits or Playing. | §5.2 |
+| D8 | Both modes accept any catalogue game. Normal's popularity floor (70th percentile) only decides which categories can be chosen. Autocomplete searches the whole catalogue in both modes. | §3, §5.4 |
+| D9 | Hardcore may use one niche facet (15–150 games) as well as two combined facets. | §3, §6.1 |
+| D10 | Autocomplete hides the release year. Hardcore needs 4+ characters, except exact alias matches (e.g. "FF7"), which work from 2. Normal: 2+ characters, with covers. | §3, §7 |
+| D11 | Chilean Spanish (es-CL) by default, with a switch to English. Category names are generated and stored in both languages. | §6.1, §8 |
+| D12 | No character categories. Collections give sub-series that franchises miss. JRPGs come from the IGDB keyword `jrpg`. | §6.1 |
+| D13 | Approval freezes categories and valid sets; popularity values and tier cutoffs are snapshotted when the day is locked (nightly, before it starts) and never change afterwards. Cutoffs are stored as popularity thresholds. | §5.5, §6.4 |
+| D14 | The server owns the room timer: start is recorded when the input becomes active; the deadline is start + timer + grace. The client's `elapsedMs` is informational. | §7, §10.1 |
+| D15 | Cron at 22:00 UTC locks tomorrow's puzzle, with an on-request fallback that locks the top candidate if a day is still missing. | §6.4, §12 |
+| D16 | Work happens only on `main`, which deploys to production. Design labs and dev tools only work under `npm run dev` and return 404 in deployed builds. | §10.2, §11 |
+| D17 | Unreleased games are never valid answers. | §5.4 |
+| D18 | End-to-end tests use Playwright, on a reserved past date (`2000-01-01`) through the dev date override, cleaning up after themselves. Dates before `LAUNCH_DATE` never count toward stats or observed popularity. | §11 |
+| D19 | Same-name games in autocomplete: a "Remake" / "Remaster" badge, and the year only when two results in the list share the same name. | §7 |
+| D20 | Non-standalone expansions are included as answers, under the same catalogue filter (D4). | §5.4 |
+
+## Design labs
+
+_None decided yet._
