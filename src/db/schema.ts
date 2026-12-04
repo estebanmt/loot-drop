@@ -1,4 +1,18 @@
-import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  primaryKey,
+  real,
+  serial,
+  smallint,
+  text,
+  pgSchema,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 import { DB_SCHEMA } from "./constants";
 
@@ -6,12 +20,242 @@ import { DB_SCHEMA } from "./constants";
 // Every table lives in the `loot_drop` schema; game-grid's `public` tables are never declared here.
 export const lootDrop = pgSchema(DB_SCHEMA);
 
-/** Small key/value table for app-level facts (e.g. when the schema was created). */
+const updatedAt = timestamp({ withTimezone: true })
+  .notNull()
+  .defaultNow()
+  .$onUpdate(() => new Date());
+
+/** Small key/value table for app-level facts. */
 export const appMeta = lootDrop.table("app_meta", {
   key: text().primaryKey(),
   value: text().notNull(),
-  updatedAt: timestamp({ withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  updatedAt,
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Catalogue: Loot Drop's own copy of IGDB data (D3–D6). Primary keys are IGDB ids.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const gameTypeEnum = lootDrop.enum("game_type", [
+  "main_game",
+  "expansion",
+  "standalone_expansion",
+  "remake",
+  "remaster",
+]);
+
+/** Complete: official release on a generation ≤ 7 console or handheld; light: 3+ IGDB ratings (D4). */
+export const catalogueTierEnum = lootDrop.enum("catalogue_tier", ["complete", "light"]);
+
+export const aliasSourceEnum = lootDrop.enum("alias_source", ["alternative_name", "localization", "version"]);
+
+export const syncStatusEnum = lootDrop.enum("sync_status", ["running", "success", "failed"]);
+
+const namedEntity = {
+  id: integer().primaryKey(),
+  name: text().notNull(),
+  slug: text().notNull(),
+};
+
+export const platformFamilies = lootDrop.table("platform_families", namedEntity);
+
+export const platforms = lootDrop.table("platforms", {
+  ...namedEntity,
+  abbreviation: text(),
+  generation: smallint(),
+  /** IGDB platform_type: 1 console, 2 arcade, 3 platform, 4 operating system, 5 portable console, 6 computer. */
+  platformType: smallint(),
+  platformFamilyId: integer().references(() => platformFamilies.id, { onDelete: "set null" }),
+});
+
+export const genres = lootDrop.table("genres", namedEntity);
+export const themes = lootDrop.table("themes", namedEntity);
+export const gameModes = lootDrop.table("game_modes", namedEntity);
+export const playerPerspectives = lootDrop.table("player_perspectives", namedEntity);
+export const franchises = lootDrop.table("franchises", namedEntity);
+export const companies = lootDrop.table("companies", namedEntity);
+export const gameEngines = lootDrop.table("game_engines", namedEntity);
+/** Curated keywords only (`src/lib/catalogue/keywords.ts`). */
+export const keywords = lootDrop.table("keywords", namedEntity);
+
+export const games = lootDrop.table(
+  "games",
+  {
+    id: integer().primaryKey(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    gameType: gameTypeEnum().notNull(),
+    /** Remakes/remasters: their original; expansions: their base game. Not a foreign key. */
+    parentGameId: integer(),
+    coverImageId: text().notNull(),
+    firstReleaseDate: date({ mode: "string" }).notNull(),
+    releaseYear: smallint().notNull(),
+    totalRating: real(),
+    totalRatingCount: integer().notNull().default(0),
+    /** IGDB popularity "Played" (type 4); feeds the popularity prior (D7). */
+    played: real(),
+    tier: catalogueTierEnum().notNull(),
+    igdbUpdatedAt: timestamp({ withTimezone: true }),
+    updatedAt,
+  },
+  (t) => [
+    index("games_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops")),
+    index("games_release_year_idx").on(t.releaseYear),
+  ],
+);
+
+/** Extra searchable names: IGDB alternative names, localizations, and names of folded versions (D5). */
+export const gameAliases = lootDrop.table(
+  "game_aliases",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    source: aliasSourceEnum().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gameId, t.name] }),
+    index("game_aliases_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops")),
+  ],
+);
+
+export const gamePlatforms = lootDrop.table(
+  "game_platforms",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    platformId: integer()
+      .notNull()
+      .references(() => platforms.id, { onDelete: "cascade" }),
+    /** Only a folded port or edition reached this platform. */
+    viaVersion: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.platformId] }), index().on(t.platformId)],
+);
+
+export const gameCompanies = lootDrop.table(
+  "game_companies",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    companyId: integer()
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    developer: boolean().notNull().default(false),
+    publisher: boolean().notNull().default(false),
+    porting: boolean().notNull().default(false),
+    /** The company only worked on a folded port or edition. */
+    viaVersion: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.companyId] }), index().on(t.companyId)],
+);
+
+// Simple many-to-many links, each with the reverse index used by category queries.
+export const gameGenres = lootDrop.table(
+  "game_genres",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    genreId: integer()
+      .notNull()
+      .references(() => genres.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.genreId] }), index().on(t.genreId)],
+);
+
+export const gameThemes = lootDrop.table(
+  "game_themes",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    themeId: integer()
+      .notNull()
+      .references(() => themes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.themeId] }), index().on(t.themeId)],
+);
+
+export const gameGameModes = lootDrop.table(
+  "game_game_modes",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    gameModeId: integer()
+      .notNull()
+      .references(() => gameModes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.gameModeId] }), index().on(t.gameModeId)],
+);
+
+export const gamePlayerPerspectives = lootDrop.table(
+  "game_player_perspectives",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    playerPerspectiveId: integer()
+      .notNull()
+      .references(() => playerPerspectives.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.playerPerspectiveId] }), index().on(t.playerPerspectiveId)],
+);
+
+export const gameFranchises = lootDrop.table(
+  "game_franchises",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    franchiseId: integer()
+      .notNull()
+      .references(() => franchises.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.franchiseId] }), index().on(t.franchiseId)],
+);
+
+export const gameGameEngines = lootDrop.table(
+  "game_game_engines",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    gameEngineId: integer()
+      .notNull()
+      .references(() => gameEngines.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.gameEngineId] }), index().on(t.gameEngineId)],
+);
+
+export const gameKeywords = lootDrop.table(
+  "game_keywords",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    keywordId: integer()
+      .notNull()
+      .references(() => keywords.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.keywordId] }), index().on(t.keywordId)],
+);
+
+export const catalogueSyncRuns = lootDrop.table("catalogue_sync_runs", {
+  id: serial().primaryKey(),
+  status: syncStatusEnum().notNull().default("running"),
+  /** "full" or "sample" (`--limit`). */
+  kind: text().notNull(),
+  startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp({ withTimezone: true }),
+  /** Counts per step: fetched, accepted per tier, rejections, rows written per table, IGDB requests. */
+  stats: jsonb().$type<Record<string, unknown>>(),
+  error: text(),
+});
+
+/** Raw SQL for "name of a table inside loot_drop", for the few hand-written queries. */
+export const qualified = (table: string) => sql.raw(`"${DB_SCHEMA}"."${table}"`);

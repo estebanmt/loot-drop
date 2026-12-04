@@ -26,6 +26,7 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D18 | End-to-end tests use Playwright, on a reserved past date (`2000-01-01`) through the dev date override, cleaning up after themselves. Dates before `LAUNCH_DATE` never count toward stats or observed popularity. | §11 |
 | D19 | Same-name games in autocomplete: a "Remake" / "Remaster" badge, and the year only when two results in the list share the same name. | §7 |
 | D20 | Non-standalone expansions are included as answers, under the same catalogue filter (D4). | §5.4 |
+| D21 | A game's rating count and IGDB "Played" popularity are **summed over its folded versions**, and its critic score is their rating-weighted average. IGDB often puts most ratings on an edition (Final Fantasy VII's international edition has 1,643, the Japanese original it folds into 11). The light-tier threshold uses the same combined count. | §5.2, §5.4 |
 
 ## Design labs
 

@@ -10,7 +10,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 
 - [x] 1. Project skeleton, git, first Vercel deployment
 - [x] 2. Database connection and the `loot_drop` schema
-- [ ] 3. Catalogue sync, part 1: games, facets, aliases
+- [x] 3. Catalogue sync, part 1: games, facets, aliases
 - [ ] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 - [ ] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
 - [ ] 6. Category engine: facets, templates, names in two languages, pool rules
@@ -65,6 +65,7 @@ These go into `DECISIONS.md` in step 1.
 
 | D19 | **Same-name games** in autocomplete: a "Remake" / "Remaster" badge, and the year is shown **only** when two results in the list share the same name. | §7 |
 | D20 | **Non-standalone expansions** (IGDB game type "expansion", e.g. *Blood and Wine*) are included as answers, under the same catalogue filter (D4). | §5.4 |
+| D21 | A game's rating count and IGDB "Played" popularity are **summed over its folded versions**, and its critic score is their rating-weighted average. IGDB often puts most ratings on an edition (Final Fantasy VII's international edition has 1,643, the Japanese original it folds into 11). The light-tier threshold uses the same combined count. | §5.2, §5.4 |
 
 ---
 
@@ -155,6 +156,11 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **You see / test:** a 500-game sample in `/dev/catalogue`. Search "Final Fantasy VII": the PC and PS4 ports appear as aliases or platforms of the 1997 game, and the 2020 *Remake* is its own game.
 - **Automated tests:** filter rules (complete vs light tier, homebrew, unreleased, era cut-off), folding (port chains, cycles, remake kept separate), mappers. Fixtures are recorded IGDB JSON, so tests need no network.
 - **Done when:** the sample sync is correct and re-running it writes 0 changed rows.
+- **Changes made while building it:**
+  - Every run scans IGDB in full (about 300 requests, a few minutes) and writes only changed rows, so `--full` and `--since` were dropped. `--include <ids>` was added, to add specific IGDB games to a sample for spot checks.
+  - Ratings and popularity are summed over folded versions (D21), and a remake's original link follows folds (FF7 Remake → FF7).
+  - Alternative names that are file names (`re2.exe`) are skipped.
+  - The IGDB client also retries network-level failures.
 
 ### Step 4 — Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 
