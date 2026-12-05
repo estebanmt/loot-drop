@@ -21,7 +21,7 @@ npm run dev            # http://localhost:3000
 | Script | |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx) |
+| `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx, `*.test.ts` and `*.test.tsx`) |
 | `npm run test:e2e:prod` | Builds, runs `next start` on port 3200 and checks that the design labs, `/dev/*` pages, the dev reset and the date override don't exist in production |
 | `npm run test:e2e` | Playwright smoke test: one full Normal run on 2000-01-01 in the browser (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
@@ -133,6 +133,14 @@ $run = Invoke-RestMethod "$base/api/runs" -Method Post -ContentType application/
 Invoke-RestMethod "$base/api/runs/$($run.runId)/rooms/1/start" -Method Post -ContentType application/json -Body (@{ playerId = $me } | ConvertTo-Json)
 Invoke-RestMethod "$base/api/answer" -Method Post -ContentType application/json -Body (@{ runId = $run.runId; playerId = $me; room = 1; gameId = $hit.id; attempt = 1 } | ConvertTo-Json) | ConvertTo-Json -Depth 6
 ```
+
+## Pixel-art kit
+
+`src/components/scene/` (PLAN.md step 11, DECISIONS L1): every sprite is a grid of palette letters drawn as crisp SVG rects (`sprite.tsx`), so nothing is an image file and everything scales by whole pixels. Each asset has a standalone component (with an accessible label) and a `…Sprite` group for composing a scene of 112 × 70 sprite pixels (`SCENE`, floor at `FLOOR_Y`):
+
+- `adventurer.tsx` (idle, two-frame walk, open-chest pose; faces either way), `chest.tsx` (closed, open with the tier's light), `item-icon.tsx` (the 7 slots × 5 tiers, plus the empty slot; Epic and Legendary get a bright gem, Legendary twinkles), `room-background.tsx` (bricks, floor, torches, an optional tier-coloured light), `door.tsx` (closed, open), `banner.tsx` (category in Press Start 2P, one line or two balanced lines), `boss-placeholder.tsx`.
+- Motion classes (`scene-bob`, `scene-frame-a/b`, `scene-flicker`, `scene-twinkle`, `scene-float`, `scene-spin`) live in `globals.css` and stop under reduced motion.
+- Gallery: `/design-lab/art-style?kit=1`. The plain game uses the item icons in the inventory, the loot panel and the result. Credits in `CREDITS.md`.
 
 ## Design labs
 

@@ -98,3 +98,24 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-shake { animation: none; outline: 2px solid var(--destructive, #ef4444); }
 }
+
+/* Scene kit (step 11, DECISIONS L1): pixel-art motion. Reduced motion keeps every pose still. */
+.scene-bob { animation: scene-bob 1.6s ease-in-out infinite; }
+@keyframes scene-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.5px); } }
+.scene-frame-a { animation: scene-frame-a 0.4s steps(1) infinite; }
+.scene-frame-b { animation: scene-frame-b 0.4s steps(1) infinite; }
+@keyframes scene-frame-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes scene-frame-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+.scene-flicker { animation: scene-flicker 0.25s steps(2) infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes scene-flicker { from { transform: scaleY(1); } to { transform: scaleY(0.82) scaleX(1.1); } }
+.scene-twinkle { animation: scene-twinkle 1.2s steps(2) infinite; }
+@keyframes scene-twinkle { 0%, 40% { opacity: 1; } 50%, 90% { opacity: 0.2; } }
+.scene-float { animation: scene-float 2.4s ease-in-out infinite; }
+@keyframes scene-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
+.scene-spin { transform-box: fill-box; transform-origin: 50% 50%; animation: scene-spin 9s linear infinite; }
+@keyframes scene-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .scene-bob, .scene-frame-b, .scene-flicker, .scene-twinkle, .scene-float, .scene-spin { animation: none; }
+  .scene-frame-a { animation: none; opacity: 1; }
+  .scene-frame-b { opacity: 0; }
+}

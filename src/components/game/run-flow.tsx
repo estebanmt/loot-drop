@@ -12,6 +12,9 @@ import type { PublicPuzzle, RunView } from "@/lib/runs/views";
 import type { SearchResult } from "@/lib/search/search";
 import type { Locale } from "@/lib/site";
 
+import { ItemIcon } from "@/components/scene/item-icon";
+import type { Slot } from "@/lib/items/names";
+
 import { AnswerInput } from "./answer-input";
 import { InventoryBar } from "./inventory-bar";
 import { ResultPlain } from "./result-plain";
@@ -20,7 +23,7 @@ import { Timer } from "./timer";
 
 /** What the last resolved room showed, until the player moves on. */
 type Outcome =
-  | { kind: "correct"; room: number; tier: Tier; itemName: string; gameName: string; gs: number }
+  | { kind: "correct"; room: number; slot: Slot; tier: Tier; itemName: string; gameName: string; gs: number }
   | { kind: "wrong" | "timeout" | "late"; room: number };
 
 /**
@@ -132,7 +135,7 @@ export function RunFlow({
       const res = await api.answer({ runId: run.runId, playerId, room: current, gameId: game.id, attempt, elapsedMs: Math.round(elapsedMs) });
       accept(res.run, sentAt);
       if (res.valid) {
-        setOutcome({ kind: "correct", room: current, tier: res.tier, itemName: res.itemName[locale], gameName: res.gameName, gs: res.gs });
+        setOutcome({ kind: "correct", room: current, slot: currentView.slot, tier: res.tier, itemName: res.itemName[locale], gameName: res.gameName, gs: res.gs });
       } else if (res.retryAllowed) {
         setNotice(dict.run.retry);
         setShakeKey((k) => k + 1);
@@ -244,6 +247,7 @@ function OutcomePanel({ outcome, locale, dict }: { outcome: Outcome; locale: Loc
     return (
       <div className="rounded-md border p-3 text-center" data-testid="outcome" data-kind="correct" data-tier={outcome.tier}>
         <p className="text-sm text-muted-foreground">{dict.run.correct}</p>
+        <ItemIcon slot={outcome.slot} tier={outcome.tier} glow pixel={5} label={outcome.itemName} className="mx-auto" />
         <p className={`text-lg font-semibold ${TIER_TEXT[outcome.tier]}`}>{outcome.itemName}</p>
         <p className="text-xs text-muted-foreground">
           {tierLabel(outcome.tier, locale)} · +{outcome.gs} GS · {format(dict.run.yourAnswer, { game: outcome.gameName })}

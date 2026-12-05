@@ -10,6 +10,8 @@ import type { RunView } from "@/lib/runs/views";
 import { buildShareText } from "@/lib/share/share-text";
 import type { Locale } from "@/lib/site";
 
+import { ItemIcon } from "@/components/scene/item-icon";
+
 import { Countdown } from "./countdown";
 import { ShareButton } from "./share-button";
 import { TIER_TEXT } from "./tier-style";
@@ -52,7 +54,8 @@ export function ResultPlain({
       </div>
       <ul className="space-y-1 text-sm">
         {run.rooms.map((r) => (
-          <li key={r.room} className="flex gap-2">
+          <li key={r.room} className="flex items-center gap-2">
+            <ItemIcon slot={r.slot} tier={r.tier ?? null} pixel={2} label={r.itemName?.[locale] ?? `${slotLabel(r.slot, locale)}: ${dict.run.empty}`} />
             <span className="w-24 shrink-0 text-muted-foreground">{slotLabel(r.slot, locale)}</span>
             {r.tier && r.itemName ? (
               <span className={TIER_TEXT[r.tier]}>

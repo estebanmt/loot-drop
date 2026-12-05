@@ -24,14 +24,8 @@ export const TIER_ITEMS: Record<Tier, ItemKind> = {
   legendary: "amulet",
 };
 
-/** Tier colours (spec §4: grey, green, blue, purple, orange). */
-export const TIER_COLORS: Record<Tier, { base: string; light: string; dark: string }> = {
-  common: { base: "#a1a1aa", light: "#e4e4e7", dark: "#52525b" },
-  uncommon: { base: "#22c55e", light: "#86efac", dark: "#166534" },
-  rare: { base: "#3b82f6", light: "#93c5fd", dark: "#1e3a8a" },
-  epic: { base: "#a855f7", light: "#d8b4fe", dark: "#581c87" },
-  legendary: { base: "#f97316", light: "#fdba74", dark: "#9a3412" },
-};
+/** Tier colours: the kit's (spec §4: grey, green, blue, purple, orange). */
+export { TIER_COLORS } from "@/components/scene/colors";
 
 /** A soft coloured halo (SVG filter, since CSS filters on SVG children aren't reliable everywhere). */
 export function GlowFilter({ id, color, strength = 1 }: { id: string; color: string; strength?: number }) {

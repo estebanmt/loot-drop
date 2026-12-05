@@ -18,7 +18,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 8. Game API: runs, room timer, answers, search, rate limits
 - [x] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
 - [x] 10. 🎨 Design lab: art style — **STOP**
-- [ ] 11. Build the chosen art style
+- [x] 11. Build the chosen art style
 - [ ] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 - [ ] 13. Build the room scene, HUD and room transitions
 - [ ] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
@@ -368,6 +368,13 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev` → `/design-lab/art-style?kit=1` (kit gallery) and the game.
 - **Automated tests:** component render tests for each tier and slot (no crashes, accessible labels).
 - **Done when:** every asset in the kit exists, looks consistent and scales crisply on mobile and desktop.
+- **Changes made while building it:**
+  - Extra files in `src/components/scene/`: `sprite.tsx` (sprite renderer, standalone pixel SVG, glow filter), `colors.ts` (tier and room palettes), `text.ts` (banner wrapping). Every asset has a standalone component with an accessible label and a `…Sprite` group for composing scenes of 112 × 70 sprite pixels.
+  - The adventurer is the lab's hero, 12 × 14, with idle, walk (two frames) and an open-chest pose (kneeling, arms reaching), facing either way. Items are 10 × 10; the tier sets the metal colours, Epic and Legendary get a bright gem and Legendary adds twinkling sparkles. The empty slot is a faint silhouette.
+  - Banners: one line in Press Start 2P when the name fits, otherwise two balanced lines in a smaller size, with "…" only past that.
+  - Press Start 2P is loaded app-wide from `src/app/fonts.ts` (`--font-pixel`); `CREDITS.md` lists the fonts and states that every sprite is drawn in code.
+  - Motion classes live in `globals.css` (not CSS modules) so the components render under `node:test`; `npm test` now also runs `*.test.tsx`. `scene.test.tsx` renders every slot × tier, the empty slots, each pose, chest, door, room, banner and boss (65 checks).
+  - The plain game shows the item icons in the inventory bar (empty and pending slots as silhouettes), in the loot panel (with glow) and in the result list.
 
 ### Step 12 — 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 
