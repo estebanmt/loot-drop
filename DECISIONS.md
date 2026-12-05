@@ -42,6 +42,14 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 |---|---|---|
 | D25 | **Ties in the tier walk:** games with exactly the same popularity get the same tier, the tier of their **average** share before (as if the walk visited them in every order; for a single game this is just its share before). The block holding the most popular game is always Common. Real categories have large ties: about a third of the Saturn library shares IGDB's minimum "Played" value and no ratings, and giving such a block the tier of its first member emptied the tiers it spans. Cutoffs stay popularity thresholds (D13). | §5.3 |
 
+## Step 6 — categories (2026-12-05)
+
+| # | Decision | Spec |
+|---|---|---|
+| D26 | **Platform facets count only dated platform links** (a first official release date on that platform). IGDB lists some games on platforms they were never released on (GTA and Tomb Raider on the N64), and those links have no date. Folded versions' releases count for the game (D5, D22). | §6.1 |
+| D27 | **Templates.** Normal: one facet, or a genre or theme with a decade ("Horror games released in the 2000s": the spec counts the decade as part of the template). Hardcore: one facet with 15–150 games (D9), one of the listed pairs (genre × platform, theme × decade, franchise × platform group, developer × decade…), or the spec's triple game mode × genre × year range ("Co-op shooters released 2005–2009"). A platform is never paired with a release year or decade: "platform + year" is its own facet and uses the year of the release on that platform. Every part of a combination must cut it (at most 90% of what the other parts give). Of two categories with exactly the same games, the first built is kept. | §6.1, §6.2 |
+| D28 | **New facets:** launch titles (first release on the platform within 14 days of one of its regional launches, and the game at most a year older than the platform), released only in Japan / North America / Europe (every dated release in that region), exclusives and number of platforms (regional variants count once, VR headsets not at all), critic score (10+ ratings), age rating. Age ratings are not paired with platforms: a game's rating may come from another platform's version. | §6.1 |
+
 ## Design labs
 
 _None decided yet._

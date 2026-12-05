@@ -13,7 +13,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 3. Catalogue sync, part 1: games, facets, aliases
 - [x] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 - [x] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
-- [ ] 6. Category engine: facets, templates, names in two languages, pool rules
+- [x] 6. Category engine: facets, templates, names in two languages, pool rules
 - [ ] 7. Puzzle tables, freezing and the sample-puzzle seed
 - [ ] 8. Game API: runs, room timer, answers, search, rate limits
 - [ ] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
@@ -240,6 +240,16 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **You see / test:** lists of generated categories in both languages with their sizes; you can flag names that read badly.
 - **Automated tests:** name generation per language (articles, plurals, decades), pool-rule acceptance and rejection, version scope per facet (fixture games), allowed hardcore pairs.
 - **Done when:** both modes produce at least 100 valid categories each, names read naturally in both languages, and the spec's example categories that pass the size rules appear.
+- **Changes made while building it:**
+  - Extra files in `src/lib/categories/`: `bitset.ts` (game sets as bitsets; a category is an intersection), `snapshot.ts` and `load.ts` (the catalogue read into memory, released games only), `sample.ts` (seeded sampling, template first, then a category), `inspect.ts` (shared by the preview and the dev page). Categories are computed in memory, not stored: step 7 freezes the chosen ones into puzzle rooms.
+  - Platform facets count only dated links (D26). Genres, themes, modes, perspectives and keywords are the game's own: the catalogue stores them that way (step 3), and editions rarely add any.
+  - Normal also allows genre × decade and theme × decade (D27), because the spec's Normal example "Horror games released in the 2000s" has a decade.
+  - Launch titles exclude games more than a year older than the platform (otherwise the Wii's launch list held Virtual Console games such as Super Mario World). Age ratings pair with genres, not platforms (D28). The "Text" perspective is left out (applied loosely in IGDB).
+  - Facet weights for sampling (`GAME_CONFIG.categories.facetWeights`): keyword and theme categories at 0.25 in Normal, 0.6 in Hardcore.
+  - `GAME_CONFIG.modes.hardcore.pool.minFloorEligibleGames` (0 = the spec as written) can require well-known answers in Hardcore; see the open question below.
+  - First run (2026-12-05): 37,888 games, 2,276 facet values with 15+ games, **580 Normal and 10,623 Hardcore categories**. Normal floor 0.2705 (11,394 games), top quartile from 0.4771 (2,849 games). Load 4 s, build 8 s.
+  - The spec's examples: valid as meant: "Nintendo 64 games", "Horror games released in the 2000s", "Games made with Unreal Engine 3" (Normal), "Games developed by Treasure", "Co-op shooters released 2005–2009", "Castlevania games released on handhelds" (Hardcore). "Games developed by FromSoftware" has 29 floor-eligible games (Normal needs 40), so it's Hardcore only. "JRPGs released on the Sega Saturn" has 5 games: IGDB's `jrpg` keyword is on only 389 games.
+  - Open questions: (1) JRPGs: fetch IGDB company countries and count "RPG developed by a Japanese company" too? (2) Hardcore has categories no one could answer (e.g. "Visual novels published by Entergram": 31 games, none floor-eligible); requiring 5 floor-eligible games keeps 8,850 of 10,623. (3) About 10% of dated platform links come 5+ years after the game's release (Virtual Console, re-releases, late ports): Super Mario Bros. 3 is a "Wii U game". They count today.
 
 ### Step 7 — Puzzle tables, freezing and the sample-puzzle seed
 

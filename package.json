@@ -19,7 +19,8 @@
     "db:size": "tsx scripts/db/size.ts",
     "catalogue:sync": "tsx scripts/catalogue/sync.ts",
     "popularity:prior": "tsx scripts/popularity/compute-prior.ts",
-    "rarity:report": "tsx scripts/rarity/report.ts"
+    "rarity:report": "tsx scripts/rarity/report.ts",
+    "categories:preview": "tsx scripts/categories/preview.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

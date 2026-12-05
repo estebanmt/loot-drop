@@ -28,6 +28,7 @@ npm run dev            # http://localhost:3000
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
 | `npm run popularity:prior` | Compute every game's popularity prior into `game_popularity` (`--dry-run` to preview) |
 | `npm run rarity:report -- --platform n64 --mode normal` | Tier distribution of one platform's games, with examples per tier |
+| `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
 
 ## Database
 
@@ -59,6 +60,16 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
 - `src/lib/rarity/tiers.ts`: tiers by share of a category's popularity (spec §5.3, D25), with cutoffs stored as popularity thresholds (D13).
 - `src/lib/scoring/`: Gear Score and the boss check; `src/lib/runs/rules.ts`: attempts and the room deadline (start + timer + grace).
 - `src/lib/items/names.ts`: item names in both languages ("Botas Legendarias de Okami" / "Legendary Boots of Okami"); `src/lib/share/share-text.ts`: the share text.
+
+## Categories
+
+`src/lib/categories/` turns the catalogue into categories (PLAN.md step 6), in memory: `loadSnapshot` reads the catalogue (about 4 s), and `buildCategories` builds every facet value with 15+ games as a set of games, combines them by template and keeps those that pass the pool rules (about 8 s).
+
+- `catalogue-seed.ts`: curated data: platform names and merges (NES + Famicom), platform groups (handhelds, 16-bit…), company groups (Nintendo = Nintendo + EAD, EPD…), keyword and engine groups, platform launch dates, and the phrases of genres, themes, modes, perspectives and keywords in both languages. Single companies, franchises, collections, engines and other platforms come from the catalogue under their IGDB names.
+- `membership.ts`: which data counts per facet (`VERSION_SCOPE`): platforms count folded versions and only dated links (D26); the developer is the game's own; the release year is the game's own first release.
+- `names.ts`: names from phrase parts (head, modifiers, qualifiers), with Spanish gender agreement: "RPG japoneses lanzados en Sega Saturn" / "JRPGs released on the Sega Saturn".
+- `templates.ts` and `rules.ts`: the templates per mode (D27) and the pool rules (Normal 40–400 floor-eligible games with 10+ in the top quartile; Hardcore 15–150 games). A combination must be cut by every part, and categories with exactly the same games are kept once.
+- Dev page: `/dev/categories` (filter by mode, facet and name, switch language, open a category to see its games and tiers).
 
 ### Weekly sync (GitHub Actions)
 

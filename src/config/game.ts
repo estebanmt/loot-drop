@@ -28,6 +28,11 @@ export interface ModeConfig {
     maxGames: number;
     /** Normal only: answers that must sit in the top popularity quartile of the Normal pool. */
     minTopQuartileGames: number;
+    /**
+     * Hardcore only: floor-eligible (well-known) answers a category must have, on top of the spec's rule.
+     * 0 = the spec as written (any 15–150 games, even if none is well known).
+     */
+    minFloorEligibleGames: number;
   };
 }
 
@@ -43,7 +48,7 @@ export const GAME_CONFIG = {
       bossRequirement: 150,
       autocompleteMinChars: 2,
       autocompleteCovers: true,
-      pool: { minGames: 40, maxGames: 400, minTopQuartileGames: 10 },
+      pool: { minGames: 40, maxGames: 400, minTopQuartileGames: 10, minFloorEligibleGames: 0 },
     },
     hardcore: {
       roomTimerSeconds: 15,
@@ -52,7 +57,7 @@ export const GAME_CONFIG = {
       bossRequirement: 250,
       autocompleteMinChars: 4,
       autocompleteCovers: false,
-      pool: { minGames: 15, maxGames: 150, minTopQuartileGames: 0 },
+      pool: { minGames: 15, maxGames: 150, minTopQuartileGames: 0, minFloorEligibleGames: 0 },
     },
   } satisfies Record<string, ModeConfig>,
 
@@ -106,6 +111,45 @@ export const GAME_CONFIG = {
     sizeEstimateMinRows: 10_000,
     /** Size guard: bytes per written row (heap plus indexes) for tables too small to measure. */
     fallbackRowBytes: 200,
+  },
+
+  categories: {
+    /**
+     * Normal's "top popularity quartile" (spec §6.2): floor-eligible games at or above this percentile of the
+     * Normal pool's popularity.
+     */
+    topQuartilePercentile: 75,
+    /**
+     * A combined category must be cut by every part: the combination may hold at most this share of the
+     * games the other parts give on their own (so "Mario games published by Nintendo" is refused).
+     */
+    maxPartOverlap: 0.9,
+    /** A launch title came out on a platform within this many days of one of its regional launches… */
+    launchTitleWindowDays: 14,
+    /**
+     * …and is at most this many days older than the platform's first launch, so re-releases (Super Mario
+     * World on the Wii's Virtual Console) and late ports of old games aren't launch titles.
+     */
+    launchTitleMaxAgeDays: 365,
+    /** Score categories only count games with at least this many IGDB ratings (game and versions). */
+    scoreMinRatings: 10,
+    /** "Score of N or more" categories, and "score below N" ones. */
+    scoreAtLeast: [80, 85, 90],
+    scoreBelow: [50],
+    /** "Released on N or more platforms" categories (platform variants such as NES and Famicom count once). */
+    platformCountAtLeast: [5, 8, 12],
+    /** Length of the year ranges ("2005–2009"), aligned to multiples of it. */
+    rangeYears: 5,
+    /** The first year with year, decade and range categories. */
+    firstYear: 1971,
+    /**
+     * How often each facet kind is picked when categories are sampled (1 when unlisted). Keyword and theme
+     * data is community-edited and less complete, so they are rare, especially in Normal (spec §6.2).
+     */
+    facetWeights: {
+      normal: { keyword: 0.25, theme: 0.25 },
+      hardcore: { keyword: 0.6, theme: 0.6 },
+    } as Record<"normal" | "hardcore", Partial<Record<string, number>>>,
   },
 } as const;
 
