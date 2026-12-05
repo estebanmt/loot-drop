@@ -22,6 +22,7 @@ npm run dev            # http://localhost:3000
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx) |
+| `npm run test:e2e` | Playwright smoke test: one full Normal run on 2000-01-01 in the browser (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
 | `npm run db:size` | Read-only storage report: each `loot_drop` table, the schema total against the size guard, the whole database against Neon's 1 GB |
@@ -94,6 +95,15 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
 3. To test: **Actions** → **Catalogue sync** → **Run workflow** (branch `main`). A run with no IGDB changes writes almost nothing.
 
 The workflow sets `DATABASE_URL` from `DATABASE_URL_UNPOOLED`, as game-grid's does.
+
+## Playing (plain game)
+
+PLAN.md step 9: the whole game with plain components, before any art. `/` shows the puzzle number, the countdown, both modes (with today's result or "continue") and the stats; `/play/normal` and `/play/hardcore` run the day's puzzle. A room's category and timer appear when you enter it; the timer runs on the server's clock (D14). After room 7, the result: GS, the boss outcome, each item and the share text.
+
+- Languages (D11): `src/i18n/{es-CL,en}.ts` (plain strings with `{placeholders}`, typed to the same keys), kept in the `loot-drop-locale` cookie; es-CL by default, `<html lang>` follows it. Category and item names come from the server in both languages.
+- Browser storage (`src/lib/plays/storage.ts`): the anonymous player id, each day's run (so the home page shows it instantly) and each mode's history; the server stays the source of truth and a reload resumes the run, timer included.
+- Stats (`src/lib/stats/stats.ts`, spec §9): played, wins, win %, current and best streak (consecutive days won, D35), best GS, items per tier and empty slots. Dates before launch don't count.
+- Dev bar (only under `npm run dev`): play another day (`?date=`) and reset that day's run.
 
 ## Game API
 

@@ -87,3 +87,14 @@
     @apply font-sans;
   }
 }
+
+/* Plain game (step 9): the input shakes after Normal's first wrong guess. */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.animate-shake { animation: shake 0.35s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake { animation: none; outline: 2px solid var(--destructive, #ef4444); }
+}

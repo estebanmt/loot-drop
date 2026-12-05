@@ -71,6 +71,8 @@ export const GAME_CONFIG = {
     /** Exact alias matches ("FF7", "KH2") answer from this many characters, even in Hardcore (D10). */
     exactAliasMinChars: 2,
     maxResults: 8,
+    /** The input waits this long after the last keystroke before searching. */
+    debounceMs: 200,
   },
 
   popularity: {

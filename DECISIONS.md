@@ -60,6 +60,7 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D32 | **Run requests carry the player id** next to the run id; another player's run answers "not found". Actions the rules refuse (wrong room, a double submission whose `attempt` doesn't follow, the same game twice in a room) answer 409 with a code and **don't cost an attempt**. `POST /api/answer` returns the spec's fields plus `gameName`, `timedOut` and the run's state. | §7 |
 | D33 | **Games may be reused** within a run (changes spec §7): a game that opened one room can open another, and the autocomplete doesn't grey out used games. Only guessing the same game twice in one room is refused. A **late answer is a timeout** even when it's right, judged against the server's start + timer + grace; the room closes when the late request arrives, and so does any room found past its deadline (lazy expiry). In production only today's runs can start rooms. | §3, §7, D14 |
 | D34 | **Rate limits are best effort:** search counts per IP in memory on each server instance (plus CDN caching per `(q, mode)`), the write endpoints count per player (run creation per IP) in `loot_drop.rate_limits`; limits in `GAME_CONFIG.rateLimits`. Search leaves out games not yet released. | §7 |
+| D35 | **Stats streaks count consecutive puzzle days won** (boss defeated); a loss or a missed day ends the streak, and the current streak survives until today's puzzle is played. The browser keeps one history entry per mode and day; dates before `launchDate` never count (D18). | §9 |
 
 ## Design labs
 

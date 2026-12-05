@@ -72,6 +72,8 @@ export interface RunView {
   finished: boolean;
   boss?: BossOutcome;
   rooms: RoomView[];
+  /** The server's clock when the view was built, so the browser can correct its own clock for the timer. */
+  serverNow: string;
 }
 
 export interface StoredRoom extends RoomState {
@@ -86,6 +88,7 @@ export function runView(input: {
   rooms: readonly StoredRoom[];
   gameNames: ReadonlyMap<number, string>;
   boss?: BossOutcome;
+  nowMs?: number;
 }): RunView {
   const { mode, rooms } = input;
   const config = modeConfig(mode);
@@ -132,5 +135,6 @@ export function runView(input: {
     finished: current === null,
     ...(input.boss ? { boss: input.boss } : {}),
     rooms: views,
+    serverNow: new Date(input.nowMs ?? Date.now()).toISOString(),
   };
 }

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 
-import { DEFAULT_LOCALE, SITE_NAME } from "@/lib/site";
+import { LocaleSwitch } from "@/components/game/locale-switch";
+import { SiteFooter } from "@/components/game/site-footer";
+import { dictionary } from "@/i18n";
+import { getLocale } from "@/i18n/server";
+import { SITE_NAME } from "@/lib/site";
 
 import "./globals.css";
 
@@ -9,18 +14,26 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  title: SITE_NAME,
-  description: "Trivia diaria de videojuegos: recorre 7 salas, abre cofres y derrota al jefe.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = dictionary(await getLocale());
+  return { title: SITE_NAME, description: dict.meta.description };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getLocale();
+  const dict = dictionary(locale);
   return (
-    <html
-      lang={DEFAULT_LOCALE}
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
-    >
-      <body className="flex min-h-full flex-col">{children}</body>
+    <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <header className="flex items-center justify-between px-4 py-3">
+          <Link href="/" className="font-semibold tracking-tight">
+            {SITE_NAME}
+          </Link>
+          <LocaleSwitch locale={locale} label={dict.common.language} />
+        </header>
+        {children}
+        <SiteFooter dict={dict} />
+      </body>
     </html>
   );
 }

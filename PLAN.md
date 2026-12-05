@@ -16,7 +16,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 6. Category engine: facets, templates, names in two languages, pool rules
 - [x] 7. Puzzle tables, freezing and the sample-puzzle seed
 - [x] 8. Game API: runs, room timer, answers, search, rate limits
-- [ ] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
+- [x] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
 - [ ] 10. 🎨 Design lab: art style — **STOP**
 - [ ] 11. Build the chosen art style
 - [ ] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
@@ -332,6 +332,13 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **You see / test:** play a full Normal and a full Hardcore run on today's sample puzzle; switch language; reload mid-run (it resumes); open stats.
 - **Automated tests:** stats calculations (streaks, win %, tier counts), storage helpers. **E2E smoke:** plays one full run on 2000-01-01 and checks the result and share text, then resets the run.
 - **Done when:** both modes are playable start to finish in both languages, and the E2E test passes locally.
+- **Changes made while building it:**
+  - Extra files: `src/i18n/server.ts` (reads the locale cookie), `src/lib/plays/api.ts` (browser calls to the API), `src/lib/dev/page-date.ts` (the page's date and the dev override), and components `countdown`, `locale-switch`, `dev-bar`, `home-modes`, `share-button`, `site-footer`, `tier-style` next to the planned ones. `src/lib/stats/stats.ts` holds the calculations.
+  - Dictionaries are plain strings with `{placeholders}` so they can be passed to client components; the language switch writes the cookie and re-renders on the server.
+  - A room is entered with a button; its category, timer and input appear together, and the previous room's loot or empty slot stays on screen until then. The answer input searches from 2 characters in both modes (Hardcore gets exact matches only under 4, D10).
+  - The run state now includes `serverNow`, so the browser timer follows the server's clock.
+  - Streaks are consecutive days won (D35).
+  - Playwright (`@playwright/test`) with `playwright.config.ts` (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change). `e2e/smoke.spec.ts` reads the frozen valid sets from the database only to choose its answers, plays rooms 1–6 with each room's most popular game and room 7 wrong twice, checks the tiers, GS, boss outcome and the share text in both languages, reloads, then resets the run. It passes locally in about 1 minute.
 
 ### Step 10 — 🎨 Design lab: art style — **STOP**
 
