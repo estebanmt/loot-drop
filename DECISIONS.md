@@ -50,6 +50,14 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D27 | **Templates.** Normal: one facet, or a genre or theme with a decade ("Horror games released in the 2000s": the spec counts the decade as part of the template). Hardcore: one facet with 15–150 games (D9), one of the listed pairs (genre × platform, theme × decade, franchise × platform group, developer × decade…), or the spec's triple game mode × genre × year range ("Co-op shooters released 2005–2009"). A platform is never paired with a release year or decade: "platform + year" is its own facet and uses the year of the release on that platform. Every part of a combination must cut it (at most 90% of what the other parts give). Of two categories with exactly the same games, the first built is kept. | §6.1, §6.2 |
 | D28 | **New facets:** launch titles (first release on the platform within 14 days of one of its regional launches, and the game at most a year older than the platform), released only in Japan / North America / Europe (every dated release in that region), exclusives and number of platforms (regional variants count once, VR headsets not at all), critic score (10+ ratings), age rating. Age ratings are not paired with platforms: a game's rating may come from another platform's version. | §6.1 |
 
+## Step 7 — puzzles (2026-12-05)
+
+| # | Decision | Spec |
+|---|---|---|
+| D29 | **Room order:** rooms go from easiest (1) to hardest (7) by their **ease**, the sum of the valid games' popularity, which grows with both the pool size and how well known its games are (spec §6.3). | §6.3 |
+| D30 | **Locked means immutable in the database:** triggers refuse updates to a locked puzzle and to its rooms' category, valid set, popularity snapshot and cutoffs. Room names stay editable for typo fixes. A puzzle can still be deleted (the sample seed's `--force`); runs will refuse that through their foreign key (step 8). | §6.4 |
+| D31 | **Rooms of one run** never repeat a template, a facet value or a name, and share at most half of the smaller room's games (`GAME_CONFIG.puzzles.maxRoomOverlap`), so "Final Fantasy" as a franchise and as a collection never meet. The generator (step 22) uses the same check. | §6.1 |
+
 ## Design labs
 
 _None decided yet._

@@ -12,6 +12,7 @@ import {
   text,
   pgSchema,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 import { DB_SCHEMA } from "./constants";
@@ -315,3 +316,70 @@ export const catalogueSyncRuns = lootDrop.table("catalogue_sync_runs", {
 
 /** Raw SQL for "name of a table inside loot_drop", for the few hand-written queries. */
 export const qualified = (table: string) => sql.raw(`"${DB_SCHEMA}"."${table}"`);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Puzzles (spec §6.4, D13)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const puzzleModeEnum = lootDrop.enum("puzzle_mode", ["normal", "hardcore"]);
+
+/**
+ * candidate: generated, not chosen (step 22); approved: chosen, categories and valid sets frozen;
+ * locked: popularity snapshot and tier cutoffs stored, ready to play (D13). Locked puzzles never change:
+ * a trigger (migration 0005) refuses updates to them and to their rooms, except the room names.
+ */
+export const puzzleStatusEnum = lootDrop.enum("puzzle_status", ["candidate", "approved", "locked"]);
+
+export const puzzles = lootDrop.table(
+  "puzzles",
+  {
+    id: serial().primaryKey(),
+    /** The day it's played (YYYY-MM-DD, starting at `GAME_CONFIG.day.resetHourUtc`). */
+    date: date({ mode: "string" }).notNull(),
+    mode: puzzleModeEnum().notNull(),
+    status: puzzleStatusEnum().notNull().default("candidate"),
+    /** "sample" (seed script), "generator" (step 22) or "auto" (auto-approved fallback). */
+    source: text().notNull(),
+    /** Generator ranking (higher is better); null for sample puzzles. */
+    score: real(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    approvedAt: timestamp({ withTimezone: true }),
+    lockedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    // At most one chosen puzzle per day and mode; candidates are unlimited.
+    uniqueIndex("puzzles_one_chosen_per_day")
+      .on(t.date, t.mode)
+      .where(sql`${t.status} in ('approved', 'locked')`),
+    index().on(t.date, t.mode),
+  ],
+);
+
+export const puzzleRooms = lootDrop.table(
+  "puzzle_rooms",
+  {
+    puzzleId: integer()
+      .notNull()
+      .references(() => puzzles.id, { onDelete: "cascade" }),
+    /** 1–7, easiest first (spec §6.3). */
+    room: smallint().notNull(),
+    /** Category engine key, e.g. "keyword:jrpg+platform:saturn". */
+    categoryKey: text().notNull(),
+    templateId: text().notNull(),
+    nameEsCl: text().notNull(),
+    nameEn: text().notNull(),
+    /** Frozen at approval: every catalogue game released by the puzzle's date that fits (D8, D17), ascending. */
+    validGameIds: integer().array().notNull(),
+    /** Pool sizes at freezing: valid games, floor-eligible ones, top-quartile ones. */
+    totalGames: integer().notNull(),
+    eligibleGames: integer().notNull(),
+    topQuartileGames: integer().notNull(),
+    /** Sum of the valid games' popularity at freezing; rooms are ordered by it, highest (easiest) first. */
+    ease: real().notNull(),
+    /** Snapshotted at lock: each valid game's popularity, in `validGameIds` order (D13). */
+    popularity: real().array(),
+    /** Snapshotted at lock: the lowest popularity of each tier (`src/lib/rarity/tiers.ts`). */
+    cutoffs: jsonb().$type<{ common: number; uncommon: number; rare: number; epic: number }>(),
+  },
+  (t) => [primaryKey({ columns: [t.puzzleId, t.room] })],
+);

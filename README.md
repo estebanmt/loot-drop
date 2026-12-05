@@ -28,6 +28,7 @@ npm run dev            # http://localhost:3000
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
 | `npm run popularity:prior` | Compute every game's popularity prior into `game_popularity` (`--dry-run` to preview) |
 | `npm run rarity:report -- --platform n64 --mode normal` | Tier distribution of one platform's games, with examples per tier |
+| `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` |
 | `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
 
 ## Database
@@ -70,6 +71,16 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
 - `names.ts`: names from phrase parts (head, modifiers, qualifiers), with Spanish gender agreement: "RPG japoneses lanzados en Sega Saturn" / "JRPGs released on the Sega Saturn".
 - `templates.ts` and `rules.ts`: the templates per mode (D27) and the pool rules (Normal 40–400 floor-eligible games with 10+ in the top quartile; Hardcore 15–150 games). A combination must be cut by every part, and categories with exactly the same games are kept once.
 - Dev page: `/dev/categories` (filter by mode, facet and name, switch language, open a category to see its games and tiers).
+
+## Puzzles
+
+`src/lib/puzzles/` (PLAN.md step 7). A puzzle is one day and mode: `candidate` (generated, step 22), `approved` (chosen; its rooms are **frozen**: category, names in both languages, every valid game id) and `locked` (each room's popularity snapshot and tier cutoffs stored, D13). A day has at most one approved or locked puzzle per mode. A database trigger refuses any change to a locked puzzle except room names.
+
+- `day.ts`: the puzzle day at an instant (reset at `GAME_CONFIG.day.resetHourUtc`) and the puzzle number (launch day is #1).
+- `freeze.ts` / `lock.ts`: rooms ordered from easiest to hardest by the sum of their valid games' popularity (spec §6.3); cutoffs from `assignTiers`.
+- `sample.ts`: the sample puzzle's rooms: the spec's examples when valid on the date, then sampled categories. A run never repeats a template, a facet value or a name, and two rooms share at most half of the smaller one's games.
+- Valid sets hold the games released by the puzzle's date (D17), so 2000-01-01 (the E2E date) is built from the 1999 catalogue.
+- Dev page: `/dev/puzzle?date=YYYY-MM-DD`.
 
 ### Weekly sync (GitHub Actions)
 

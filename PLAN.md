@@ -14,7 +14,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 - [x] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
 - [x] 6. Category engine: facets, templates, names in two languages, pool rules
-- [ ] 7. Puzzle tables, freezing and the sample-puzzle seed
+- [x] 7. Puzzle tables, freezing and the sample-puzzle seed
 - [ ] 8. Game API: runs, room timer, answers, search, rate limits
 - [ ] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
 - [ ] 10. 🎨 Design lab: art style — **STOP**
@@ -271,6 +271,12 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **You see / test:** today's 7 rooms for each mode with sizes growing harder from room 1 to 7, and tier cutoffs per room.
 - **Automated tests:** freeze and lock are immutable afterwards; difficulty order; puzzle numbering and the reset hour; the seed refuses to overwrite played dates.
 - **Done when:** both modes have a locked puzzle today and on 2000-01-01.
+- **Changes made while building it:**
+  - Tables `puzzles` (date, mode, status, source, score, timestamps; at most one approved or locked puzzle per day and mode) and `puzzle_rooms` (category key and template, names in both languages, `valid_game_ids int[]`, pool sizes, ease; `popularity real[]` and `cutoffs jsonb` filled at lock). Migration `0005_puzzle_immutability` adds the triggers that keep locked puzzles unchanged (D30).
+  - Extra file `src/lib/puzzles/sample.ts` (the sample run: preferred categories, then sampled ones, under the run rules of D31); `day.ts`, `freeze.ts`, `lock.ts`, `queries.ts` as planned.
+  - Valid sets are built from the catalogue as of the puzzle's date (D17): 2000-01-01 uses games released by then, with its own popularity floor.
+  - Until step 8 creates `runs`, `puzzleHasRuns` reports no runs (it checks whether the table exists); step 8 makes it a plain query.
+  - First seed (2026-12-05, puzzle #5): Normal from Capcom (366 games, ease 127.5) to Final Fantasy (132 games, ease 46.7); Hardcore from metroidvanias of the 2010s (115 games) to Treasure (32 games). 2000-01-01 (puzzle #−9830) has locked puzzles in both modes.
 
 ### Step 8 — Game API: runs, room timer, answers, search, rate limits
 

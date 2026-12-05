@@ -29,6 +29,20 @@
       "when": 1796440381937,
       "tag": "0003_game_popularity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796444329798,
+      "tag": "0004_puzzles",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796444350649,
+      "tag": "0005_puzzle_immutability",
+      "breakpoints": true
     }
   ]
 }

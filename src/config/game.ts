@@ -113,6 +113,14 @@ export const GAME_CONFIG = {
     fallbackRowBytes: 200,
   },
 
+  puzzles: {
+    /**
+     * Two rooms of one run may share at most this share of the smaller room's games (so "Final Fantasy" as a
+     * franchise and as a collection never meet in one run).
+     */
+    maxRoomOverlap: 0.5,
+  },
+
   categories: {
     /**
      * Normal's "top popularity quartile" (spec §6.2): floor-eligible games at or above this percentile of the
