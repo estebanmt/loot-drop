@@ -11,7 +11,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 1. Project skeleton, git, first Vercel deployment
 - [x] 2. Database connection and the `loot_drop` schema
 - [x] 3. Catalogue sync, part 1: games, facets, aliases
-- [ ] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
+- [x] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
 - [ ] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
 - [ ] 6. Category engine: facets, templates, names in two languages, pool rules
 - [ ] 7. Puzzle tables, freezing and the sample-puzzle seed
@@ -170,24 +170,35 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   - Release dates are compacted to one row per game and platform: the first full-release date plus a region bitmask (Japan, North America, Europe, …). This enables "launch titles", "released only in Japan" and "PS2 games of 2004".
   - Collections: names and memberships, limited to catalogue games (drops fan-hack noise).
   - Age ratings: ESRB, PEGI and CERO only.
-  - Size guard: the sync aborts when the `loot_drop` schema would exceed `CATALOGUE_MAX_MB` (config, default 250). `npm run db:size` prints the size per table and the whole database's size against the 1 GB limit.
-  - GitHub Action: Mondays 08:00 UTC (two hours after game-grid's sync), plus manual runs with an optional `--full`. It needs repository secrets `DATABASE_URL_UNPOOLED`, `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` (you add them in GitHub; instructions in the README).
+  - Size guard: the sync aborts when the `loot_drop` schema would exceed `GAME_CONFIG.catalogue.maxSchemaMb` (default 250). `npm run db:size` prints the size per table and the whole database's size against the 1 GB limit.
+  - GitHub Action: Mondays 08:00 UTC (two hours after game-grid's sync), plus manual runs. It needs repository secrets `DATABASE_URL_UNPOOLED`, `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` (you add them in GitHub; instructions in the README).
 - **Run:**
   ```
-  npm run catalogue:sync -- --full     # about 5–10 minutes
+  npm run db:migrate
+  npm run catalogue:sync -- --dry-run  # about 7 minutes; prints the plan and the size guard's projection
+  npm run catalogue:sync               # full load (writes only what changed)
   npm run db:size
   npm run dev                          # http://localhost:3000/dev/catalogue
   ```
 - **You see / test:** about 37k games. N64 has 380–400 games and Saturn about 950. *Hey You, Pikachu!* is present. `db:size` shows `loot_drop` ≤ 150 MB. A rerun is incremental and fast.
 - **Automated tests:** release-date compaction and region masks, collection filtering, age-rating mapping, the size-guard decision.
 - **Done when:** the full load finishes under the size limit, the N64 count is in range, and the Action file passes a dry run (`workflow_dispatch` once secrets exist; may be deferred to step 27).
+- **Changes made while building it:**
+  - Release dates of a game **and its folded versions** count on every platform, not only on platforms that versions bring in (D22): Final Fantasy VII's NA and EU PlayStation releases are filed under its international edition.
+  - Age ratings use IGDB's current schema (`organization` + `rating_category`); the sync fetches `age_rating_categories` instead of hard-coding ids. One rating per board, game's own first, strictest wins (D23).
+  - Collections need at least 2 catalogue games (`minCollectionGames`, D24).
+  - The store is split into `planCatalogue` (read and diff) and `writeCatalogue` (one transaction), so the size guard decides between them. The guard counts inserted and updated rows as growth, measures bytes per row on tables with 10,000+ rows and uses a 200-byte fallback below that (config).
+  - The weekly Action has no `--full` input (every run is full since step 3); it runs `db:migrate` before the sync and prints `db:size` after.
+  - The root-fetch rounds remember ids IGDB doesn't return (19 deleted or hidden parents) instead of asking for them three times.
+  - First full load (2026-12-04): 37,884 games (complete 25,834, light 12,050), 13,272 folded versions, 63,874 aliases, 99,976 platform links (95,187 dated), 3,843 collections (18,280 links), 38,884 age ratings. 562 s, 285 IGDB requests, 522 MB peak memory. `loot_drop` 68.7 MB (the guard projected 115 MB); whole database 251 MB of 1 GB. A rerun minutes later wrote 16 rows in 263 s.
+  - Library check: N64 409 links, of which **379** have a dated official release within the era; Saturn 958 / 936; PlayStation 3,573 / 3,544. The extra links are IGDB `platforms` entries without any release on that platform (e.g. *Grand Theft Auto* and *Tomb Raider* list N64). Step 6 should count a platform only when the link has a first release date.
 
 ### Step 5 — Game config, popularity prior, rarity, GS, boss and share logic
 
 - **Goal:** all scoring rules as pure, unit-tested functions before any UI depends on them.
 - **Touches:** `src/config/game.ts`, `src/lib/popularity/prior.ts`, `src/lib/rarity/tiers.ts`, `src/lib/scoring/{gs,boss}.ts`, `src/lib/runs/rules.ts`, `src/lib/share/share-text.ts`, `scripts/popularity/compute-prior.ts`, `scripts/rarity/report.ts`, migration for `game_popularity`.
 - **Work:**
-  - `config/game.ts` holds every tunable number: timers (30 / 15 s), latency grace, attempts per mode, tier thresholds (Normal 50/30/15/4/1, Hardcore 40/30/20/8/2), GS per tier, boss requirements (150 / 250), autocomplete minimum lengths, pool-size rules, popularity weights (0.6 / 0.4), Normal floor percentile (70), blend constant (200), reset hour, `LAUNCH_DATE`, `CATALOGUE_MAX_MB`.
+  - `config/game.ts` holds every tunable number: timers (30 / 15 s), latency grace, attempts per mode, tier thresholds (Normal 50/30/15/4/1, Hardcore 40/30/20/8/2), GS per tier, boss requirements (150 / 250), autocomplete minimum lengths, pool-size rules, popularity weights (0.6 / 0.4), Normal floor percentile (70), blend constant (200), reset hour, `LAUNCH_DATE` (the catalogue's `maxSchemaMb` is already there from step 4).
   - Prior (D7), with the formula documented in code. `npm run popularity:prior` fills `game_popularity.prior`.
   - Tiers by popularity share: sort descending, and give each game the tier where the running total **before** it falls, so the first game is always Common. Cutoffs are returned as popularity thresholds (D13). Small sets (1, 2 or 3 games) produce sensible tiers.
   - GS totals, the boss check, attempt and timer rules (first wrong guess in Normal allows one retry; Hardcore none; deadline = start + timer + grace), item names ("Botas Legendarias de Okami" / "Legendary Boots of Okami"), and share text in both languages.

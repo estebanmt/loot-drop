@@ -73,9 +73,3 @@ export const COMPLETE_TIER_PLATFORMS: Readonly<Record<string, { endYear: number 
   psp: { endYear: 2016 },
 };
 
-/** IGDB release_date_statuses that count as an official release. Absent status (most older data) counts too. */
-export const OFFICIAL_RELEASE_STATUSES: ReadonlySet<number> = new Set([
-  6, // Full Release
-  4, // Offline (released, later delisted)
-  34, // Advanced Access (released to pre-order buyers)
-]);

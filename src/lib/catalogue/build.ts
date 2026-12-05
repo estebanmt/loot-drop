@@ -10,8 +10,11 @@ import {
   type CatalogueTier,
   type FilterContext,
 } from "./filter";
+import { mapAgeRatings, type AgeRatingCategory, type AgeRatingRow } from "./age-ratings";
+import { filterCollectionLinks } from "./collections";
 import { groupVersionsByRoot } from "./fold";
 import { toCatalogueGameType, type CatalogueGameType } from "./game-types";
+import { compactReleases, NO_RELEASE, type PlatformRelease } from "./release-dates";
 
 export interface GameRow {
   id: number;
@@ -39,7 +42,7 @@ export interface AliasRow {
   name: string;
   source: AliasSource;
 }
-export interface PlatformLink {
+export interface PlatformLink extends PlatformRelease {
   gameId: number;
   platformId: number;
   /** Only a folded port or edition was released on this platform, not the game itself. */
@@ -69,6 +72,9 @@ export interface DesiredCatalogue {
   franchises: Pair[];
   gameEngines: Pair[];
   keywords: Pair[];
+  /** Collections (series) with at least `minCollectionGames` catalogue games. */
+  collections: Pair[];
+  ageRatings: AgeRatingRow[];
   /** Ids of every folded version, so their popularity can be fetched and added to their game's. */
   versionIds: number[];
   report: BuildReport;
@@ -93,6 +99,10 @@ export interface BuildInput {
   allowedKeywordIds: ReadonlySet<number>;
   /** IGDB "Played" popularity by game id, for games and versions alike. */
   played: ReadonlyMap<number, number>;
+  /** IGDB `age_rating_categories` by id, resolved to organization names. None: no age ratings. */
+  ageRatingCategories?: ReadonlyMap<number, AgeRatingCategory>;
+  /** Collections with fewer catalogue games are dropped (`GAME_CONFIG.catalogue.minCollectionGames`). */
+  minCollectionGames?: number;
 }
 
 const toIsoDate = (unixSeconds: number) => new Date(unixSeconds * 1000).toISOString().slice(0, 10);
@@ -109,7 +119,15 @@ const PARENT_LINK_TYPES: ReadonlySet<CatalogueGameType> = new Set([
 ]);
 
 /** Turns fetched IGDB games into the catalogue's rows: filter (D4), fold versions (D5), map facets. */
-export function buildCatalogue({ candidates, versions, ctx, allowedKeywordIds, played }: BuildInput): DesiredCatalogue {
+export function buildCatalogue({
+  candidates,
+  versions,
+  ctx,
+  allowedKeywordIds,
+  played,
+  ageRatingCategories = new Map(),
+  minCollectionGames = 1,
+}: BuildInput): DesiredCatalogue {
   const unique = new Map(candidates.map((g) => [g.id, g]));
   const usableVersions = versions.filter((v) => !isHomebrew(v, ctx));
   const versionsByRoot = groupVersionsByRoot(usableVersions, unique.values());
@@ -129,6 +147,8 @@ export function buildCatalogue({ candidates, versions, ctx, allowedKeywordIds, p
     franchises: [],
     gameEngines: [],
     keywords: [],
+    collections: [],
+    ageRatings: [],
     versionIds: [],
     report: { candidates: unique.size, complete: 0, light: 0, rejected: {}, foldedVersions: 0 },
   };
@@ -151,10 +171,19 @@ export function buildCatalogue({ candidates, versions, ctx, allowedKeywordIds, p
     out.report[tier]++;
     out.report.foldedVersions += folded.length;
     out.versionIds.push(...folded.map((v) => v.id));
-    addGame(out, game, folded, tier, allowedKeywordIds, played, rootOf);
+    addGame(out, game, folded, tier, { allowedKeywordIds, played, rootOf, ageRatingCategories, now: ctx.now });
   }
 
+  out.collections = filterCollectionLinks(out.collections, minCollectionGames);
   return out;
+}
+
+interface AddGameContext {
+  allowedKeywordIds: ReadonlySet<number>;
+  played: ReadonlyMap<number, number>;
+  rootOf: ReadonlyMap<number, number>;
+  ageRatingCategories: ReadonlyMap<number, AgeRatingCategory>;
+  now: number;
 }
 
 function addGame(
@@ -162,9 +191,7 @@ function addGame(
   game: IgdbGame,
   folded: readonly IgdbGame[],
   tier: CatalogueTier,
-  allowedKeywordIds: ReadonlySet<number>,
-  played: ReadonlyMap<number, number>,
-  rootOf: ReadonlyMap<number, number>,
+  { allowedKeywordIds, played, rootOf, ageRatingCategories, now }: AddGameContext,
 ) {
   const gameId = game.id;
   const parent = game.parent_game === undefined ? null : (rootOf.get(game.parent_game) ?? game.parent_game);
@@ -187,14 +214,20 @@ function addGame(
     igdbUpdatedAt: game.updated_at ? new Date(game.updated_at * 1000) : null,
   });
 
-  // Platforms: the game's own, plus those only its folded versions reached.
+  // Platforms: the game's own, plus those only its folded versions reached, each with its first official
+  // release and regions (from the game and its versions together, see `compactReleases`).
+  const releases = compactReleases([game, ...folded], now);
+  const link = (platformId: number, viaVersion: boolean): PlatformLink => ({
+    gameId,
+    platformId,
+    viaVersion,
+    ...(releases.get(platformId) ?? NO_RELEASE),
+  });
   const platforms = new Map<number, PlatformLink>();
-  for (const platformId of uniq(game.platforms ?? [])) {
-    platforms.set(platformId, { gameId, platformId, viaVersion: false });
-  }
+  for (const platformId of uniq(game.platforms ?? [])) platforms.set(platformId, link(platformId, false));
   for (const version of folded) {
     for (const platformId of uniq(version.platforms ?? [])) {
-      if (!platforms.has(platformId)) platforms.set(platformId, { gameId, platformId, viaVersion: true });
+      if (!platforms.has(platformId)) platforms.set(platformId, link(platformId, true));
     }
   }
   out.platforms.push(...platforms.values());
@@ -238,6 +271,8 @@ function addGame(
   out.franchises.push(...pairs([game.franchise, ...(game.franchises ?? [])]));
   out.gameEngines.push(...pairs(game.game_engines ?? []));
   out.keywords.push(...pairs((game.keywords ?? []).filter((id) => allowedKeywordIds.has(id))));
+  out.collections.push(...pairs(game.collections ?? []));
+  out.ageRatings.push(...mapAgeRatings(game, folded, ageRatingCategories));
 
   out.aliases.push(...collectAliases(game, folded));
 }

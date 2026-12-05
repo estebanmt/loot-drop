@@ -30,6 +30,7 @@ export interface IgdbReleaseDate {
   date?: number;
   /** IGDB release_date_statuses id (6 = Full Release, 5 = Cancelled, …); absent on most older data. */
   status?: number;
+  /** IGDB release_date_regions id (1 Europe, 2 North America, 5 Japan, 8 Worldwide, …). */
   release_region?: number;
 }
 
@@ -60,6 +61,22 @@ export interface IgdbGame {
   alternative_names?: { id: number; name?: string }[];
   game_localizations?: { id: number; name?: string }[];
   release_dates?: IgdbReleaseDate[];
+  /** IGDB collections (series) the game belongs to. */
+  collections?: number[];
+  age_ratings?: IgdbAgeRating[];
+}
+
+/** Current IGDB schema: ids into `age_rating_organizations` and `age_rating_categories`. */
+export interface IgdbAgeRating {
+  id: number;
+  organization?: number;
+  rating_category?: number;
+}
+
+export interface IgdbAgeRatingCategory {
+  id: number;
+  rating: string;
+  organization: number;
 }
 
 export interface IgdbPopularityPrimitive {

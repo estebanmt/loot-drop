@@ -1,0 +1,47 @@
+# Weekly refresh of Loot Drop's IGDB catalogue (PLAN.md step 4), outside Vercel so the run (several minutes)
+# isn't bound by function timeouts. Two hours after game-grid's own IGDB sync (Mondays 06:00 UTC).
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   DATABASE_URL_UNPOOLED, IGDB_CLIENT_ID, IGDB_CLIENT_SECRET
+name: Catalogue sync
+
+on:
+  schedule:
+    - cron: "0 8 * * 1" # Mondays 08:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: catalogue-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Scripts and drizzle-kit use the direct (non-pooled) connection.
+      DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+      IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # The sync writes tables that a newly pushed migration may have created or changed.
+      - name: Apply loot_drop migrations
+        run: npm run db:migrate
+
+      # Writes only changed rows; aborts before writing if the size guard would be exceeded.
+      - name: Sync the catalogue from IGDB
+        run: npm run catalogue:sync
+
+      - name: Storage report
+        if: always()
+        run: npm run db:size

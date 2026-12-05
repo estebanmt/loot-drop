@@ -7,27 +7,36 @@ import { eq } from "drizzle-orm";
 import { GAME_CONFIG } from "../../src/config/game";
 import { createDb } from "../../src/db/client";
 import { catalogueSyncRuns } from "../../src/db/schema";
+import { isAgeRatingOrganization, type AgeRatingCategory } from "../../src/lib/catalogue/age-ratings";
 import { buildCatalogue, unknownRootsToFetch } from "../../src/lib/catalogue/build";
 import type { FilterContext } from "../../src/lib/catalogue/filter";
 import { CATALOGUE_GAME_TYPE_IDS, isVersion, VERSION_GAME_TYPE_IDS } from "../../src/lib/catalogue/game-types";
 import { CURATED_KEYWORD_SLUGS, HOMEBREW_KEYWORD_SLUG } from "../../src/lib/catalogue/keywords";
 import { COMPLETE_TIER_PLATFORMS } from "../../src/lib/catalogue/platform-eras";
+import { checkSizeGuard, formatMb, TABLE_SIZES_SQL, toMb, toTableSizes } from "../../src/lib/catalogue/size";
 import {
-  applyCatalogue,
   createCatalogueClient,
+  planCatalogue,
+  writeCatalogue,
   type NamedRow,
   type PlatformRow,
   type ReferenceData,
 } from "../../src/lib/catalogue/store";
 import { fetchByIds, igdbQuery, igdbRequestCount, paginateById } from "../../src/lib/igdb/client";
-import type { IgdbGame, IgdbNamedEntity, IgdbPlatform, IgdbPopularityPrimitive } from "../../src/lib/igdb/types";
+import type {
+  IgdbAgeRatingCategory,
+  IgdbGame,
+  IgdbNamedEntity,
+  IgdbPlatform,
+  IgdbPopularityPrimitive,
+} from "../../src/lib/igdb/types";
 
 // Builds Loot Drop's own IGDB catalogue in the loot_drop schema (PLAN.md steps 3–4, D3–D6).
 // Every run scans IGDB in full (a few hundred requests) and writes only the rows that changed.
 //
 //   npm run catalogue:sync                       full sync
 //   npm run catalogue:sync -- --limit 500        sample: at most 500 candidates per query, no pruning
-//   npm run catalogue:sync -- --dry-run          report what would change without writing
+//   npm run catalogue:sync -- --dry-run          report what would change (and the size guard's verdict) without writing
 //   npm run catalogue:sync -- --limit 500 --include 427,880   sample plus specific IGDB games (spot checks)
 
 const { values: args } = parseArgs({
@@ -64,6 +73,8 @@ const COMMON_FIELDS = [
   "game_localizations.name",
   "total_rating",
   "total_rating_count",
+  // Versions' releases and age ratings count for the game they fold into.
+  "age_ratings.rating_category",
   ...RELEASE_FIELDS,
 ];
 const GAME_FIELDS = [
@@ -80,6 +91,7 @@ const GAME_FIELDS = [
   "franchise",
   "franchises",
   "game_engines",
+  "collections",
 ].join(",");
 const VERSION_FIELDS = COMMON_FIELDS.join(",");
 
@@ -91,6 +103,8 @@ async function fetchAll<T extends { id: number }>(endpoint: string, fields: stri
   }
   return rows;
 }
+
+const roundMb = (bytes: number) => Math.round(toMb(bytes) * 10) / 10;
 
 const named = (rows: IgdbNamedEntity[]): NamedRow[] =>
   rows.map((r) => ({ id: r.id, name: r.name.trim(), slug: r.slug ?? String(r.id) }));
@@ -127,6 +141,20 @@ async function main() {
     const curatedKeywords = keywordRows.filter((k) => k.slug !== HOMEBREW_KEYWORD_SLUG);
     const missingKeywords = CURATED_KEYWORD_SLUGS.filter((s) => !curatedKeywords.some((k) => k.slug === s));
     if (missingKeywords.length) log(`curated keywords not in IGDB (skipped): ${missingKeywords.join(", ")}`);
+
+    // Age ratings: IGDB category id → organization name and rating label (D6: ESRB, PEGI, CERO).
+    const organizations = await igdbQuery<IgdbNamedEntity>("age_rating_organizations", "fields name; limit 500;");
+    const keptOrganizations = new Map(
+      organizations.filter((o) => isAgeRatingOrganization(o.name)).map((o) => [o.id, o.name]),
+    );
+    if (keptOrganizations.size !== 3) throw new Error(`Expected ESRB, PEGI and CERO in IGDB, got ${[...keptOrganizations.values()].join(", ")}`);
+    const ageRatingCategories = new Map<number, AgeRatingCategory>();
+    for (const c of await igdbQuery<IgdbAgeRatingCategory>(
+      "age_rating_categories",
+      `fields rating,organization; where organization = (${[...keptOrganizations.keys()].join(",")}); limit 500;`,
+    )) {
+      ageRatingCategories.set(c.id, { organization: keptOrganizations.get(c.organization)!, rating: c.rating });
+    }
 
     const ctx: FilterContext = {
       eraEndYearByPlatform,
@@ -170,14 +198,22 @@ async function main() {
 
     // Originals that weren't fetched but whose versions could put them in the catalogue. Samples only
     // chase the originals of --include'd versions, to stay small.
+    // IGDB doesn't return some parents (deleted or hidden ids); those are asked for once only.
     const includeSet = new Set(include);
+    const unavailable = new Set<number>();
     for (let round = 1; round <= 3; round++) {
       const chase = [...versionMap.values()].filter((v) => !limit || includeSet.has(v.id));
-      const missing = unknownRootsToFetch([...candidates.values()], chase, ctx);
+      const missing = unknownRootsToFetch([...candidates.values()], chase, ctx).filter((id) => !unavailable.has(id));
       if (!missing.length) break;
       const fetched = await fetchByIds<IgdbGame>("games", GAME_FIELDS, missing);
       for (const g of fetched) (isVersion(g) ? versionMap : candidates).set(g.id, g);
-      log(`round ${round}: fetched ${fetched.length} originals of folded versions`);
+      const returned = new Set(fetched.map((g) => g.id));
+      const notReturned = missing.filter((id) => !returned.has(id));
+      for (const id of notReturned) unavailable.add(id);
+      log(
+        `round ${round}: fetched ${fetched.length} originals of folded versions` +
+          (notReturned.length ? `; IGDB has no game ${notReturned.slice(0, 20).join(", ")}${notReturned.length > 20 ? "…" : ""}` : ""),
+      );
     }
 
     // ── Build ──────────────────────────────────────────────────────────────
@@ -186,6 +222,8 @@ async function main() {
       versions: [...versionMap.values()],
       ctx,
       allowedKeywordIds: new Set(curatedKeywords.map((k) => k.id)),
+      ageRatingCategories,
+      minCollectionGames: GAME_CONFIG.catalogue.minCollectionGames,
     };
     // First pass decides the catalogue and its folded versions; "Played" is then fetched for both and
     // summed per game in the second pass (D7).
@@ -217,6 +255,7 @@ async function main() {
     );
     const franchises = await fetchByIds<IgdbNamedEntity>("franchises", "name,slug", used(desired.franchises));
     const engines = await fetchByIds<IgdbNamedEntity>("game_engines", "name,slug", used(desired.gameEngines));
+    const collections = await fetchByIds<IgdbNamedEntity>("collections", "name,slug", used(desired.collections));
     const refs: ReferenceData = {
       platformFamilies: named(families),
       platforms: platforms.map(
@@ -236,6 +275,7 @@ async function main() {
       companies: named(companies),
       gameEngines: named(engines),
       keywords: named(curatedKeywords),
+      collections: named(collections),
     };
 
     // Drop links to anything IGDB no longer returns (deleted entities), so foreign keys hold.
@@ -254,6 +294,7 @@ async function main() {
     filterPairs("franchises", has(refs.franchises));
     filterPairs("gameEngines", has(refs.gameEngines));
     filterPairs("keywords", has(refs.keywords));
+    filterPairs("collections", has(refs.collections));
     const knownPlatforms = has(refs.platforms);
     const knownCompanies = has(refs.companies);
     desired.platforms = desired.platforms.filter((p) => knownPlatforms.has(p.platformId));
@@ -265,25 +306,65 @@ async function main() {
       `catalogue: ${desired.games.length} games (complete ${r.complete}, light ${r.light}), ` +
         `${r.foldedVersions} versions folded, ${desired.aliases.length} aliases; rejected ${JSON.stringify(r.rejected)}`,
     );
+    const dated = desired.platforms.filter((p) => p.firstReleaseDate !== null).length;
+    log(
+      `platform links: ${desired.platforms.length} (${dated} with a first release date); ` +
+        `collections: ${refs.collections.length} with ${desired.collections.length} links; ` +
+        `age ratings: ${desired.ageRatings.length}`,
+    );
 
-    // ── Write ──────────────────────────────────────────────────────────────
-    const tables = await applyCatalogue(sql, desired, refs, { prune: !limit, dryRun });
+    // ── Plan, size guard, write ────────────────────────────────────────────
+    const plan = await planCatalogue(sql, desired, refs, { prune: !limit });
+    const tables = plan.stats;
     const changed = Object.entries(tables)
       .filter(([, s]) => s.insert || s.update || s.remove)
       .map(([name, s]) => `${name} +${s.insert} ~${s.update} -${s.remove}`);
-    log(`${dryRun ? "would write" : "wrote"}: ${changed.join(", ") || "nothing (already up to date)"}`);
+    log(`${dryRun ? "would write" : "writing"}: ${changed.join(", ") || "nothing (already up to date)"}`);
+
+    const guard = checkSizeGuard(toTableSizes(await sql.unsafe(TABLE_SIZES_SQL)), tables, {
+      maxSchemaMb: GAME_CONFIG.catalogue.maxSchemaMb,
+      minRowsForEstimate: GAME_CONFIG.catalogue.sizeEstimateMinRows,
+      fallbackRowBytes: GAME_CONFIG.catalogue.fallbackRowBytes,
+    });
+    const top = guard.tables
+      .slice(0, 5)
+      .map((t) => `${t.table} +${formatMb(t.growthBytes)}`)
+      .join(", ");
+    log(
+      `size guard: loot_drop ${formatMb(guard.currentBytes)} now, projected ${formatMb(guard.projectedBytes)} ` +
+        `(limit ${formatMb(guard.limitBytes)})${top ? `; largest growth: ${top}` : ""}`,
+    );
+    if (!guard.ok) {
+      const message = `size guard: projected ${formatMb(guard.projectedBytes)} exceeds GAME_CONFIG.catalogue.maxSchemaMb (${formatMb(guard.limitBytes)})`;
+      if (!dryRun) throw new Error(`${message}; nothing was written`);
+      log(`${message}; a real run would abort before writing`);
+    }
+
+    let afterBytes: number | undefined;
+    if (!dryRun) {
+      await writeCatalogue(sql, plan);
+      afterBytes = toTableSizes(await sql.unsafe(TABLE_SIZES_SQL)).reduce((sum, t) => sum + t.bytes, 0);
+      log(`written; loot_drop is now ${formatMb(afterBytes)} (projected ${formatMb(guard.projectedBytes)})`);
+    }
 
     const stats = {
       igdbRequests: igdbRequestCount(),
       seconds: Math.round((Date.now() - startedAt) / 1000),
+      peakMemoryMb: Math.round(process.resourceUsage().maxRSS / 1024),
       candidates: r.candidates,
       complete: r.complete,
       light: r.light,
       rejected: r.rejected,
       foldedVersions: r.foldedVersions,
+      sizeGuard: {
+        beforeMb: roundMb(guard.currentBytes),
+        projectedMb: roundMb(guard.projectedBytes),
+        afterMb: afterBytes === undefined ? null : roundMb(afterBytes),
+        limitMb: GAME_CONFIG.catalogue.maxSchemaMb,
+      },
       tables,
     };
-    log(`done in ${stats.seconds}s with ${stats.igdbRequests} IGDB requests`);
+    log(`done in ${stats.seconds}s with ${stats.igdbRequests} IGDB requests, peak memory ${stats.peakMemoryMb} MB`);
     if (run) {
       await db
         .update(catalogueSyncRuns)

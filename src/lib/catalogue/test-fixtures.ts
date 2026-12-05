@@ -18,12 +18,26 @@ export const ctx: FilterContext = {
   now: at(2026, 337), // 2026-12-04
 };
 
-export const release = (platform: number, year: number, status?: number): IgdbReleaseDate => ({
+/** An IGDB release on `platform`, dated day 100 of `year` (+ `days`), optionally with status and region. */
+export const release = (
+  platform: number,
+  year: number,
+  status?: number,
+  region?: number,
+  days = 0,
+): IgdbReleaseDate => ({
   id: platform * 10_000 + year,
   platform,
-  date: at(year, 100),
+  date: at(year, 100 + days),
   status,
+  release_region: region,
 });
+
+/** IGDB release_date_regions ids. */
+export const EU = 1;
+export const NA = 2;
+export const JP = 5;
+export const WW = 8;
 
 let nextId = 1000;
 /** A catalogue-ready main game unless overridden. */

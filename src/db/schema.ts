@@ -51,6 +51,9 @@ export const aliasSourceEnum = lootDrop.enum("alias_source", ["alternative_name"
 
 export const syncStatusEnum = lootDrop.enum("sync_status", ["running", "success", "failed"]);
 
+/** Age-rating boards kept (D6); ratings are their own labels ("M", "18", "Z"). */
+export const ageRatingOrganizationEnum = lootDrop.enum("age_rating_organization", ["ESRB", "PEGI", "CERO"]);
+
 const namedEntity = {
   id: integer().primaryKey(),
   name: text().notNull(),
@@ -77,6 +80,8 @@ export const companies = lootDrop.table("companies", namedEntity);
 export const gameEngines = lootDrop.table("game_engines", namedEntity);
 /** Curated keywords only (`src/lib/catalogue/keywords.ts`). */
 export const keywords = lootDrop.table("keywords", namedEntity);
+/** IGDB collections (series) with at least two catalogue games (`src/lib/catalogue/collections.ts`). */
+export const collections = lootDrop.table("collections", namedEntity);
 
 export const games = lootDrop.table(
   "games",
@@ -131,6 +136,10 @@ export const gamePlatforms = lootDrop.table(
       .references(() => platforms.id, { onDelete: "cascade" }),
     /** Only a folded port or edition reached this platform. */
     viaVersion: boolean().notNull().default(false),
+    /** First official release on this platform, from the game and its folded versions; null when undated. */
+    firstReleaseDate: date({ mode: "string" }),
+    /** Regions of those releases as a bitmask: IGDB release_region id n is bit n − 1 (`release-dates.ts`). */
+    regions: smallint().notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.platformId] }), index().on(t.platformId)],
 );
@@ -243,6 +252,32 @@ export const gameKeywords = lootDrop.table(
       .references(() => keywords.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.keywordId] }), index().on(t.keywordId)],
+);
+
+export const gameCollections = lootDrop.table(
+  "game_collections",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    collectionId: integer()
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.collectionId] }), index().on(t.collectionId)],
+);
+
+/** ESRB, PEGI and CERO ratings, one per organization (`src/lib/catalogue/age-ratings.ts`). */
+export const gameAgeRatings = lootDrop.table(
+  "game_age_ratings",
+  {
+    gameId: integer()
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    organization: ageRatingOrganizationEnum().notNull(),
+    rating: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.gameId, t.organization] }), index().on(t.organization, t.rating)],
 );
 
 export const catalogueSyncRuns = lootDrop.table("catalogue_sync_runs", {

@@ -2,6 +2,7 @@ import postgres from "postgres";
 
 import { DB_SCHEMA } from "@/db/constants";
 
+import type { AgeRatingRow } from "./age-ratings";
 import type { AliasRow, CompanyLink, DesiredCatalogue, GameRow, Pair, PlatformLink } from "./build";
 import { diffRows, sameFields, type RowDiff } from "./diff";
 
@@ -29,6 +30,7 @@ export interface ReferenceData {
   companies: NamedRow[];
   gameEngines: NamedRow[];
   keywords: NamedRow[];
+  collections: NamedRow[];
 }
 
 export type TableStats = Record<string, { insert: number; update: number; remove: number }>;
@@ -58,6 +60,7 @@ const PAIR_TABLES = {
   franchises: ["game_franchises", "franchiseId"],
   gameEngines: ["game_game_engines", "gameEngineId"],
   keywords: ["game_keywords", "keywordId"],
+  collections: ["game_collections", "collectionId"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 const REFERENCE_TABLES = {
@@ -71,6 +74,7 @@ const REFERENCE_TABLES = {
   companies: "companies",
   gameEngines: "game_engines",
   keywords: "keywords",
+  collections: "collections",
 } as const satisfies Record<keyof ReferenceData, string>;
 
 const GAME_FIELDS = [
@@ -99,108 +103,137 @@ const PLATFORM_FIELDS = [
   "platformFamilyId",
 ] as const satisfies readonly (keyof PlatformRow)[];
 
-export interface ApplyOptions {
+export interface PlanOptions {
   /** Delete stored rows that are no longer wanted. Off for `--limit` samples, which only see part of IGDB. */
   prune: boolean;
-  /** Compute the changes without writing them. */
-  dryRun: boolean;
 }
 
+/** One table's pending changes, in the order they must be written. */
+interface TableWrite {
+  table: string;
+  diff: RowDiff<object>;
+  fields: readonly string[];
+  key: readonly string[];
+}
+
+/** Everything a sync would write, computed before anything is written (so the size guard can veto it). */
+export interface CataloguePlan {
+  writes: TableWrite[];
+  stats: TableStats;
+}
+
+const PLATFORM_LINK_FIELDS = ["gameId", "platformId", "viaVersion", "firstReleaseDate", "regions"] as const;
+const COMPANY_LINK_FIELDS = ["gameId", "companyId", "developer", "publisher", "porting", "viaVersion"] as const;
+const AGE_RATING_FIELDS = ["gameId", "organization", "rating"] as const;
+const ALIAS_FIELDS = ["gameId", "name", "source"] as const;
+
 /**
- * Makes the stored catalogue match `desired`, writing only what changed, in one transaction.
- * Returns the number of rows inserted, updated and removed per table.
+ * Compares `desired` with the stored catalogue and returns the rows to insert, update and remove per table.
+ * Reads only; `writeCatalogue` applies the plan.
  */
-export async function applyCatalogue(
+export async function planCatalogue(
   sql: Sql,
   desired: DesiredCatalogue,
   refs: ReferenceData,
-  { prune, dryRun }: ApplyOptions,
-): Promise<TableStats> {
-  const stats: TableStats = {};
+  { prune }: PlanOptions,
+): Promise<CataloguePlan> {
+  const writes: TableWrite[] = [];
+  const add = <T extends object>(table: string, diff: RowDiff<T>, fields: readonly string[], key: readonly string[]) =>
+    writes.push({ table, diff: diff as RowDiff<object>, fields, key });
   const t = (name: string) => sql(`${DB_SCHEMA}.${name}`);
   // Samples only compare links of the games they contain.
   const gameIds = desired.games.map((g) => g.id);
   const scope = prune ? sql`true` : sql`game_id in ${sql(gameIds.length ? gameIds : [-1])}`;
 
-  const run = async (tx: Sql) => {
-    // 1. Reference tables (families before platforms, all before links).
-    for (const key of Object.keys(REFERENCE_TABLES) as (keyof ReferenceData)[]) {
-      const table = REFERENCE_TABLES[key];
-      const fields = key === "platforms" ? PLATFORM_FIELDS : (["id", "name", "slug"] as const);
-      const existing = await tx<NamedRow[]>`select ${sql(fields as readonly string[])} from ${t(table)}`;
-      const diff = diffRows<NamedRow>(existing, refs[key], (r) => String(r.id), sameFields(fields as never));
-      // Reference rows are only pruned on full runs; links to them cascade.
-      if (!prune) diff.remove = [];
-      stats[table] = counts(diff);
-      if (!dryRun) await write(tx, table, diff, fields as readonly string[], ["id"]);
-    }
+  // 1. Reference tables (families before platforms, all before links).
+  for (const key of Object.keys(REFERENCE_TABLES) as (keyof ReferenceData)[]) {
+    const table = REFERENCE_TABLES[key];
+    const fields = key === "platforms" ? PLATFORM_FIELDS : (["id", "name", "slug"] as const);
+    const existing = await sql<NamedRow[]>`select ${sql(fields as readonly string[])} from ${t(table)}`;
+    const diff = diffRows<NamedRow>(existing, refs[key], (r) => String(r.id), sameFields(fields as never));
+    // Reference rows are only pruned on full runs; links to them cascade.
+    if (!prune) diff.remove = [];
+    add(table, diff, fields, ["id"]);
+  }
 
-    // 2. Games.
-    const existingGames = await tx<GameRow[]>`
-      select ${sql(GAME_FIELDS.filter((f) => f !== "firstReleaseDate"))},
+  // 2. Games.
+  const existingGames = await sql<GameRow[]>`
+    select ${sql(GAME_FIELDS.filter((f) => f !== "firstReleaseDate"))},
+      first_release_date::text as first_release_date
+    from ${t("games")} ${prune ? sql`` : sql`where id in ${sql(gameIds.length ? gameIds : [-1])}`}`;
+  const gameDiff = diffRows(existingGames, desired.games, (g) => String(g.id), sameFields(GAME_FIELDS));
+  add("games", gameDiff, GAME_FIELDS, ["id"]);
+
+  // 3. Links and aliases (removed games take theirs with them via ON DELETE CASCADE).
+  const removedGames = new Set(gameDiff.remove.map((g) => g.id));
+  const keep = <T extends { gameId: number }>(rows: T[]) => rows.filter((r) => !removedGames.has(r.gameId));
+
+  const existingPlatforms = keep(
+    await sql<PlatformLink[]>`
+      select ${sql(PLATFORM_LINK_FIELDS.filter((f) => f !== "firstReleaseDate"))},
         first_release_date::text as first_release_date
-      from ${t("games")} ${prune ? sql`` : sql`where id in ${sql(gameIds.length ? gameIds : [-1])}`}`;
-    const gameDiff = diffRows(existingGames, desired.games, (g) => String(g.id), sameFields(GAME_FIELDS));
-    stats.games = counts(gameDiff);
-    if (!dryRun) await write(tx, "games", gameDiff, GAME_FIELDS, ["id"]);
+      from ${t("game_platforms")} where ${scope}`,
+  );
+  const platformDiff = diffRows(
+    existingPlatforms,
+    desired.platforms,
+    (r) => `${r.gameId}:${r.platformId}`,
+    sameFields(PLATFORM_LINK_FIELDS),
+  );
+  add("game_platforms", platformDiff, PLATFORM_LINK_FIELDS, ["gameId", "platformId"]);
 
-    // 3. Links and aliases (removed games already took theirs with them via ON DELETE CASCADE).
-    const removedGames = new Set(gameDiff.remove.map((g) => g.id));
-    const keep = <T extends { gameId: number }>(rows: T[]) => rows.filter((r) => !removedGames.has(r.gameId));
+  const existingCompanies = keep(
+    await sql<CompanyLink[]>`select ${sql(COMPANY_LINK_FIELDS)} from ${t("game_companies")} where ${scope}`,
+  );
+  const companyDiff = diffRows(
+    existingCompanies,
+    desired.companies,
+    (r) => `${r.gameId}:${r.companyId}`,
+    sameFields(COMPANY_LINK_FIELDS),
+  );
+  add("game_companies", companyDiff, COMPANY_LINK_FIELDS, ["gameId", "companyId"]);
 
-    const platformFields = ["gameId", "platformId", "viaVersion"] as const;
-    const existingPlatforms = keep(
-      await tx<PlatformLink[]>`select ${sql(platformFields)} from ${t("game_platforms")} where ${scope}`,
-    );
-    const platformDiff = diffRows(
-      existingPlatforms,
-      desired.platforms,
-      (r) => `${r.gameId}:${r.platformId}`,
-      sameFields(platformFields),
-    );
-    stats.game_platforms = counts(platformDiff);
-    if (!dryRun) await write(tx, "game_platforms", platformDiff, platformFields, ["gameId", "platformId"]);
+  for (const key of Object.keys(PAIR_TABLES) as (keyof typeof PAIR_TABLES)[]) {
+    const [table, column] = PAIR_TABLES[key];
+    type Link = { gameId: number } & Record<string, number>;
+    const existing = keep(await sql<Link[]>`select game_id, ${sql(column)} from ${t(table)} where ${scope}`);
+    const wanted: Link[] = desired[key].map(([gameId, other]: Pair) => ({ gameId, [column]: other }) as Link);
+    const diff = diffRows(existing, wanted, (r) => `${r.gameId}:${r[column]}`, () => true);
+    add(table, diff, ["gameId", column], ["gameId", column]);
+  }
 
-    const companyFields = ["gameId", "companyId", "developer", "publisher", "porting", "viaVersion"] as const;
-    const existingCompanies = keep(
-      await tx<CompanyLink[]>`select ${sql(companyFields)} from ${t("game_companies")} where ${scope}`,
-    );
-    const companyDiff = diffRows(
-      existingCompanies,
-      desired.companies,
-      (r) => `${r.gameId}:${r.companyId}`,
-      sameFields(companyFields),
-    );
-    stats.game_companies = counts(companyDiff);
-    if (!dryRun) await write(tx, "game_companies", companyDiff, companyFields, ["gameId", "companyId"]);
+  const existingAgeRatings = keep(
+    await sql<AgeRatingRow[]>`select ${sql(AGE_RATING_FIELDS)} from ${t("game_age_ratings")} where ${scope}`,
+  );
+  const ageRatingDiff = diffRows(
+    existingAgeRatings,
+    desired.ageRatings,
+    (r) => `${r.gameId}:${r.organization}`,
+    sameFields(AGE_RATING_FIELDS),
+  );
+  add("game_age_ratings", ageRatingDiff, AGE_RATING_FIELDS, ["gameId", "organization"]);
 
-    for (const key of Object.keys(PAIR_TABLES) as (keyof typeof PAIR_TABLES)[]) {
-      const [table, column] = PAIR_TABLES[key];
-      type Link = { gameId: number } & Record<string, number>;
-      const existing = keep(await tx<Link[]>`select game_id, ${sql(column)} from ${t(table)} where ${scope}`);
-      const wanted: Link[] = desired[key].map(([gameId, other]: Pair) => ({ gameId, [column]: other }) as Link);
-      const diff = diffRows(existing, wanted, (r) => `${r.gameId}:${r[column]}`, () => true);
-      stats[table] = counts(diff);
-      if (!dryRun) await write(tx, table, diff, ["gameId", column], ["gameId", column]);
-    }
+  const existingAliases = keep(
+    await sql<AliasRow[]>`select ${sql(ALIAS_FIELDS)} from ${t("game_aliases")} where ${scope}`,
+  );
+  const aliasDiff = diffRows(
+    existingAliases,
+    desired.aliases,
+    (r) => `${r.gameId}:${r.name}`,
+    sameFields(ALIAS_FIELDS),
+  );
+  add("game_aliases", aliasDiff, ALIAS_FIELDS, ["gameId", "name"]);
 
-    const aliasFields = ["gameId", "name", "source"] as const;
-    const existingAliases = keep(
-      await tx<AliasRow[]>`select ${sql(aliasFields)} from ${t("game_aliases")} where ${scope}`,
-    );
-    const aliasDiff = diffRows(
-      existingAliases,
-      desired.aliases,
-      (r) => `${r.gameId}:${r.name}`,
-      sameFields(aliasFields),
-    );
-    stats.game_aliases = counts(aliasDiff);
-    if (!dryRun) await write(tx, "game_aliases", aliasDiff, aliasFields, ["gameId", "name"]);
-  };
+  const stats: TableStats = {};
+  for (const w of writes) stats[w.table] = counts(w.diff);
+  return { writes, stats };
+}
 
-  if (dryRun) await run(sql);
-  else await sql.begin((tx) => run(tx as unknown as Sql));
-  return stats;
+/** Applies a plan in one transaction: upserts inserted and changed rows, deletes removed ones. */
+export async function writeCatalogue(sql: Sql, plan: CataloguePlan): Promise<void> {
+  await sql.begin(async (tx) => {
+    for (const w of plan.writes) await write(tx as unknown as Sql, w.table, w.diff, w.fields, w.key);
+  });
 }
 
 const counts = (diff: RowDiff<unknown>) => ({
@@ -239,10 +272,11 @@ async function write<T extends object>(
       const [a, b] = key;
       const left = rows.map((r) => (r as Record<string, unknown>)[a]);
       const right = rows.map((r) => (r as Record<string, unknown>)[b]);
-      const rightType = typeof right[0] === "string" ? "text" : "int";
+      // Text keys compare as text, so enum columns (game_age_ratings.organization) match too.
+      const isText = typeof right[0] === "string";
       await tx`delete from ${qualified} t
-        using unnest(${tx.array(left as number[])}::int[], ${tx.array(right as never[])}::${tx.unsafe(rightType)}[]) as d(a, b)
-        where t.${tx(a)} = d.a and t.${tx(b)} = d.b`;
+        using unnest(${tx.array(left as number[])}::int[], ${tx.array(right as never[])}::${tx.unsafe(isText ? "text" : "int")}[]) as d(a, b)
+        where t.${tx(a)} = d.a and t.${tx(b)}${tx.unsafe(isText ? "::text" : "")} = d.b`;
     }
   }
 }

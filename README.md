@@ -24,6 +24,7 @@ npm run dev            # http://localhost:3000
 | `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
+| `npm run db:size` | Read-only storage report: each `loot_drop` table, the schema total against the size guard, the whole database against Neon's 1 GB |
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
 
 ## Database
@@ -37,6 +38,8 @@ Loot Drop keeps its own copy of IGDB in `loot_drop` (decisions D3–D6, D21):
 - **Complete tier:** every official release on consoles and handhelds up to the Wii / PS3 / Xbox 360 generation, within each platform's commercial years (`src/lib/catalogue/platform-eras.ts`).
 - **Light tier:** any other game with 3+ IGDB ratings (`GAME_CONFIG.catalogue.minRatingCount`).
 - Ports and expanded editions fold into their original (names become aliases, platforms are marked "via version", ratings and "Played" popularity are added up). Remakes and remasters stay separate games.
+- Each game–platform link carries the first official release date on that platform and a region bitmask (Japan, North America, Europe, Worldwide…), from the game and its folded versions together (D22).
+- Collections (IGDB series) with at least two catalogue games, and ESRB / PEGI / CERO age ratings, one per board (D23, D24).
 
 ```bash
 npm run catalogue:sync -- --limit 500 --dry-run          # sample, report only
@@ -44,7 +47,20 @@ npm run catalogue:sync -- --limit 500 --include 427,880  # sample plus specific 
 npm run catalogue:sync                                   # full sync (writes only what changed)
 ```
 
-Every run scans IGDB in full and writes only changed rows, so reruns are cheap. Under `npm run dev`, `/dev/catalogue` shows totals, games per platform and a game's facets, aliases and folded versions.
+Every run scans IGDB in full and writes only changed rows, so reruns write almost nothing. Before writing, a **size guard** projects the `loot_drop` schema's size and aborts the run if it would pass `GAME_CONFIG.catalogue.maxSchemaMb` (250 MB; Neon's free plan has 1 GB for the whole database, game-grid included). `npm run db:size` shows the current numbers. Under `npm run dev`, `/dev/catalogue` shows totals, a library check (N64, Saturn, PlayStation), storage use, games per platform and a game's facets, release dates per platform and region, collections, age ratings, aliases and folded versions.
+
+### Weekly sync (GitHub Actions)
+
+`.github/workflows/catalogue-sync.yml` runs every Monday at 08:00 UTC (two hours after game-grid's sync) and on demand: it applies pending migrations (`npm run db:migrate`), runs `npm run catalogue:sync`, then prints `npm run db:size`. It needs three repository secrets, the same values as in your local `.env`:
+
+1. On GitHub, open the repository → **Settings** → **Secrets and variables** → **Actions**.
+2. Under **Repository secrets**, click **New repository secret** and add, one at a time (name exactly as written, value without quotes):
+   - `DATABASE_URL_UNPOOLED`: the direct Neon connection string (host without `-pooler`)
+   - `IGDB_CLIENT_ID`
+   - `IGDB_CLIENT_SECRET`
+3. To test: **Actions** → **Catalogue sync** → **Run workflow** (branch `main`). A run with no IGDB changes writes almost nothing.
+
+The workflow sets `DATABASE_URL` from `DATABASE_URL_UNPOOLED`, as game-grid's does.
 
 ## Deployment
 

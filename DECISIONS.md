@@ -28,6 +28,14 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D20 | Non-standalone expansions are included as answers, under the same catalogue filter (D4). | §5.4 |
 | D21 | A game's rating count and IGDB "Played" popularity are **summed over its folded versions**, and its critic score is their rating-weighted average. IGDB often puts most ratings on an edition (Final Fantasy VII's international edition has 1,643, the Japanese original it folds into 11). The light-tier threshold uses the same combined count. | §5.2, §5.4 |
 
+## Step 4 — catalogue details (2026-12-04)
+
+| # | Decision | Spec |
+|---|---|---|
+| D22 | **Release dates** are compacted to one entry per game and platform: the first official release date (status absent, Full Release, Offline or Advanced Access; dated and already out) and a region bitmask. Releases of the game **and of all its folded versions** count, on every platform, not only the platforms versions bring in: IGDB often files a game's western releases under an edition (Final Fantasy VII's NA and EU PlayStation releases sit on its international edition; the original has only the Japanese one), so the game's own releases alone would make it "Japan only". | §6.1 |
+| D23 | **Age ratings:** ESRB, PEGI and CERO, one rating per board and game. The game's own rating wins; a board it lacks is filled from its folded versions; several ratings from one source resolve to the strictest. ESRB "RP" (rating pending) is not stored. | §6.1 |
+| D24 | **Collections:** a game's own IGDB collections (not its folded versions'), stored only when at least 2 catalogue games belong to the collection (`GAME_CONFIG.catalogue.minCollectionGames`). | §6.1 |
+
 ## Design labs
 
 _None decided yet._

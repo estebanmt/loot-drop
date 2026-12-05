@@ -1,7 +1,7 @@
 import type { IgdbGame, IgdbReleaseDate } from "@/lib/igdb/types";
 
 import { isVersion, toCatalogueGameType } from "./game-types";
-import { OFFICIAL_RELEASE_STATUSES } from "./platform-eras";
+import { isOfficialRelease } from "./release-dates";
 
 export interface FilterContext {
   /** IGDB platform id → last year of its commercial era, for complete-tier platforms only. */
@@ -48,11 +48,9 @@ const yearOf = (unixSeconds: number) => new Date(unixSeconds * 1000).getUTCFullY
  * early-access entries don't count.
  */
 export function isOfficialEraRelease(release: IgdbReleaseDate, ctx: FilterContext): boolean {
-  if (release.platform === undefined || release.date === undefined) return false;
+  if (release.platform === undefined || !isOfficialRelease(release, ctx.now)) return false;
   const endYear = ctx.eraEndYearByPlatform.get(release.platform);
-  if (endYear === undefined) return false;
-  if (release.status !== undefined && !OFFICIAL_RELEASE_STATUSES.has(release.status)) return false;
-  return release.date <= ctx.now && yearOf(release.date) <= endYear;
+  return endYear !== undefined && yearOf(release.date!) <= endYear;
 }
 
 export function hasOfficialEraRelease(game: Pick<IgdbGame, "release_dates">, ctx: FilterContext): boolean {

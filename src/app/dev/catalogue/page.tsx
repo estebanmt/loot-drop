@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { catalogueTotals, gameDetail, platformCounts, searchCatalogue } from "@/lib/catalogue/inspect";
+import { GAME_CONFIG } from "@/config/game";
+import {
+  catalogueTotals,
+  gameDetail,
+  platformChecks,
+  platformCounts,
+  searchCatalogue,
+  storageUse,
+} from "@/lib/catalogue/inspect";
+import { decodeRegions, REGION_CODES } from "@/lib/catalogue/release-dates";
+import { formatMb, MB, NEON_LIMIT_MB } from "@/lib/catalogue/size";
 import { requireDevTools } from "@/lib/dev/guard";
 
 export const metadata: Metadata = {
@@ -11,16 +21,18 @@ export const metadata: Metadata = {
 
 const coverUrl = (imageId: string) => `https://images.igdb.com/igdb/image/upload/t_cover_small/${imageId}.jpg`;
 
-/** Dev-only view of Loot Drop's own IGDB catalogue (PLAN.md step 3). 404 outside `npm run dev`. */
+/** Dev-only view of Loot Drop's own IGDB catalogue (PLAN.md steps 3–4). 404 outside `npm run dev`. */
 export default async function CatalogueDevPage(props: PageProps<"/dev/catalogue">) {
   requireDevTools();
   const params = await props.searchParams;
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const selectedId = Number(params.id) || undefined;
 
-  const [{ totals, lastRun }, platforms, results] = await Promise.all([
+  const [{ totals, lastRun }, platforms, checks, storage, results] = await Promise.all([
     catalogueTotals(),
     platformCounts(),
+    platformChecks(),
+    storageUse(),
     query.length >= 2 ? searchCatalogue(query) : Promise.resolve([]),
   ]);
   const detailId = selectedId ?? results[0]?.id;
@@ -46,6 +58,42 @@ export default async function CatalogueDevPage(props: PageProps<"/dev/catalogue"
         <Stat label="Aliases" value={totals.aliases} />
         <Stat label="…from folded versions" value={totals.version_aliases} />
       </section>
+
+      <section className="space-y-2">
+        <h2 className="font-medium">Library check</h2>
+        <p className="text-muted-foreground">
+          Compare the in-era count with the target: some IGDB games list a platform they were never released on,
+          and those links have no release date.
+        </p>
+        <table className="w-full max-w-3xl">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-1">Platform</th>
+              <th className="text-right">Games</th>
+              <th className="text-right">Own release</th>
+              <th className="text-right">Dated</th>
+              <th className="text-right">First release in era</th>
+              <th className="text-right">Expected</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checks.map((c) => (
+              <tr key={c.slug} className="border-t">
+                <td className="py-1">{c.label}</td>
+                <td className="text-right tabular-nums">{c.total}</td>
+                <td className="text-right tabular-nums">{c.own}</td>
+                <td className="text-right tabular-nums">{c.dated}</td>
+                <td className="text-right tabular-nums">
+                  <strong>{c.in_era}</strong> <span className="text-muted-foreground">(≤ {c.endYear})</span>
+                </td>
+                <td className="text-right text-muted-foreground">{c.expected ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <StoragePanel storage={storage} />
 
       {lastRun && (
         <section className="rounded-lg border p-4">
@@ -131,6 +179,45 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   );
 }
 
+function StoragePanel({ storage }: { storage: Awaited<ReturnType<typeof storageUse>> }) {
+  const maxMb = GAME_CONFIG.catalogue.maxSchemaMb;
+  const pct = (bytes: number, limitMb: number) => `${((100 * bytes) / (limitMb * MB)).toFixed(0)}%`;
+  return (
+    <section className="space-y-2">
+      <h2 className="font-medium">Storage</h2>
+      <p>
+        <code>loot_drop</code>: <strong>{formatMb(storage.schemaBytes)}</strong> ({pct(storage.schemaBytes, maxMb)} of
+        the {maxMb} MB size guard) · whole database: <strong>{formatMb(storage.databaseBytes)}</strong> of{" "}
+        {NEON_LIMIT_MB} MB ({pct(storage.databaseBytes, NEON_LIMIT_MB)}; game-grid and the rest:{" "}
+        {formatMb(storage.databaseBytes - storage.schemaBytes)})
+      </p>
+      <details>
+        <summary className="cursor-pointer text-muted-foreground">Tables ({storage.tables.length})</summary>
+        <table className="mt-2 w-full max-w-xl">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-1">Table</th>
+              <th className="text-right">Rows</th>
+              <th className="text-right">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {storage.tables.map((t) => (
+              <tr key={t.name} className="border-t">
+                <td className="py-1">{t.name}</td>
+                <td className="text-right tabular-nums">{t.rows.toLocaleString("es-CL")}</td>
+                <td className="text-right tabular-nums">{formatMb(t.bytes)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </section>
+  );
+}
+
+const regionCodes = (mask: number) => decodeRegions(mask).map((r) => REGION_CODES[r]).join(" ") || "—";
+
 function GameDetail({ detail }: { detail: NonNullable<Awaited<ReturnType<typeof gameDetail>>> }) {
   const g = detail.game as Record<string, string | number | null>;
   const facet = (label: string, values: string[]) =>
@@ -154,10 +241,34 @@ function GameDetail({ detail }: { detail: NonNullable<Awaited<ReturnType<typeof 
             {g.parent_name && <> · original: {g.parent_name}</>}
           </p>
         </div>
+        {detail.platforms.length > 0 && (
+          <table>
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="pr-4 font-normal">Platform</th>
+                <th className="pr-4 font-normal">First release</th>
+                <th className="font-normal">Regions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.platforms.map((p) => (
+                <tr key={p.name}>
+                  <td className="pr-4">
+                    {p.name}
+                    {p.via_version && <span className="text-muted-foreground"> (via version)</span>}
+                  </td>
+                  <td className="pr-4 tabular-nums">{p.first_release_date ?? "—"}</td>
+                  <td>{regionCodes(p.regions)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <dl className="grid gap-2 sm:grid-cols-2">
+          {facet("Collections", detail.collections)}
           {facet(
-            "Platforms",
-            detail.platforms.map((p) => (p.via_version ? `${p.name} (via version)` : p.name)),
+            "Age ratings",
+            detail.ageRatings.map((r) => `${r.organization} ${r.rating}`),
           )}
           {facet(
             "Companies",
