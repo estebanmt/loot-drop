@@ -17,7 +17,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 7. Puzzle tables, freezing and the sample-puzzle seed
 - [x] 8. Game API: runs, room timer, answers, search, rate limits
 - [x] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
-- [ ] 10. 🎨 Design lab: art style — **STOP**
+- [x] 10. 🎨 Design lab: art style — **STOP**
 - [ ] 11. Build the chosen art style
 - [ ] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 - [ ] 13. Build the room scene, HUD and room transitions
@@ -353,6 +353,12 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev` → http://localhost:3000/design-lab/art-style (toggles: walk, open chest, tier glow).
 - **Automated tests:** the lab returns 404 in a production build (E2E against `next build && next start`).
 - **Done when:** you pick a style. The choice and reasons go into `DECISIONS.md`.
+- **Changes made while building it:**
+  - `src/app/design-lab/layout.tsx` is the guard shared by every lab (404 outside `npm run dev`), plus an index at `/design-lab`. The four options live in `src/components/design-lab/art-style/{pixel,vector,css-only,hand-drawn}.tsx` with `shared.tsx` (props, tier colours, glow filter, banner wrapping) and `art.module.css` (motion, with reduced-motion fallbacks).
+  - Extra toggles: item tier, banner presets (long Spanish names wrap to two lines), phone width. Each option has short notes on its trade-offs.
+  - Lab-only fonts (Press Start 2P, Fredoka, Patrick Hand; SIL OFL) are declared in `fonts.ts`: declared inside the page module, Turbopack's dev server fell into a Fast Refresh reload loop.
+  - The production check is a second Playwright config, `playwright.prod.config.ts` (`npm run test:e2e:prod`: `next build && next start` on port 3200), with `e2e/dev-tools.prod.spec.ts`: the labs, every `/dev/*` page and the dev reset answer 404, and the date override is refused. 8 checks pass.
+  - **Chosen: option 1, pixel art** (DECISIONS.md L1). The other three options stay in the lab for reference until step 11 replaces it with the real art.
 
 ### Step 11 — Build the chosen art style
 

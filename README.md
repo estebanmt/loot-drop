@@ -22,6 +22,7 @@ npm run dev            # http://localhost:3000
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx) |
+| `npm run test:e2e:prod` | Builds, runs `next start` on port 3200 and checks that the design labs, `/dev/*` pages, the dev reset and the date override don't exist in production |
 | `npm run test:e2e` | Playwright smoke test: one full Normal run on 2000-01-01 in the browser (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
@@ -132,6 +133,12 @@ $run = Invoke-RestMethod "$base/api/runs" -Method Post -ContentType application/
 Invoke-RestMethod "$base/api/runs/$($run.runId)/rooms/1/start" -Method Post -ContentType application/json -Body (@{ playerId = $me } | ConvertTo-Json)
 Invoke-RestMethod "$base/api/answer" -Method Post -ContentType application/json -Body (@{ runId = $run.runId; playerId = $me; room = 1; gameId = $hit.id; attempt = 1 } | ConvertTo-Json) | ConvertTo-Json -Depth 6
 ```
+
+## Design labs
+
+Every visual step starts with a dev-only lab (spec §10.2) under `/design-lab` (`src/app/design-lab/layout.tsx` returns 404 outside `npm run dev`). Components live in `src/components/design-lab/<lab>/`.
+
+- `/design-lab/art-style` (step 10): four original styles on the same room (pixel art drawn in code, flat vector SVG, CSS-only shapes, a hand-drawn ink look), with toggles for walking, the chest, the tier glow, the item tier, long banners and phone width. Lab fonts are Google Fonts under the SIL Open Font License, credited on the page.
 
 ## Deployment
 

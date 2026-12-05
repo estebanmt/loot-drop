@@ -1,0 +1,22 @@
+import Link from "next/link";
+
+const LABS = [{ href: "/design-lab/art-style", title: "Art style", step: 10 }];
+
+/** Index of the design labs (spec §10.2), dev only. */
+export default function DesignLabIndex() {
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
+      <h1 className="text-2xl font-semibold">Design labs</h1>
+      <ul className="list-disc space-y-1 pl-5">
+        {LABS.map((lab) => (
+          <li key={lab.href}>
+            <Link href={lab.href} className="underline underline-offset-4">
+              {lab.title}
+            </Link>{" "}
+            <span className="text-muted-foreground">(step {lab.step})</span>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

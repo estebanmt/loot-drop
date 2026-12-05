@@ -22,7 +22,8 @@
     "rarity:report": "tsx scripts/rarity/report.ts",
     "categories:preview": "tsx scripts/categories/preview.ts",
     "seed:sample": "tsx scripts/puzzles/seed.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "playwright test --config playwright.prod.config.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

@@ -1,0 +1,72 @@
+/* Shared motion for the art-style lab (step 10). Reduced motion swaps movement for simple fades. */
+
+.walker {
+  animation: walk 5s linear infinite;
+}
+@keyframes walk {
+  from { transform: translateX(0); }
+  to { transform: translateX(380px); }
+}
+
+.bob {
+  animation: bob 1.6s ease-in-out infinite;
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+/* Two-frame walk cycles (pixel art). */
+.frameA { animation: frameA 0.4s steps(1) infinite; }
+.frameB { animation: frameB 0.4s steps(1) infinite; }
+@keyframes frameA { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes frameB { 0% { opacity: 0; } 50% { opacity: 1; } }
+
+/* Swinging limbs (vector styles): pivot at the top of the limb. */
+.swingA, .swingB {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: swing 0.5s ease-in-out infinite alternate;
+}
+.swingB { animation-direction: alternate-reverse; }
+@keyframes swing {
+  from { transform: rotate(22deg); }
+  to { transform: rotate(-22deg); }
+}
+
+.rise {
+  animation: rise 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes rise {
+  from { transform: translateY(26px) scale(0.6); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.float {
+  animation: float 2.4s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: spin 9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.pulse { animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+.flicker { animation: flicker 0.25s steps(2) infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes flicker { from { transform: scaleY(1); } to { transform: scaleY(0.82) scaleX(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .walker, .bob, .frameB, .swingA, .swingB, .float, .spin, .pulse, .flicker { animation: none; }
+  .frameA { animation: none; opacity: 1; }
+  .frameB { opacity: 0; }
+  .rise { animation: fade 0.4s ease-out both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+}

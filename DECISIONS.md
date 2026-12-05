@@ -64,4 +64,6 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 
 ## Design labs
 
-_None decided yet._
+| # | Lab | Choice | Why | Step |
+|---|---|---|---|---|
+| L1 | Art style (`/design-lab/art-style`) | **Option 1: pixel art drawn in code.** Sprites are strings of palette letters rendered as crisp SVG rects (no image files), on a dark brick dungeon with torches; frame-based animation (2-frame walk); tier glow as a coloured halo, Legendary adds turning rays; banner in Press Start 2P (SIL OFL), wrapping to two lines. | Reads instantly as a dungeon loot game, tier colours stand out on the dark room, sprites are tiny and cheap to extend (new frames, items, and dressing the adventurer per slot by layering sprites). Chosen over flat vector, CSS-only and hand-drawn. | 10 |
