@@ -1,0 +1,136 @@
+import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
+import { itemName, slotForRoom, type Slot } from "@/lib/items/names";
+import { puzzleNumber } from "@/lib/puzzles/day";
+import type { Tier } from "@/lib/rarity/tiers";
+import type { BossOutcome } from "@/lib/scoring/boss";
+import type { Locale } from "@/lib/site";
+
+import { currentRoom, type RoomResult, type RoomState } from "./rules";
+
+/**
+ * What the browser may see. Built from explicit fields only, so a room's valid games, popularity snapshot
+ * and cutoffs never reach a response (PLAN.md step 8: answers are never sent to the browser).
+ */
+
+export interface PublicPuzzle {
+  date: string;
+  mode: GameMode;
+  number: number;
+  timerSeconds: number;
+  attemptsPerRoom: number;
+  rooms: { room: number; slot: Slot; name: Record<Locale, string> }[];
+}
+
+export interface PuzzleRoomNames {
+  room: number;
+  nameEsCl: string;
+  nameEn: string;
+}
+
+export function publicPuzzle(puzzle: { date: string; mode: GameMode; rooms: readonly PuzzleRoomNames[] }): PublicPuzzle {
+  const config = modeConfig(puzzle.mode);
+  return {
+    date: puzzle.date,
+    mode: puzzle.mode,
+    number: puzzleNumber(puzzle.date),
+    timerSeconds: config.roomTimerSeconds,
+    attemptsPerRoom: config.attemptsPerRoom,
+    rooms: puzzle.rooms.map((r) => ({
+      room: r.room,
+      slot: slotForRoom(r.room),
+      name: { "es-CL": r.nameEsCl, en: r.nameEn },
+    })),
+  };
+}
+
+export type RoomStatus = "pending" | "open" | RoomResult;
+
+export interface RoomView {
+  room: number;
+  slot: Slot;
+  status: RoomStatus;
+  /** Open rooms: when the input became active and when the timer shows 0 (the server adds a small grace). */
+  startedAt?: string;
+  endsAt?: string;
+  attemptsLeft?: number;
+  /** Correct rooms: the player's own answer and its loot. */
+  gameId?: number;
+  gameName?: string;
+  tier?: Tier;
+  itemName?: Record<Locale, string>;
+  gs: number;
+}
+
+export interface RunView {
+  runId: string;
+  date: string;
+  mode: GameMode;
+  puzzleNumber: number;
+  /** The room being played, or null when the run is over. */
+  currentRoom: number | null;
+  totalGs: number;
+  finished: boolean;
+  boss?: BossOutcome;
+  rooms: RoomView[];
+}
+
+export interface StoredRoom extends RoomState {
+  tier: Tier | null;
+  gs: number;
+}
+
+export function runView(input: {
+  runId: string;
+  date: string;
+  mode: GameMode;
+  rooms: readonly StoredRoom[];
+  gameNames: ReadonlyMap<number, string>;
+  boss?: BossOutcome;
+}): RunView {
+  const { mode, rooms } = input;
+  const config = modeConfig(mode);
+  const views: RoomView[] = [];
+  for (let room = 1; room <= GAME_CONFIG.rooms; room++) {
+    const slot = slotForRoom(room);
+    const state = rooms.find((r) => r.room === room);
+    if (!state) {
+      views.push({ room, slot, status: "pending", gs: 0 });
+    } else if (state.result === null) {
+      views.push({
+        room,
+        slot,
+        status: "open",
+        startedAt: new Date(state.startedAtMs).toISOString(),
+        endsAt: new Date(state.startedAtMs + config.roomTimerSeconds * 1000).toISOString(),
+        attemptsLeft: config.attemptsPerRoom - state.wrongGuesses,
+        gs: 0,
+      });
+    } else if (state.result === "correct" && state.gameId !== null && state.tier) {
+      const gameName = input.gameNames.get(state.gameId) ?? "";
+      views.push({
+        room,
+        slot,
+        status: "correct",
+        gameId: state.gameId,
+        gameName,
+        tier: state.tier,
+        itemName: { "es-CL": itemName(state.tier, slot, gameName, "es-CL"), en: itemName(state.tier, slot, gameName, "en") },
+        gs: state.gs,
+      });
+    } else {
+      views.push({ room, slot, status: state.result, gs: 0 });
+    }
+  }
+  const current = currentRoom(rooms);
+  return {
+    runId: input.runId,
+    date: input.date,
+    mode,
+    puzzleNumber: puzzleNumber(input.date),
+    currentRoom: current,
+    totalGs: views.reduce((sum, r) => sum + r.gs, 0),
+    finished: current === null,
+    ...(input.boss ? { boss: input.boss } : {}),
+    rooms: views,
+  };
+}

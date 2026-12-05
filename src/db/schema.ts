@@ -13,6 +13,7 @@ import {
   pgSchema,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 import { DB_SCHEMA } from "./constants";
@@ -382,4 +383,93 @@ export const puzzleRooms = lootDrop.table(
     cutoffs: jsonb().$type<{ common: number; uncommon: number; rare: number; epic: number }>(),
   },
   (t) => [primaryKey({ columns: [t.puzzleId, t.room] })],
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Play (spec §7, D14)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const roomResultEnum = lootDrop.enum("room_result", ["correct", "wrong", "timeout"]);
+export const tierEnum = lootDrop.enum("tier", ["common", "uncommon", "rare", "epic", "legendary"]);
+
+/**
+ * One player's run of one puzzle (one per player, mode and day). The id is a random UUID: together with the
+ * player id every request carries, it keeps players from acting on each other's runs.
+ */
+export const runs = lootDrop.table(
+  "runs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // Restrict: a played puzzle can't be deleted by accident (D30); the sample seed's --force deletes runs first.
+    puzzleId: integer()
+      .notNull()
+      .references(() => puzzles.id, { onDelete: "restrict" }),
+    /** Anonymous id stored in the browser (spec §7). */
+    playerId: uuid().notNull(),
+    mode: puzzleModeEnum().notNull(),
+    date: date({ mode: "string" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Set when room 7 is resolved, with the total GS and the boss outcome. */
+    finishedAt: timestamp({ withTimezone: true }),
+    totalGs: integer(),
+    bossWon: boolean(),
+  },
+  (t) => [uniqueIndex().on(t.puzzleId, t.playerId), index().on(t.playerId)],
+);
+
+/** A room of a run, created when its input first becomes active (D14). */
+export const runRooms = lootDrop.table(
+  "run_rooms",
+  {
+    runId: uuid()
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    room: smallint().notNull(),
+    /** Server time the room's input became active; the deadline is this + timer + grace. */
+    startedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    wrongGuesses: smallint().notNull().default(0),
+    /** Null while the room is open. */
+    result: roomResultEnum(),
+    resolvedAt: timestamp({ withTimezone: true }),
+    /** The valid answer (correct rooms only), its tier and GS. */
+    gameId: integer(),
+    tier: tierEnum(),
+    gs: smallint().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.room] })],
+);
+
+/** Every guess, valid or not (the valid ones are the answer log of spec §5.5). */
+export const guesses = lootDrop.table(
+  "guesses",
+  {
+    id: serial().primaryKey(),
+    runId: uuid()
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    room: smallint().notNull(),
+    gameId: integer().notNull(),
+    /** 1 for the first guess in the room, 2 for Normal's retry. */
+    attempt: smallint().notNull(),
+    valid: boolean().notNull(),
+    /** "correct", "retry", "wrong" or "timeout" (`src/lib/runs/rules.ts`). */
+    outcome: text().notNull(),
+    /** Informational, from the client (D14). */
+    clientElapsedMs: integer(),
+    /** Milliseconds since the room's server start. */
+    serverElapsedMs: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.runId), index().on(t.gameId).where(sql`${t.valid}`)],
+);
+
+/** Fixed-window request counters for the write endpoints (`src/lib/rate-limit/db.ts`); old rows are cleaned up nightly (step 24). */
+export const rateLimits = lootDrop.table(
+  "rate_limits",
+  {
+    key: text().notNull(),
+    windowStart: timestamp({ withTimezone: true }).notNull(),
+    count: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index().on(t.windowStart)],
 );

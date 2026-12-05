@@ -15,7 +15,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
 - [x] 6. Category engine: facets, templates, names in two languages, pool rules
 - [x] 7. Puzzle tables, freezing and the sample-puzzle seed
-- [ ] 8. Game API: runs, room timer, answers, search, rate limits
+- [x] 8. Game API: runs, room timer, answers, search, rate limits
 - [ ] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
 - [ ] 10. 🎨 Design lab: art style — **STOP**
 - [ ] 11. Build the chosen art style
@@ -290,7 +290,7 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   - `GET /api/search?q=&mode=` → up to 8 `{ id, name, badge?, coverUrl? }`; no year (D10, Q1)
   - dev only: `?date=` override and `POST /api/dev/reset-run`
 - **Work:**
-  - The server enforces room order, no reusing a game within a run, attempts per mode, the deadline with grace, and one run per mode per day. Rooms whose deadline passed while the tab was closed become empty.
+  - The server enforces room order, attempts per mode, the deadline with grace, and one run per mode per day. Rooms whose deadline passed while the tab was closed become empty.
   - Search: fuzzy matching over names and aliases (pg_trgm, adapted from game-grid), whole catalogue, same-name versions collapsed, Hardcore minimum 4 characters except exact alias matches from 2. CDN caching per `(q, mode)`, and a best-effort in-memory rate limit.
   - Production rejects any date other than today.
 - **Run:**
@@ -300,9 +300,16 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   # Example requests (PowerShell), listed in the step report:
   # Invoke-RestMethod "http://localhost:3000/api/search?q=zelda&mode=normal"
   ```
-- **You see / test:** with the requests in the step report you can play a run from the terminal: start a room, answer correctly and wrongly, reuse a game, wait out a timer.
-- **Automated tests:** the rules module (order, reuse, attempts, deadline and grace, lazy expiry), search option parsing and the alias exception, date override disabled in production, response shapes contain no valid-answer data.
+- **You see / test:** with the requests in the step report you can play a run from the terminal: start a room, answer correctly and wrongly, wait out a timer.
+- **Automated tests:** the rules module (order, attempts, deadline and grace, lazy expiry), search option parsing and the alias exception, date override disabled in production, response shapes contain no valid-answer data.
 - **Done when:** a full run through the API ends with the right GS and boss outcome, and every invalid action is refused with a clear error.
+- **Changes made while building it:**
+  - Migration `0006_runs`: `runs` (uuid id, puzzle, player, mode, date; total GS and boss result at the end; unique per puzzle and player; the foreign key to `puzzles` is `restrict`, so a played puzzle can't be deleted, D30), `run_rooms` (server start, wrong guesses, result, the answer's game, tier and GS), `guesses` (every judged guess, with server and client elapsed time) and `rate_limits`.
+  - Every run request also carries `playerId` (D32). Extra route `GET /api/runs/:runId?playerId=` to reload a run. The answer response also has `gameName`, `timedOut` and the run's state; refused actions answer 409 with a code and cost nothing (D32). Games may be reused across rooms (the spec's no-reuse rule was dropped after review); late answers are timeouts (D33).
+  - Extra files `src/lib/runs/views.ts` (the only shapes sent to the browser, tested to contain no answer data) and `src/lib/api/http.ts`.
+  - `src/lib/runs/rules.ts` gained the run-level rules (`currentRoom`, `checkStart`, `checkGuess`, `expiredRooms`); `puzzleHasRuns` is now a plain query and `seed:sample --force` deletes the day's runs first.
+  - Rate limits in `GAME_CONFIG.rateLimits` (D34). Search leaves out unreleased games and shows a year only on same-name results (D19).
+  - Full API run on 2026-12-05 (Normal): Common, Legendary, wrong, timeout, Rare, Uncommon, Epic → 250 GS, boss beaten (150). Hardcore: a valid answer after 17 s is a timeout; a room left open while away becomes empty on reload. From Chile an answer takes about 2.2 s (≈8 round trips to Neon in us-east-1); on Vercel (iad1) the same trips take a few ms.
 
 ### Step 9 — Languages and a plain playable game (no art yet) + end-to-end smoke test
 
@@ -311,7 +318,7 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Work:**
   - Typed dictionaries, locale kept in a cookie (default es-CL), `<html lang>` set accordingly.
   - Home: mode buttons, puzzle number, countdown, and today's result if finished.
-  - Run: room banner, timer (starts when the input appears), autocomplete with debounce and used games greyed out, retry shake in Normal, item text on correct, empty slot on wrong or timeout.
+  - Run: room banner, timer (starts when the input appears), autocomplete with debounce (used games stay selectable, D33), retry shake in Normal, item text on correct, empty slot on wrong or timeout.
   - Plain result: GS, boss outcome, share text.
   - Stats in localStorage per mode.
   - Dev bar: date override and "reset today's run".

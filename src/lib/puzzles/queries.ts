@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { GameMode } from "@/config/game";
 import { getDb } from "@/db";
 import type { Db } from "@/db/client";
-import { gamePopularity, puzzleRooms, puzzles } from "@/db/schema";
+import { gamePopularity, puzzleRooms, puzzles, runs } from "@/db/schema";
 
 import type { FrozenRoom } from "./freeze";
 import { lockDecision, lockRoom } from "./lock";
@@ -48,23 +48,18 @@ export async function listPuzzles(date: string): Promise<PuzzleWithRooms[]> {
   return withRooms(db, rows);
 }
 
-/**
- * Whether anyone has played a puzzle. Runs arrive in step 8; until their table exists nothing has been played.
- */
+/** Whether anyone has played a puzzle. */
 export async function puzzleHasRuns(puzzleId: number): Promise<boolean> {
-  const db = getDb();
-  const [{ exists }] = (await db.execute(sql`select to_regclass('loot_drop.runs') is not null as exists`)) as unknown as {
-    exists: boolean;
-  }[];
-  if (!exists) return false;
-  const [{ played }] = (await db.execute(
-    sql`select exists (select 1 from loot_drop.runs where puzzle_id = ${puzzleId}) as played`,
-  )) as unknown as { played: boolean }[];
-  return played;
+  const [run] = await getDb().select({ id: runs.id }).from(runs).where(eq(runs.puzzleId, puzzleId)).limit(1);
+  return Boolean(run);
 }
 
-export async function deletePuzzle(puzzleId: number): Promise<void> {
-  await getDb().delete(puzzles).where(eq(puzzles.id, puzzleId));
+/** Deletes a puzzle; `withRuns` first deletes its runs (the runs' foreign key refuses otherwise, D30). */
+export async function deletePuzzle(puzzleId: number, { withRuns = false } = {}): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    if (withRuns) await tx.delete(runs).where(eq(runs.puzzleId, puzzleId));
+    await tx.delete(puzzles).where(eq(puzzles.id, puzzleId));
+  });
 }
 
 /** Stores an approved puzzle with its frozen rooms; returns its id. */

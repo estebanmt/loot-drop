@@ -53,3 +53,82 @@ export function judgeGuess({ mode, startedAtMs, nowMs, wrongGuesses, valid }: Gu
 export function roomIsOpen(mode: GameMode, startedAtMs: number, nowMs: number, wrongGuesses: number): boolean {
   return wrongGuesses < modeConfig(mode).attemptsPerRoom && !isPastDeadline(startedAtMs, nowMs, mode);
 }
+
+// ── Run-level rules (step 8) ────────────────────────────────────────────────────────────────────────────
+
+export type RoomResult = "correct" | "wrong" | "timeout";
+
+/** A started room of a run, as stored. Rooms not started yet have no state. */
+export interface RoomState {
+  room: number;
+  startedAtMs: number;
+  wrongGuesses: number;
+  result: RoomResult | null;
+  /** The valid answer of a correct room. */
+  gameId: number | null;
+}
+
+/** Why an action on a run is refused, with the HTTP status the API answers. */
+export class RunRuleError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status = 409,
+  ) {
+    super(message);
+    this.name = "RunRuleError";
+  }
+}
+
+/**
+ * Lazy expiry: rooms that were started, got no result and whose deadline has passed (the tab was closed,
+ * the timeout request never came) are timeouts. Returns the room numbers to mark.
+ */
+export function expiredRooms(rooms: readonly RoomState[], mode: GameMode, nowMs: number): number[] {
+  return rooms.filter((r) => r.result === null && isPastDeadline(r.startedAtMs, nowMs, mode)).map((r) => r.room);
+}
+
+/** The room being played: the first one without a result (1–7), or null once every room is resolved. */
+export function currentRoom(rooms: readonly RoomState[]): number | null {
+  for (let room = 1; room <= GAME_CONFIG.rooms; room++) {
+    const state = rooms.find((r) => r.room === room);
+    if (!state || state.result === null) return room;
+  }
+  return null;
+}
+
+/**
+ * Whether `room` may start now. Rooms go in order; starting a room that is already open is allowed and keeps
+ * its original start (a reload must not reset the timer). Returns "start" or "already-started".
+ */
+export function checkStart(rooms: readonly RoomState[], room: number): "start" | "already-started" {
+  if (!Number.isInteger(room) || room < 1 || room > GAME_CONFIG.rooms) {
+    throw new RunRuleError("invalid_room", `room must be 1–${GAME_CONFIG.rooms}`, 400);
+  }
+  const current = currentRoom(rooms);
+  if (current === null) throw new RunRuleError("run_finished", "The run is over");
+  if (room !== current) throw new RunRuleError("room_out_of_order", `Room ${current} is the current room, not ${room}`);
+  return rooms.some((r) => r.room === room) ? "already-started" : "start";
+}
+
+/**
+ * Refuses a guess the rules don't allow, before it's judged: a room that isn't the current open room, an
+ * attempt number that doesn't follow the room's wrong guesses (a double submission), or a game already
+ * guessed in this room. None of these costs an attempt. A game may open several rooms of a run (D33).
+ */
+export function checkGuess<R extends RoomState>(
+  rooms: readonly R[],
+  room: number,
+  gameId: number,
+  attempt: number,
+  guessedInRoom: readonly number[],
+): R {
+  const state = rooms.find((r) => r.room === room);
+  if (currentRoom(rooms) !== room) throw new RunRuleError("room_out_of_order", `Room ${room} isn't the current room`);
+  if (!state) throw new RunRuleError("room_not_started", `Room ${room} hasn't started`);
+  if (attempt !== state.wrongGuesses + 1) {
+    throw new RunRuleError("attempt_mismatch", `Expected attempt ${state.wrongGuesses + 1}, got ${attempt}`);
+  }
+  if (guessedInRoom.includes(gameId)) throw new RunRuleError("game_already_guessed", "That game was already guessed in this room");
+  return state;
+}

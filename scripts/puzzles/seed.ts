@@ -51,7 +51,7 @@ async function main() {
       process.exitCode = 1;
       continue;
     }
-    if (decision === "replace") await deletePuzzle(existing!.id);
+    if (decision === "replace") await deletePuzzle(existing!.id, { withRuns: hasRuns });
 
     const picks = pickSampleRooms(categories[mode], mode, dateSeed(date));
     const rooms = freezeRooms(picks, snapshot.games);

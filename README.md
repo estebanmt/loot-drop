@@ -28,7 +28,7 @@ npm run dev            # http://localhost:3000
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
 | `npm run popularity:prior` | Compute every game's popularity prior into `game_popularity` (`--dry-run` to preview) |
 | `npm run rarity:report -- --platform n64 --mode normal` | Tier distribution of one platform's games, with examples per tier |
-| `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` |
+| `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` (which also deletes that day's runs) |
 | `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
 
 ## Database
@@ -94,6 +94,34 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
 3. To test: **Actions** → **Catalogue sync** → **Run workflow** (branch `main`). A run with no IGDB changes writes almost nothing.
 
 The workflow sets `DATABASE_URL` from `DATABASE_URL_UNPOOLED`, as game-grid's does.
+
+## Game API
+
+The server side of a run (PLAN.md step 8): `src/lib/runs/` (`rules.ts` pure rules, `service.ts` database, `views.ts` the only shapes sent to the browser), `src/lib/search/`, `src/lib/rate-limit/`, `src/app/api/`. A room's valid games, popularity snapshot and cutoffs never leave the server. Only **locked** puzzles can be played. Errors answer `{ error: { code, message } }`.
+
+| Route | |
+| --- | --- |
+| `GET /api/puzzle?mode=` | Puzzle number, timer, attempts, each room's slot and name in both languages |
+| `POST /api/runs` `{ mode, playerId }` | Creates or resumes the player's run of today's puzzle (one per player, mode and day) |
+| `GET /api/runs/:runId?playerId=` | The run's state; rooms whose deadline passed while the tab was closed become empty |
+| `POST /api/runs/:runId/rooms/:room/start` `{ playerId }` | Records the server start of the room's input (D14); again on an open room keeps the first start |
+| `POST /api/answer` `{ runId, playerId, room, gameId, attempt, elapsedMs? }` | `{ valid: true, tier, gs, itemName, gameName, run }` or `{ valid: false, retryAllowed, timedOut, run }` |
+| `POST /api/runs/:runId/rooms/:room/timeout` `{ playerId }` | Empty slot (timer ran out) |
+| `GET /api/search?q=&mode=` | Up to 8 `{ id, name, badge?, year?, coverUrl? }` (D10, D19), CDN-cached per `(q, mode)` |
+| `POST /api/dev/reset-run` `{ playerId, mode, date? }` | Dev only: deletes the player's run so the day can be played again |
+
+The server enforces room order, attempts per mode, the deadline (start + timer + `latencyGraceMs`), and one run per player, mode and day (D32, D33). A game may open more than one room of a run (D33). Under `npm run dev`, `?date=YYYY-MM-DD` (or `date` in the body) plays any day's puzzle; deployed builds only serve today's. Rate limits (`GAME_CONFIG.rateLimits`, D34): search in memory per server instance, the write endpoints in `loot_drop.rate_limits`.
+
+Playing from PowerShell (needs a locked puzzle for today: `npm run seed:sample`):
+
+```powershell
+$base = "http://localhost:3000"; $me = [guid]::NewGuid().ToString()
+Invoke-RestMethod "$base/api/puzzle?mode=normal" | ConvertTo-Json -Depth 5
+$hit = (Invoke-RestMethod "$base/api/search?q=resident%20evil%204&mode=normal").results[0]; $hit
+$run = Invoke-RestMethod "$base/api/runs" -Method Post -ContentType application/json -Body (@{ mode = "normal"; playerId = $me } | ConvertTo-Json)
+Invoke-RestMethod "$base/api/runs/$($run.runId)/rooms/1/start" -Method Post -ContentType application/json -Body (@{ playerId = $me } | ConvertTo-Json)
+Invoke-RestMethod "$base/api/answer" -Method Post -ContentType application/json -Body (@{ runId = $run.runId; playerId = $me; room = 1; gameId = $hit.id; attempt = 1 } | ConvertTo-Json) | ConvertTo-Json -Depth 6
+```
 
 ## Deployment
 

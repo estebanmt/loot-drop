@@ -1,0 +1,299 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+
+import type { GameMode } from "@/config/game";
+import { getDb } from "@/db";
+import type { Db } from "@/db/client";
+import { games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
+import { datePlayable } from "@/lib/dev/date-override";
+import { itemName, slotForRoom } from "@/lib/items/names";
+import { tierForPopularity, type Tier } from "@/lib/rarity/tiers";
+import { bossOutcome } from "@/lib/scoring/boss";
+import { gsForTier } from "@/lib/scoring/gs";
+import type { Locale } from "@/lib/site";
+
+import { checkGuess, checkStart, currentRoom, expiredRooms, judgeGuess, RunRuleError } from "./rules";
+import { publicPuzzle, runView, type PublicPuzzle, type RunView, type StoredRoom } from "./views";
+
+/**
+ * The server side of a run (PLAN.md step 8). Every rule is enforced here or in `rules.ts`; the browser only
+ * ever receives `views.ts` shapes. Errors are `RunRuleError`s carrying their HTTP status.
+ */
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Conn = Db | Tx;
+
+const notFound = (code: string, message: string) => new RunRuleError(code, message, 404);
+
+/** The locked puzzle of a day and mode (only locked puzzles are playable, D13). */
+async function lockedPuzzle(conn: Conn, date: string, mode: GameMode) {
+  const [puzzle] = await conn
+    .select()
+    .from(puzzles)
+    .where(and(eq(puzzles.date, date), eq(puzzles.mode, mode), eq(puzzles.status, "locked")));
+  if (!puzzle) throw notFound("no_puzzle", `No ${mode} puzzle is ready for ${date}`);
+  return puzzle;
+}
+
+export async function getPublicPuzzle(date: string, mode: GameMode): Promise<PublicPuzzle> {
+  const db = getDb();
+  const puzzle = await lockedPuzzle(db, date, mode);
+  const rooms = await db
+    .select({ room: puzzleRooms.room, nameEsCl: puzzleRooms.nameEsCl, nameEn: puzzleRooms.nameEn })
+    .from(puzzleRooms)
+    .where(eq(puzzleRooms.puzzleId, puzzle.id))
+    .orderBy(asc(puzzleRooms.room));
+  return publicPuzzle({ date, mode, rooms });
+}
+
+/** A run, only for its own player (another player's run id answers "not found"). */
+async function ownRun(conn: Conn, runId: string, playerId: string, lock = false) {
+  const query = conn
+    .select()
+    .from(runs)
+    .where(and(eq(runs.id, runId), eq(runs.playerId, playerId)));
+  const [run] = lock ? await query.for("update") : await query;
+  if (!run) throw notFound("run_not_found", "No such run for this player");
+  return run;
+}
+
+/** A run's started rooms, with the name of each correct room's game. */
+type LoadedRoom = StoredRoom & { gameName: string | null };
+
+async function storedRooms(conn: Conn, runId: string): Promise<LoadedRoom[]> {
+  const rows = await conn
+    .select({ room: runRooms, gameName: games.name })
+    .from(runRooms)
+    .leftJoin(games, eq(games.id, runRooms.gameId))
+    .where(eq(runRooms.runId, runId))
+    .orderBy(asc(runRooms.room));
+  return rows.map(({ room: r, gameName }) => ({
+    room: r.room,
+    startedAtMs: r.startedAt.getTime(),
+    wrongGuesses: r.wrongGuesses,
+    result: r.result,
+    gameId: r.gameId,
+    tier: r.tier,
+    gs: r.gs,
+    gameName,
+  }));
+}
+
+/**
+ * Lazy expiry and completion: rooms whose deadline passed without a result become timeouts, and a run whose
+ * 7 rooms are resolved gets its total GS and boss outcome. Returns the up-to-date rooms.
+ */
+async function settle(
+  tx: Tx,
+  run: typeof runs.$inferSelect,
+  nowMs: number,
+  loaded?: LoadedRoom[],
+): Promise<LoadedRoom[]> {
+  let rooms = loaded ?? (await storedRooms(tx, run.id));
+  const expired = expiredRooms(rooms, run.mode, nowMs);
+  if (expired.length) {
+    await tx
+      .update(runRooms)
+      .set({ result: "timeout", resolvedAt: new Date(nowMs) })
+      .where(and(eq(runRooms.runId, run.id), inArray(runRooms.room, expired)));
+    rooms = rooms.map((r) => (expired.includes(r.room) ? { ...r, result: "timeout" } : r));
+  }
+  if (currentRoom(rooms) === null && !run.finishedAt) {
+    const totalGs = rooms.reduce((sum, r) => sum + r.gs, 0);
+    const boss = bossOutcome(totalGs, run.mode);
+    await tx
+      .update(runs)
+      .set({ finishedAt: new Date(nowMs), totalGs, bossWon: boss.won })
+      .where(eq(runs.id, run.id));
+    run.finishedAt = new Date(nowMs);
+  }
+  return rooms;
+}
+
+function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
+  const names = new Map<number, string>();
+  for (const r of rooms) if (r.gameId !== null && r.gameName !== null) names.set(r.gameId, r.gameName);
+  const finished = currentRoom(rooms) === null;
+  const totalGs = rooms.reduce((sum, r) => sum + r.gs, 0);
+  return runView({
+    runId: run.id,
+    date: run.date,
+    mode: run.mode,
+    rooms,
+    gameNames: names,
+    boss: finished ? bossOutcome(totalGs, run.mode) : undefined,
+  });
+}
+
+/** Creates the player's run of the day's puzzle, or returns the existing one (one per player, mode and day). */
+export async function createOrResumeRun(input: { playerId: string; mode: GameMode; date: string }): Promise<RunView> {
+  return getDb().transaction(async (tx) => {
+    const puzzle = await lockedPuzzle(tx, input.date, input.mode);
+    await tx
+      .insert(runs)
+      .values({ puzzleId: puzzle.id, playerId: input.playerId, mode: input.mode, date: input.date })
+      .onConflictDoNothing({ target: [runs.puzzleId, runs.playerId] });
+    const [run] = await tx
+      .select()
+      .from(runs)
+      .where(and(eq(runs.puzzleId, puzzle.id), eq(runs.playerId, input.playerId)))
+      .for("update");
+    return view(run, await settle(tx, run, Date.now()));
+  });
+}
+
+export async function getRun(runId: string, playerId: string): Promise<RunView> {
+  return getDb().transaction(async (tx) => {
+    const run = await ownRun(tx, runId, playerId, true);
+    return view(run, await settle(tx, run, Date.now()));
+  });
+}
+
+/**
+ * Records the server start of a room's input (D14). Rooms go in order; starting the open room again keeps
+ * its first start, so a reload never resets the timer. In production only today's runs can start rooms.
+ */
+export async function startRoom(runId: string, playerId: string, room: number): Promise<RunView> {
+  return getDb().transaction(async (tx) => {
+    const run = await ownRun(tx, runId, playerId, true);
+    const rooms = await settle(tx, run, Date.now());
+    if (checkStart(rooms, room) === "start") {
+      if (!datePlayable(run.date)) throw new RunRuleError("puzzle_over", "This puzzle's day is over");
+      await tx.insert(runRooms).values({ runId, room }).onConflictDoNothing();
+    }
+    return view(run, await storedRooms(tx, runId));
+  });
+}
+
+export type AnswerResult =
+  | { valid: true; tier: Tier; gs: number; itemName: Record<Locale, string>; gameName: string; run: RunView }
+  | { valid: false; retryAllowed: boolean; timedOut: boolean; run: RunView };
+
+/** Judges a guess (spec §7): order, attempts and the deadline with grace are all checked here; games may be reused (D33). */
+export async function submitAnswer(input: {
+  runId: string;
+  playerId: string;
+  room: number;
+  gameId: number;
+  attempt: number;
+  elapsedMs: number | null;
+}): Promise<AnswerResult> {
+  return getDb().transaction(async (tx) => {
+    const nowMs = Date.now();
+    const run = await ownRun(tx, input.runId, input.playerId, true);
+    const rooms = await settle(tx, run, nowMs);
+    // A late answer is a timeout (the room may have just been expired by `settle`).
+    if (rooms.find((r) => r.room === input.room)?.result === "timeout") {
+      return { valid: false, retryAllowed: false, timedOut: true, run: view(run, rooms) };
+    }
+
+    // Independent lookups, pipelined on the transaction's connection.
+    const [[game], guessed, [puzzleRoom]] = await Promise.all([
+      tx.select({ id: games.id, name: games.name }).from(games).where(eq(games.id, input.gameId)),
+      tx
+        .select({ gameId: guesses.gameId })
+        .from(guesses)
+        .where(and(eq(guesses.runId, run.id), eq(guesses.room, input.room))),
+      tx
+        .select({ validGameIds: puzzleRooms.validGameIds, popularity: puzzleRooms.popularity, cutoffs: puzzleRooms.cutoffs })
+        .from(puzzleRooms)
+        .where(and(eq(puzzleRooms.puzzleId, run.puzzleId), eq(puzzleRooms.room, input.room))),
+    ]);
+    if (!game) throw new RunRuleError("unknown_game", `No game ${input.gameId} in the catalogue`, 400);
+    const state = checkGuess(rooms, input.room, input.gameId, input.attempt, guessed.map((g) => g.gameId));
+    const index = binarySearch(puzzleRoom.validGameIds, input.gameId);
+    const valid = index >= 0;
+    const outcome = judgeGuess({
+      mode: run.mode,
+      startedAtMs: state.startedAtMs,
+      nowMs,
+      wrongGuesses: state.wrongGuesses,
+      valid,
+    });
+
+    const tier: Tier | null = outcome === "correct" ? tierForPopularity(puzzleRoom.popularity![index], puzzleRoom.cutoffs!) : null;
+    const updated: LoadedRoom =
+      outcome === "correct"
+        ? { ...state, result: "correct", gameId: game.id, gameName: game.name, tier, gs: gsForTier(tier) }
+        : outcome === "retry"
+          ? { ...state, wrongGuesses: state.wrongGuesses + 1 }
+          : { ...state, result: outcome, wrongGuesses: state.wrongGuesses + (outcome === "wrong" ? 1 : 0) };
+    const { result, wrongGuesses, gameId, gs } = updated;
+    await Promise.all([
+      tx.insert(guesses).values({
+        runId: run.id,
+        room: input.room,
+        gameId: input.gameId,
+        attempt: input.attempt,
+        valid: outcome === "correct",
+        outcome,
+        clientElapsedMs: input.elapsedMs,
+        serverElapsedMs: nowMs - state.startedAtMs,
+      }),
+      tx
+        .update(runRooms)
+        .set({ result, wrongGuesses, gameId, tier: updated.tier, gs, resolvedAt: result ? new Date(nowMs) : null })
+        .where(and(eq(runRooms.runId, run.id), eq(runRooms.room, input.room))),
+    ]);
+
+    const rest = rooms.map((r) => (r.room === input.room ? updated : r));
+    const after = view(run, await settle(tx, run, nowMs, rest));
+    if (tier) {
+      const slot = slotForRoom(input.room);
+      return {
+        valid: true,
+        tier,
+        gs: gsForTier(tier),
+        gameName: game.name,
+        itemName: { "es-CL": itemName(tier, slot, game.name, "es-CL"), en: itemName(tier, slot, game.name, "en") },
+        run: after,
+      };
+    }
+    return { valid: false, retryAllowed: outcome === "retry", timedOut: outcome === "timeout", run: after };
+  });
+}
+
+/**
+ * The client's timer ran out (or the player gave up): the open room becomes an empty slot. Resolving an
+ * already resolved room changes nothing.
+ */
+export async function timeoutRoom(runId: string, playerId: string, room: number): Promise<RunView> {
+  return getDb().transaction(async (tx) => {
+    const nowMs = Date.now();
+    const run = await ownRun(tx, runId, playerId, true);
+    const rooms = await settle(tx, run, nowMs);
+    const state = rooms.find((r) => r.room === room);
+    if (!state) throw new RunRuleError("room_not_started", `Room ${room} hasn't started`);
+    if (state.result === null) {
+      await tx
+        .update(runRooms)
+        .set({ result: "timeout", resolvedAt: new Date(nowMs) })
+        .where(and(eq(runRooms.runId, runId), eq(runRooms.room, room)));
+    }
+    return view(run, await settle(tx, run, nowMs));
+  });
+}
+
+/** Dev only: deletes a player's run of a day's puzzle so it can be played again (spec §11). */
+export async function resetRun(playerId: string, mode: GameMode, date: string): Promise<boolean> {
+  const db = getDb();
+  const puzzle = await lockedPuzzle(db, date, mode);
+  const deleted = await db
+    .delete(runs)
+    .where(and(eq(runs.puzzleId, puzzle.id), eq(runs.playerId, playerId)))
+    .returning({ id: runs.id });
+  return deleted.length > 0;
+}
+
+/** Index of `value` in an ascending array, or -1. */
+export function binarySearch(sorted: readonly number[], value: number): number {
+  let lo = 0;
+  let hi = sorted.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid] === value) return mid;
+    if (sorted[mid] < value) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+

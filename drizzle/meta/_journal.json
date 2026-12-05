@@ -43,6 +43,13 @@
       "when": 1796444350649,
       "tag": "0005_puzzle_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796445332392,
+      "tag": "0006_runs",
+      "breakpoints": true
     }
   ]
 }

@@ -113,6 +113,17 @@ export const GAME_CONFIG = {
     fallbackRowBytes: 200,
   },
 
+  /**
+   * Request limits (best effort). Search uses an in-memory window per server instance; the write endpoints
+   * count in `loot_drop.rate_limits`, per player.
+   */
+  rateLimits: {
+    search: { limit: 40, windowSeconds: 10 },
+    runs: { limit: 20, windowSeconds: 60 },
+    rooms: { limit: 60, windowSeconds: 60 },
+    answers: { limit: 40, windowSeconds: 60 },
+  },
+
   puzzles: {
     /**
      * Two rooms of one run may share at most this share of the smaller room's games (so "Final Fantasy" as a
