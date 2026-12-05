@@ -1,5 +1,6 @@
-# Weekly refresh of Loot Drop's IGDB catalogue (PLAN.md step 4), outside Vercel so the run (several minutes)
-# isn't bound by function timeouts. Two hours after game-grid's own IGDB sync (Mondays 06:00 UTC).
+# Weekly refresh of Loot Drop's IGDB catalogue and popularity prior (PLAN.md steps 4–5), outside Vercel so
+# the run (several minutes) isn't bound by function timeouts. Two hours after game-grid's own IGDB sync
+# (Mondays 06:00 UTC).
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   DATABASE_URL_UNPOOLED, IGDB_CLIENT_ID, IGDB_CLIENT_SECRET
 name: Catalogue sync
@@ -41,6 +42,10 @@ jobs:
       # Writes only changed rows; aborts before writing if the size guard would be exceeded.
       - name: Sync the catalogue from IGDB
         run: npm run catalogue:sync
+
+      # The popularity prior is normalised over the whole catalogue, so it follows every sync.
+      - name: Recompute the popularity prior
+        run: npm run popularity:prior
 
       - name: Storage report
         if: always()

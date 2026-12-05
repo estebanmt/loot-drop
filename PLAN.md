@@ -12,7 +12,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 2. Database connection and the `loot_drop` schema
 - [x] 3. Catalogue sync, part 1: games, facets, aliases
 - [x] 4. Catalogue sync, part 2: release dates, collections, age ratings, size guard, weekly job
-- [ ] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
+- [x] 5. Game config, popularity prior, rarity, GS, boss and share logic (unit tests)
 - [ ] 6. Category engine: facets, templates, names in two languages, pool rules
 - [ ] 7. Puzzle tables, freezing and the sample-puzzle seed
 - [ ] 8. Game API: runs, room timer, answers, search, rate limits
@@ -196,7 +196,7 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 ### Step 5 — Game config, popularity prior, rarity, GS, boss and share logic
 
 - **Goal:** all scoring rules as pure, unit-tested functions before any UI depends on them.
-- **Touches:** `src/config/game.ts`, `src/lib/popularity/prior.ts`, `src/lib/rarity/tiers.ts`, `src/lib/scoring/{gs,boss}.ts`, `src/lib/runs/rules.ts`, `src/lib/share/share-text.ts`, `scripts/popularity/compute-prior.ts`, `scripts/rarity/report.ts`, migration for `game_popularity`.
+- **Touches:** `src/config/game.ts`, `src/lib/popularity/prior.ts`, `src/lib/rarity/tiers.ts`, `src/lib/scoring/{gs,boss}.ts`, `src/lib/runs/rules.ts`, `src/lib/items/names.ts`, `src/lib/share/share-text.ts`, `scripts/popularity/compute-prior.ts`, `scripts/rarity/report.ts`, migration for `game_popularity`.
 - **Work:**
   - `config/game.ts` holds every tunable number: timers (30 / 15 s), latency grace, attempts per mode, tier thresholds (Normal 50/30/15/4/1, Hardcore 40/30/20/8/2), GS per tier, boss requirements (150 / 250), autocomplete minimum lengths, pool-size rules, popularity weights (0.6 / 0.4), Normal floor percentile (70), blend constant (200), reset hour, `LAUNCH_DATE` (the catalogue's `maxSchemaMb` is already there from step 4).
   - Prior (D7), with the formula documented in code. `npm run popularity:prior` fills `game_popularity.prior`.
@@ -212,6 +212,13 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **You see / test:** the report prints counts per tier for N64, plus example games per tier.
 - **Automated tests:** first game always Common; tiny categories; thresholds by share, not count; cutoffs agree with the walk; GS totals (7×Common = 70, max 700); boss win/loss at the boundary; attempt and timer rules including grace; share text for win and loss in both languages; item-name grammar in Spanish (gender and number agreement) and English.
 - **Done when:** all rule tests pass and every number lives in `config/game.ts`.
+- **Changes made while building it:**
+  - Item names and slots live in `src/lib/items/names.ts`. Spanish puts the adjective after the noun with gender and number agreement ("Botas Legendarias", "Yelmo Raro", "Guantes Poco Comunes"). Slots in Spanish: Arma, Escudo, Yelmo, Armadura, Guantes, Botas, Amuleto.
+  - Ties in the tier walk take the tier of their average position (D25): about a third of the Saturn library shares one popularity value.
+  - `game_popularity.blended` equals `prior` until a game has player data (the blend's weight is 0 with n = 0); step 24 fills `observed_*` and recomputes it. The weekly Action now runs `popularity:prior` after the sync.
+  - `rarity:report` counts only platform links with a release date by default (`--all-links` for all), following step 4's library check.
+  - Latency grace is 1.5 s; `launchDate` is a placeholder (2026-12-01) until step 27.
+  - First prior (2026-12-05): 37,888 games; Normal floor (p70) at prior 0.2705 (11,394 games); top: GTA V, The Witcher 3, Portal 2, Skyrim. N64 Normal: 94 / 98 / 100 / 71 / 17 games per tier. Saturn Normal has no Epic games: about 330 Saturn games share one popularity value, and the block's average falls in Rare. Open question for step 25: add a tie-breaking signal to the prior (e.g. a release outside Japan, from step 4's region mask)?
 
 ### Step 6 — Category engine: facets, templates, names in two languages, pool rules
 

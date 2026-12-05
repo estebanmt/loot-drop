@@ -280,6 +280,27 @@ export const gameAgeRatings = lootDrop.table(
   (t) => [primaryKey({ columns: [t.gameId, t.organization] }), index().on(t.organization, t.rating)],
 );
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Popularity (D7, spec §5.2, §5.5)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Per-game popularity. `prior` comes from IGDB (`npm run popularity:prior`); `observed_*` from players'
+ * valid answers (step 24); `blended` is what tiers use: `w · observed + (1 − w) · prior` with
+ * `w = n / (n + 200)`, which is exactly `prior` until a game has been answered.
+ */
+export const gamePopularity = lootDrop.table("game_popularity", {
+  gameId: integer()
+    .primaryKey()
+    .references(() => games.id, { onDelete: "cascade" }),
+  prior: real().notNull(),
+  /** Valid answers naming this game, across all days and categories (dates ≥ LAUNCH_DATE, D18). */
+  observedCount: integer().notNull().default(0),
+  /** This game's share of all valid answers, on the prior's scale (step 24). */
+  observedShare: real().notNull().default(0),
+  blended: real().notNull(),
+});
+
 export const catalogueSyncRuns = lootDrop.table("catalogue_sync_runs", {
   id: serial().primaryKey(),
   status: syncStatusEnum().notNull().default("running"),

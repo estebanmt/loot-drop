@@ -26,6 +26,8 @@ npm run dev            # http://localhost:3000
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
 | `npm run db:size` | Read-only storage report: each `loot_drop` table, the schema total against the size guard, the whole database against Neon's 1 GB |
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
+| `npm run popularity:prior` | Compute every game's popularity prior into `game_popularity` (`--dry-run` to preview) |
+| `npm run rarity:report -- --platform n64 --mode normal` | Tier distribution of one platform's games, with examples per tier |
 
 ## Database
 
@@ -49,9 +51,18 @@ npm run catalogue:sync                                   # full sync (writes onl
 
 Every run scans IGDB in full and writes only changed rows, so reruns write almost nothing. Before writing, a **size guard** projects the `loot_drop` schema's size and aborts the run if it would pass `GAME_CONFIG.catalogue.maxSchemaMb` (250 MB; Neon's free plan has 1 GB for the whole database, game-grid included). `npm run db:size` shows the current numbers. Under `npm run dev`, `/dev/catalogue` shows totals, a library check (N64, Saturn, PlayStation), storage use, games per platform and a game's facets, release dates per platform and region, collections, age ratings, aliases and folded versions.
 
+## Game rules
+
+Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, attempts, tier shares, Gear Score, boss requirements, autocomplete minimums, pool sizes, popularity weights. The rules are pure, unit-tested functions:
+
+- `src/lib/popularity/prior.ts`: the popularity prior (D7), `0.6 · norm(log(1 + Played · 1e6)) + 0.4 · norm(log(1 + ratings))`, min–max normalised over the catalogue.
+- `src/lib/rarity/tiers.ts`: tiers by share of a category's popularity (spec §5.3, D25), with cutoffs stored as popularity thresholds (D13).
+- `src/lib/scoring/`: Gear Score and the boss check; `src/lib/runs/rules.ts`: attempts and the room deadline (start + timer + grace).
+- `src/lib/items/names.ts`: item names in both languages ("Botas Legendarias de Okami" / "Legendary Boots of Okami"); `src/lib/share/share-text.ts`: the share text.
+
 ### Weekly sync (GitHub Actions)
 
-`.github/workflows/catalogue-sync.yml` runs every Monday at 08:00 UTC (two hours after game-grid's sync) and on demand: it applies pending migrations (`npm run db:migrate`), runs `npm run catalogue:sync`, then prints `npm run db:size`. It needs three repository secrets, the same values as in your local `.env`:
+`.github/workflows/catalogue-sync.yml` runs every Monday at 08:00 UTC (two hours after game-grid's sync) and on demand: it applies pending migrations (`npm run db:migrate`), runs `npm run catalogue:sync` and `npm run popularity:prior`, then prints `npm run db:size`. It needs three repository secrets, the same values as in your local `.env`:
 
 1. On GitHub, open the repository → **Settings** → **Secrets and variables** → **Actions**.
 2. Under **Repository secrets**, click **New repository secret** and add, one at a time (name exactly as written, value without quotes):

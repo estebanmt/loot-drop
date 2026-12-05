@@ -1,8 +1,12 @@
 /** Site-wide constants shared by the layout, metadata and (later) the share text. */
 export const SITE_NAME = "Loot Drop";
 
-/** Default locale (D11). English is offered as an alternative from step 9. */
-export const DEFAULT_LOCALE = "es-CL";
+/** Languages Loot Drop speaks (D11): Chilean Spanish by default, English as the alternative (step 9). */
+export const LOCALES = ["es-CL", "en"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+/** Default locale (D11). */
+export const DEFAULT_LOCALE: Locale = "es-CL";
 
 /** Game data comes from IGDB; the footer must credit it (spec §12). */
 export const IGDB_CREDIT = {

@@ -35,7 +35,7 @@ export interface ReferenceData {
 
 export type TableStats = Record<string, { insert: number; update: number; remove: number }>;
 
-type Sql = postgres.Sql<Record<string, unknown>>;
+export type Sql = postgres.Sql<Record<string, unknown>>;
 
 /** A connection whose rows and identifiers are camelCase on the JS side, snake_case in Postgres. */
 export function createCatalogueClient(url: string): Sql {
@@ -232,7 +232,7 @@ export async function planCatalogue(
 /** Applies a plan in one transaction: upserts inserted and changed rows, deletes removed ones. */
 export async function writeCatalogue(sql: Sql, plan: CataloguePlan): Promise<void> {
   await sql.begin(async (tx) => {
-    for (const w of plan.writes) await write(tx as unknown as Sql, w.table, w.diff, w.fields, w.key);
+    for (const w of plan.writes) await writeRows(tx as unknown as Sql, w.table, w.diff, w.fields, w.key);
   });
 }
 
@@ -242,8 +242,8 @@ const counts = (diff: RowDiff<unknown>) => ({
   remove: diff.remove.length,
 });
 
-/** Upserts inserted and changed rows, then deletes removed ones (matched on `key`). */
-async function write<T extends object>(
+/** Upserts inserted and changed rows of a `loot_drop` table, then deletes removed ones (matched on `key`). */
+export async function writeRows<T extends object>(
   tx: Sql,
   table: string,
   diff: RowDiff<T>,

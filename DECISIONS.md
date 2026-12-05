@@ -36,6 +36,12 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D23 | **Age ratings:** ESRB, PEGI and CERO, one rating per board and game. The game's own rating wins; a board it lacks is filled from its folded versions; several ratings from one source resolve to the strictest. ESRB "RP" (rating pending) is not stored. | §6.1 |
 | D24 | **Collections:** a game's own IGDB collections (not its folded versions'), stored only when at least 2 catalogue games belong to the collection (`GAME_CONFIG.catalogue.minCollectionGames`). | §6.1 |
 
+## Step 5 — rules (2026-12-05)
+
+| # | Decision | Spec |
+|---|---|---|
+| D25 | **Ties in the tier walk:** games with exactly the same popularity get the same tier, the tier of their **average** share before (as if the walk visited them in every order; for a single game this is just its share before). The block holding the most popular game is always Common. Real categories have large ties: about a third of the Saturn library shares IGDB's minimum "Played" value and no ratings, and giving such a block the tier of its first member emptied the tiers it spans. Cutoffs stay popularity thresholds (D13). | §5.3 |
+
 ## Design labs
 
 _None decided yet._
