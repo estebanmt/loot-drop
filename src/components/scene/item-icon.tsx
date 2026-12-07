@@ -109,8 +109,8 @@ const SPARKLES = [
 
 export function itemPalette(tier: Tier | null): Palette {
   if (tier === null) {
-    const faint = "#2e2840";
-    return { o: "#4a4360", l: faint, m: faint, d: faint, g: faint, r: faint, c: "#4a4360", k: faint };
+    const faint = "#3b3452";
+    return { o: "#7d7598", l: faint, m: faint, d: faint, g: faint, r: faint, c: "#7d7598", k: faint };
   }
   const c = TIER_COLORS[tier];
   const brightGem = tier === "epic" || tier === "legendary";

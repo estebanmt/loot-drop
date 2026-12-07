@@ -75,6 +75,41 @@ export const GAME_CONFIG = {
     debounceMs: 200,
   },
 
+  /**
+   * Room-to-room sequence (spec §10.1, PLAN.md step 13). After an answer: walk to the chest, open it, hold the
+   * loot, walk out through the door, fade, walk into the next room. The whole sequence stays within
+   * `maxRoomToRoomMs`; the timer only runs once the next room's input is active.
+   */
+  transitions: {
+    walkToChestMs: 350,
+    chestOpenMs: 250,
+    /** How long the loot stays up before the adventurer walks on. */
+    revealHoldMs: 900,
+    /** A wrong answer or a timeout: the chest rattles and stays shut this long. */
+    missHoldMs: 700,
+    walkOutMs: 450,
+    /** Fade between rooms (each way). */
+    fadeMs: 150,
+    walkInMs: 400,
+    maxRoomToRoomMs: 2500,
+  },
+
+  /** Room screen layout (DECISIONS L2). */
+  ui: {
+    /** Layout C (side panel) from this visible width; layout A below it. */
+    wideLayoutFromPx: 768,
+    /** Autocomplete rows shown with the on-screen keyboard open, and otherwise. */
+    suggestionsWithKeyboard: 3,
+    suggestions: 5,
+    /** Category names up to this many characters may use the pixel font; longer ones never do (L2). */
+    pixelLabelMaxChars: 14,
+    /** The timer turns amber, then red, in a room's last seconds. */
+    timerWarnSeconds: 10,
+    timerDangerSeconds: 5,
+    /** Desktop (layout C): the scene and the side panel together never get wider than this, centred. */
+    maxScreenWidthPx: 1440,
+  },
+
   popularity: {
     /**
      * Prior (D7): `playedWeight · norm(log(1 + Played · playedScale)) + ratingWeight · norm(log(1 + ratings))`,

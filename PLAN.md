@@ -20,7 +20,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 10. 🎨 Design lab: art style — **STOP**
 - [x] 11. Build the chosen art style
 - [x] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
-- [ ] 13. Build the room scene, HUD and room transitions
+- [x] 13. Build the room scene, HUD and room transitions
 - [ ] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 - [ ] 15. Build the chest and item animations
 - [ ] 16. 🎨 Design lab: boss encounter — **STOP**
@@ -400,6 +400,16 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev`; test on a phone through your LAN IP, and in desktop browser device mode.
 - **Automated tests:** E2E smoke still passes; a timing test that the room-to-room sequence stays under the configured limit.
 - **Done when:** a run feels fast on mobile, the input never hides behind the keyboard, and reduced motion works.
+- **Changes made while building it:**
+  - `src/components/scene/room-scene.tsx` draws a room from a scene state (adventurer position and pose, chest closed/open/rattling, the loot rising, door, fade); moves are CSS transitions. The step 12 lab now uses it too.
+  - `src/components/scene/transition.ts` plans each sequence as timed phases from `GAME_CONFIG.transitions` (correct: walk to chest 350, open 250, hold the loot 900, walk out 450, fade 150, walk in 400 = 2500 ms; miss: rattle 700 and the same way out). Unit tests check every plan, with and without reduced motion, stays within `maxRoomToRoomMs`.
+  - `src/components/scene/hud.tsx`: the countdown hook, timer ring (phone) and bar (desktop), category banner, room counter and inventory (row or named column).
+  - `src/components/game/room-screen.tsx` runs a room: walk in, start the room on the server (its timer starts here), answer, outcome, the way into the next room (D37). Layout A below 768 px of visible width, C above (`GAME_CONFIG.ui`). After room 7 the input becomes "Face the boss".
+  - `run-flow.tsx` is now a short lobby (start, or continue after a reload between rooms), the room screen, then the result. A reload inside an open room goes straight back into it.
+  - The answer input stays mounted and goes read-only between rooms (the keyboard stays open), suggestions open upwards on phones (3 with the keyboard open, 5 otherwise) and the arrow keys follow the screen.
+  - Category names up to 14 characters use the pixel font on the banner, longer ones the plain font (L2). Press Start 2P has no capital accented letters (and its lowercase already looks like capitals), so pixel labels aren't uppercased.
+  - Revised after your review: on desktop the play moved into the scene (category banner above the chest, input in a dialogue box at the bottom centre), the side panel became inventory and progress (room count, score with the boss's requirement, seven readable slots), and the screen is capped at 1440 px and centred (`GAME_CONFIG.ui.maxScreenWidthPx`). `RoomScene` can keep a band at the bottom free of the room (`reserveBottom`) and hands its geometry to the overlay, so HTML can sit at scene positions. In both layouts: "Nombra un juego de:" above the category, the running score, a clock on the timer that turns amber (≤ 10 s) and red (≤ 5 s), brighter empty slots, small labels in the sans font, the typed text in bold in the suggestions (`src/lib/search/highlight.ts`, accent- and case-insensitive, with tests) and the input focused on entering each room.
+  - Tests: `e2e/smoke.spec.ts` plays through the room screen on desktop and checks each room-to-room sequence's own time (measured by the screen, network excluded) stays within the limit; the new `e2e/room-screen.spec.ts` plays two Hardcore rooms on a 390 × 740 phone with reduced motion (fades only, the input inside the visible area, resuming an open room after a reload). Shared helpers in `e2e/helpers.ts`.
 
 ### Step 14 — 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 

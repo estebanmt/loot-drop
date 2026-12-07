@@ -5,41 +5,67 @@ import { useEffect, useId, useRef, useState } from "react";
 import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
 import { format, type Dictionary } from "@/i18n";
 import { api } from "@/lib/plays/api";
+import { highlightParts } from "@/lib/search/highlight";
 import type { SearchResult } from "@/lib/search/search";
 
 /**
  * The guess input: debounced autocomplete over the whole catalogue (D10, D19). Picking a result submits it.
  * Hardcore searches fuzzily from 4 characters; from 2 it only finds exact names and aliases ("FF7"). Games
  * already used in the run stay selectable (D33).
+ *
+ * The room screen keeps one input mounted for the whole run and makes it read-only between rooms, so a phone's
+ * keyboard can stay open from room to room (step 13). `clearKey` empties it, `shakeKey` shakes it.
  */
 export function AnswerInput({
   mode,
   dict,
-  disabled,
-  shake,
+  enabled,
+  clearKey,
+  shakeKey,
+  drop = "down",
+  maxResults = GAME_CONFIG.autocomplete.maxResults,
   onPick,
 }: {
   mode: GameMode;
   dict: Dictionary;
-  disabled: boolean;
-  /** Shake on mount: the parent remounts the input (clearing it) after Normal's first wrong guess. */
-  shake: boolean;
+  /** Accepts typing and picks (the room is open and no answer is in flight). */
+  enabled: boolean;
+  /** A new value empties the input (a new room, a retry). */
+  clearKey: string | number;
+  /** A new value above 0 shakes the input (Normal's first wrong guess). */
+  shakeKey: number;
+  /** Suggestions open below the input, or above it when it's docked at the bottom of a phone screen. */
+  drop?: "up" | "down";
+  maxResults?: number;
   onPick: (game: SearchResult) => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searched, setSearched] = useState("");
   const [active, setActive] = useState(0);
-  const [shaking, setShaking] = useState(shake);
+  const [shaking, setShaking] = useState(false);
+  const [seenClear, setSeenClear] = useState(clearKey);
+  const [seenShake, setSeenShake] = useState(shakeKey);
+  if (clearKey !== seenClear) {
+    setSeenClear(clearKey);
+    setQuery("");
+    setResults([]);
+    setSearched("");
+  }
+  if (shakeKey !== seenShake) {
+    setSeenShake(shakeKey);
+    if (shakeKey > 0) setShaking(true);
+  }
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const minChars = GAME_CONFIG.autocomplete.exactAliasMinChars;
   const q = query.trim();
   const tooShort = q.length < minChars;
 
+  // Focus on entering each room (and after a retry), so the player can type straight away.
   useEffect(() => {
-    input.current?.focus();
-  }, []);
+    if (enabled) input.current?.focus({ preventScroll: true });
+  }, [enabled, clearKey]);
 
   useEffect(() => {
     if (!shaking) return;
@@ -66,16 +92,19 @@ export function AnswerInput({
     };
   }, [q, mode, tooShort]);
 
-  const visible = tooShort ? [] : results;
+  const visible = tooShort || !enabled ? [] : results.slice(0, maxResults);
   const pick = (game: SearchResult | undefined) => {
-    if (!game || disabled) return;
+    if (!game || !enabled) return;
     onPick(game);
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
+    // Suggestions above the input list the best match nearest to it, so the arrows follow the screen.
+    const away = drop === "up" ? "ArrowUp" : "ArrowDown";
+    const toward = drop === "up" ? "ArrowDown" : "ArrowUp";
+    if (e.key === away) {
       e.preventDefault();
       setActive((i) => Math.min(i + 1, visible.length - 1));
-    } else if (e.key === "ArrowUp") {
+    } else if (e.key === toward) {
       e.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
@@ -88,14 +117,16 @@ export function AnswerInput({
   const fuzzyFrom = modeConfig(mode).autocompleteMinChars;
 
   return (
-    <div className="relative space-y-1">
+    <div className="relative">
       <input
         ref={input}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}
-        disabled={disabled}
+        readOnly={!enabled}
+        aria-readonly={!enabled}
         placeholder={dict.run.placeholder}
+        enterKeyHint="go"
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
@@ -104,16 +135,25 @@ export function AnswerInput({
         aria-controls={listId}
         aria-activedescendant={visible[active] ? `${listId}-${visible[active].id}` : undefined}
         data-testid="answer-input"
-        className={`w-full rounded-md border bg-transparent px-3 py-2 text-base outline-none focus:ring-2 focus:ring-foreground/40 ${shaking ? "animate-shake border-red-500" : ""}`}
+        data-enabled={enabled}
+        className={`w-full rounded-md border border-white/20 bg-[#17131f] px-3 py-2.5 text-base text-white outline-none focus:ring-2 focus:ring-white/40 ${enabled ? "" : "opacity-60"} ${shaking ? "animate-shake border-red-500" : ""}`}
       />
-      {q.length > 0 && q.length < fuzzyFrom && visible.length === 0 && (
-        <p className="text-xs text-muted-foreground">{format(dict.run.minChars, { count: fuzzyFrom })}</p>
+      {enabled && q.length > 0 && q.length < fuzzyFrom && visible.length === 0 && (
+        <p className={`absolute left-0 rounded bg-black/70 px-2 py-0.5 text-xs text-white/70 ${drop === "up" ? "bottom-full mb-1" : "top-full mt-1"}`}>
+          {format(dict.run.minChars, { count: fuzzyFrom })}
+        </p>
       )}
-      {!tooShort && searched === q && visible.length === 0 && q.length >= fuzzyFrom && (
-        <p className="text-xs text-muted-foreground">{dict.run.noResults}</p>
+      {enabled && !tooShort && searched === q && visible.length === 0 && q.length >= fuzzyFrom && (
+        <p className={`absolute left-0 rounded bg-black/70 px-2 py-0.5 text-xs text-white/70 ${drop === "up" ? "bottom-full mb-1" : "top-full mt-1"}`}>
+          {dict.run.noResults}
+        </p>
       )}
       {visible.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute z-10 w-full overflow-hidden rounded-md border bg-background shadow-lg">
+        <ul
+          id={listId}
+          role="listbox"
+          className={`absolute z-20 w-full overflow-hidden rounded-md border border-white/15 bg-[#17131f] text-white shadow-xl ${drop === "up" ? "bottom-full mb-1 flex flex-col-reverse" : "top-full mt-1"}`}
+        >
           {visible.map((game, i) => (
             <li key={game.id} id={`${listId}-${game.id}`} role="option" aria-selected={i === active}>
               <button
@@ -123,20 +163,32 @@ export function AnswerInput({
                 onMouseEnter={() => setActive(i)}
                 data-testid="answer-option"
                 data-game-id={game.id}
-                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === active ? "bg-muted" : ""}`}
+                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === active ? "bg-white/10" : ""}`}
               >
                 {game.coverUrl && (
                   // Plain thumbnails from IGDB's CDN; the art-style step decides how covers look.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={game.coverUrl} alt="" width={24} height={32} className="h-8 w-6 rounded-sm object-cover" loading="lazy" />
                 )}
-                <span className="flex-1">{game.name}</span>
+                <span className="flex-1 truncate">
+                  {highlightParts(game.name, searched).map((part, k) =>
+                    part.match ? (
+                      <strong key={k} className="font-bold text-white">
+                        {part.text}
+                      </strong>
+                    ) : (
+                      <span key={k} className="text-white/75">
+                        {part.text}
+                      </span>
+                    ),
+                  )}
+                </span>
                 {game.badge && (
-                  <span className="rounded border px-1 text-[10px] uppercase text-muted-foreground">
+                  <span className="rounded border border-white/20 px-1 text-[10px] uppercase text-white/60">
                     {game.badge === "remake" ? dict.run.remake : dict.run.remaster}
                   </span>
                 )}
-                {game.year && <span className="text-xs text-muted-foreground tabular-nums">{game.year}</span>}
+                {game.year && <span className="text-xs text-white/50 tabular-nums">{game.year}</span>}
               </button>
             </li>
           ))}

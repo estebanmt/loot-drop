@@ -120,3 +120,10 @@
   .scene-frame-a { animation: none; opacity: 1; }
   .scene-frame-b { opacity: 0; }
 }
+
+/* A locked chest shakes (step 13). */
+.scene-rattle { animation: scene-rattle 0.35s steps(2) 2; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes scene-rattle { 0% { transform: translateX(-1px) rotate(-3deg); } 50% { transform: translateX(1px) rotate(3deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .scene-rattle { animation: none; }
+}

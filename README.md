@@ -23,7 +23,7 @@ npm run dev            # http://localhost:3000
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx, `*.test.ts` and `*.test.tsx`) |
 | `npm run test:e2e:prod` | Builds, runs `next start` on port 3200 and checks that the design labs, `/dev/*` pages, the dev reset and the date override don't exist in production |
-| `npm run test:e2e` | Playwright smoke test: one full Normal run on 2000-01-01 in the browser (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
+| `npm run test:e2e` | Playwright on 2000-01-01: one full Normal run on desktop with the room-to-room timing check (`smoke.spec.ts`), and two Hardcore rooms on a phone with reduced motion (`room-screen.spec.ts`) (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
 | `npm run db:size` | Read-only storage report: each `loot_drop` table, the schema total against the size guard, the whole database against Neon's 1 GB |
@@ -141,6 +141,10 @@ Invoke-RestMethod "$base/api/answer" -Method Post -ContentType application/json 
 - `adventurer.tsx` (idle, two-frame walk, open-chest pose; faces either way), `chest.tsx` (closed, open with the tier's light), `item-icon.tsx` (the 7 slots × 5 tiers, plus the empty slot; Epic and Legendary get a bright gem, Legendary twinkles), `room-background.tsx` (bricks, floor, torches, an optional tier-coloured light), `door.tsx` (closed, open), `banner.tsx` (category in Press Start 2P, one line or two balanced lines), `boss-placeholder.tsx`.
 - Motion classes (`scene-bob`, `scene-frame-a/b`, `scene-flicker`, `scene-twinkle`, `scene-float`, `scene-spin`) live in `globals.css` and stop under reduced motion.
 - Gallery: `/design-lab/art-style?kit=1`. The plain game uses the item icons in the inventory, the loot panel and the result. Credits in `CREDITS.md`.
+
+## Room screen
+
+`src/components/game/room-screen.tsx` (PLAN.md step 13, DECISIONS L2 and D37): layout A on phones, C on desktop, fixed to the visible area above the keyboard (`src/lib/viewport/use-viewport-box.tsx`). Rooms flow into each other: walk to the chest, open it or watch it rattle, walk out, walk into the next room; the server starts a room's timer when its input becomes active. Timings are in `GAME_CONFIG.transitions` (at most 2.5 s between rooms, not counting the server's replies); with reduced motion, rooms change with fades.
 
 ## Design labs
 
