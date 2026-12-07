@@ -50,14 +50,19 @@ export function poolStats(members: Bitset, ctx: PoolContext): PoolStats {
  * Why a category's pool breaks the mode's rules (empty when it passes):
  * - Normal: 40–400 floor-eligible games, at least 10 of them in the top popularity quartile.
  * - Hardcore: 15–150 games in the whole catalogue.
+ *
+ * `single` is the facet kind and key of a one-facet category: some kinds have their own minimum, and some
+ * kinds and keys no maximum (`pool.minGamesByKind`, `pool.uncappedKinds`, `pool.uncappedKeys`, D39, D40).
  */
-export function poolProblems(mode: GameMode, stats: PoolStats): string[] {
+export function poolProblems(mode: GameMode, stats: PoolStats, single?: { kind: string; key: string }): string[] {
   const { pool } = modeConfig(mode);
   const problems: string[] = [];
   const size = mode === "normal" ? stats.eligible : stats.total;
   const what = mode === "normal" ? "floor-eligible games" : "games";
-  if (size < pool.minGames) problems.push(`${size} ${what} (minimum ${pool.minGames})`);
-  if (size > pool.maxGames) problems.push(`${size} ${what} (maximum ${pool.maxGames})`);
+  const min = (single ? pool.minGamesByKind[single.kind] : undefined) ?? pool.minGames;
+  const capped = !single || !(pool.uncappedKinds.includes(single.kind) || pool.uncappedKeys.includes(single.key));
+  if (size < min) problems.push(`${size} ${what} (minimum ${min})`);
+  if (capped && size > pool.maxGames) problems.push(`${size} ${what} (maximum ${pool.maxGames})`);
   if (stats.topQuartile < pool.minTopQuartileGames) {
     problems.push(`${stats.topQuartile} in the top quartile (minimum ${pool.minTopQuartileGames})`);
   }

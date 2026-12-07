@@ -180,6 +180,22 @@ export function decadePhrases(decade: number): Phrases {
   };
 }
 
+/** "Games with “Dark” in the title" / "Juegos con “Dark” en el título" (D40). */
+export function titleWordPhrases(word: string): Phrases {
+  return { qualifier: { en: `with “${word}” in the title`, es: `con “${word}” en el título` } };
+}
+
+/** The current, unfinished span of years: "released in 2025 or later" / "lanzados desde 2025" (D39). */
+export function openRangePhrases(from: number): Phrases {
+  return {
+    qualifier: {
+      en: `released in ${from} or later`,
+      es: `lanzad{o}s desde ${from}`,
+      short: { en: `in ${from} or later`, es: `desde ${from}` },
+    },
+  };
+}
+
 export function rangePhrases(from: number, to: number): Phrases {
   return {
     qualifier: {

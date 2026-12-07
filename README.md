@@ -30,7 +30,8 @@ npm run dev            # http://localhost:3000
 | `npm run catalogue:sync` | Build or refresh Loot Drop's IGDB catalogue (see below) |
 | `npm run popularity:prior` | Compute every game's popularity prior into `game_popularity` (`--dry-run` to preview) |
 | `npm run rarity:report -- --platform n64 --mode normal` | Tier distribution of one platform's games, with examples per tier |
-| `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force] [--sampled]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` (which also deletes that day's runs). It tries the spec's example categories first; `--sampled` skips them, so each date gets its own categories |
+| `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force] [--sampled] [--rooms key,key]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` (which also deletes that day's runs). It tries the spec's example categories first; `--sampled` skips them, so each date gets its own categories; `--rooms` puts chosen category keys first (the rest sampled) |
+| `npm run categories:list [-- --mode hardcore] [--out FILE] [--force]` | Every valid category of a mode as an editable checklist (default `docs/categories/normal.md`; refuses to overwrite without `--force`), and how many the curation (`src/config/category-curation.ts`, D39) leaves out |
 | `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
 
 ## Database

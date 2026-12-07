@@ -21,6 +21,7 @@
     "popularity:prior": "tsx scripts/popularity/compute-prior.ts",
     "rarity:report": "tsx scripts/rarity/report.ts",
     "categories:preview": "tsx scripts/categories/preview.ts",
+    "categories:list": "tsx scripts/categories/list.ts",
     "seed:sample": "tsx scripts/puzzles/seed.ts",
     "test:e2e": "playwright test",
     "test:e2e:prod": "playwright test --config playwright.prod.config.ts"

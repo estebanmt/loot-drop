@@ -39,6 +39,8 @@ export const VERSION_SCOPE = {
   year: "game",
   decade: "game",
   range: "game",
+  gameType: "game",
+  titleWord: "game",
   ageRating: "versions",
   score: "versions",
 } as const;

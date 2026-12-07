@@ -23,6 +23,7 @@ import {
 //   npm run seed:sample -- --date 2000-01-01     # the E2E date (D18)
 //   npm run seed:sample -- --mode hardcore --force
 //   npm run seed:sample -- --date 2026-12-08 --sampled   # skip the fixed example list: every room sampled for the date
+//   npm run seed:sample -- --date 2026-12-16 --mode normal --rooms titleWord:dark,genre:indie   # these first, the rest sampled
 //
 // Replaces the day's chosen puzzle unless it has been played (then only with --force).
 
@@ -32,6 +33,8 @@ const { values: args } = parseArgs({
     mode: { type: "string" },
     force: { type: "boolean", default: false },
     sampled: { type: "boolean", default: false },
+    /** Category keys to put in the puzzle first (comma-separated); the rest are sampled. */
+    rooms: { type: "string" },
   },
 });
 const date = args.date ?? puzzleDateAt(new Date());
@@ -55,7 +58,10 @@ async function main() {
     }
     if (decision === "replace") await deletePuzzle(existing!.id, { withRuns: hasRuns });
 
-    const picks = pickSampleRooms(categories[mode], mode, dateSeed(date), args.sampled ? [] : SAMPLE_ROOMS[mode]);
+    const wanted = args.rooms ? args.rooms.split(",").map((k) => k.trim()).filter(Boolean) : [];
+    const missing = wanted.filter((k) => !categories[mode].some((c) => c.key === k));
+    if (missing.length) console.warn(`⚠ ${mode}: not valid categories here, skipped: ${missing.join(", ")}`);
+    const picks = pickSampleRooms(categories[mode], mode, dateSeed(date), [...wanted, ...(args.sampled ? [] : SAMPLE_ROOMS[mode])]);
     const rooms = freezeRooms(picks, snapshot.games);
     const id = await insertApprovedPuzzle({ date, mode, source: "sample", rooms });
     await lockPuzzle(id);

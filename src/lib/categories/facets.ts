@@ -6,6 +6,9 @@ import { Bitset } from "./bitset";
 import {
   DEVELOPER_GROUPS,
   ENGINE_GROUPS,
+  GAME_TYPE_GROUPS,
+  TITLE_WORDS,
+  WHOLE_WORD_TITLE_WORDS,
   EXCLUDED_ENGINES,
   EXCLUDED_PLATFORMS,
   GAME_MODE_PHRASES,
@@ -29,11 +32,13 @@ import {
   decadePhrases,
   developerPhrases,
   enginePhrases,
+  openRangePhrases,
   platformGroupPhrases,
   platformPhrases,
   publisherPhrases,
   rangePhrases,
   seriesPhrases,
+  titleWordPhrases,
   withArticle,
   yearPhrases,
   type Phrases,
@@ -293,8 +298,30 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
     add("decade", String(decade), `${decade}s (${decadeLabel(decade).es})`, decadePhrases(decade), index.releasedBetween(decade, decade + 9));
   }
   const span = cfg.rangeYears;
-  for (let from = Math.ceil(cfg.firstYear / span) * span; from + span - 1 <= lastYear; from += span) {
+  let from = Math.ceil(cfg.firstYear / span) * span;
+  for (; from + span - 1 <= lastYear; from += span) {
     add("range", `${from}-${from + span - 1}`, `${from}–${from + span - 1}`, rangePhrases(from, from + span - 1), index.releasedBetween(from, from + span - 1));
+  }
+  // The span still under way is open-ended: "released in 2025 or later" (D39).
+  if (from <= lastYear) add("range", `${from}-plus`, `${from}+`, openRangePhrases(from), index.releasedBetween(from, lastYear));
+
+  // ── Game types ───────────────────────────────────────────────────────────────────────────────────────
+  for (const group of GAME_TYPE_GROUPS) {
+    const types = new Set(group.types);
+    const members = new Bitset(index.size);
+    snapshot.games.forEach((g, i) => types.has(g.gameType) && members.add(i));
+    add("gameType", group.slug, group.phrases.head!.en, group.phrases, members);
+  }
+
+  // ── Words in the title (D40) ─────────────────────────────────────────────────────────────────────────
+  for (const word of TITLE_WORDS) {
+    // A word of the title starts with it: "Dark" matches Darksiders, "King" doesn't match Walking. Whole-word
+    // ones match the word or its plural only ("War", "Wars").
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(WHOLE_WORD_TITLE_WORDS.has(word) ? `\\b${escaped}s?\\b` : `\\b${escaped}`, "i");
+    const members = new Bitset(index.size);
+    snapshot.games.forEach((g, i) => pattern.test(g.name) && members.add(i));
+    add("titleWord", word.toLowerCase(), `“${word}” in the title`, titleWordPhrases(word), members);
   }
   for (let year = cfg.firstYear; year <= lastYear; year++) {
     add("year", String(year), String(year), yearPhrases(year), index.releasedBetween(year, year));

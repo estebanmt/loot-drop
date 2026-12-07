@@ -42,6 +42,11 @@ describe("templates", () => {
     }
   });
 
+  it("uses title words in Normal only (D40)", () => {
+    assert.ok(ids("normal").includes("titleWord"));
+    assert.ok(!ids("hardcore").some((id) => id.split("+").includes("titleWord")));
+  });
+
   it("has unique ids and kinds", () => {
     assert.equal(new Set(TEMPLATES.map((t) => t.id)).size, TEMPLATES.length);
   });
@@ -75,6 +80,23 @@ describe("generateCategories", () => {
     assert.deepEqual(jrpgSaturn.stats, { total: 80, eligible: 80, topQuartile: 0 });
     // genre + keyword with two heads is never built.
     assert.ok(!categories.some((c) => c.key.includes("genre:role-playing-rpg+keyword") || c.key.includes("keyword:jrpg+genre")));
+  });
+
+  it("leaves out the curation's templates and keys (D39)", () => {
+    const none = { excludedTemplates: [], excludedKeys: [] };
+    const all = generateCategories([rpg, jrpg, saturn], "hardcore", ctx, none).map((c) => c.key);
+    assert.ok(all.includes("keyword:jrpg+platform:saturn") && all.includes("keyword:jrpg"));
+    const curated = generateCategories([rpg, jrpg, saturn], "hardcore", ctx, {
+      excludedTemplates: ["keyword+platform"],
+      excludedKeys: ["keyword:jrpg"],
+    }).map((c) => c.key);
+    assert.deepEqual(curated, all.filter((k) => k !== "keyword:jrpg" && k !== "keyword:jrpg+platform:saturn"));
+  });
+
+  it("Normal's curation drops every platform + year category", () => {
+    const ps2in2004 = value("platformYear", "ps2-2004", { qualifier: { en: "released on the PS2 in 2004", es: "lanzados en PS2 en 2004" } }, 0, 200);
+    assert.deepEqual(generateCategories([ps2in2004], "normal", ctx).map((c) => c.key), []);
+    assert.deepEqual(generateCategories([ps2in2004], "normal", ctx, { excludedTemplates: [], excludedKeys: [] }).map((c) => c.key), ["platformYear:ps2-2004"]);
   });
 
   it("keeps only the first of two categories with exactly the same games", () => {

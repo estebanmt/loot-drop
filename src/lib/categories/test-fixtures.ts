@@ -1,7 +1,7 @@
 // A small hand-made catalogue snapshot for the category tests (no database).
 import type { CatalogueSnapshot, CompanyLink, PlatformLink, SnapshotGame } from "./snapshot";
 
-export const PLATFORM = { n64: 4, ps1: 7, pc: 6, nes: 18, famicom: 99, switch: 130, psvr: 165 } as const;
+export const PLATFORM = { n64: 4, ps1: 7, pc: 6, nes: 18, famicom: 99, switch: 130, psvr: 165, gb: 33, gbc: 22 } as const;
 export const GENRE = { rpg: 12, shooter: 5 } as const;
 export const COMPANY = { nintendo: 70, portHouse: 900, sonyEurope: 901 } as const;
 
@@ -14,6 +14,7 @@ export function game(id: number, name: string, firstReleaseDate: string, extra: 
     totalRating: null,
     totalRatingCount: 0,
     popularity: 0,
+    gameType: "main_game",
     ...extra,
   };
 }
@@ -46,6 +47,8 @@ export function snapshot(overrides: Partial<CatalogueSnapshot> = {}): CatalogueS
       { id: PLATFORM.famicom, slug: "famicom", name: "Family Computer", platformType: 1, generation: 3, familyId: 5 },
       { id: PLATFORM.switch, slug: "switch", name: "Nintendo Switch", platformType: 1, generation: 8, familyId: 5 },
       { id: PLATFORM.psvr, slug: "psvr", name: "PlayStation VR", platformType: 1, generation: 8, familyId: 1 },
+      { id: PLATFORM.gb, slug: "gb", name: "Game Boy", platformType: 5, generation: 4, familyId: 5 },
+      { id: PLATFORM.gbc, slug: "gbc", name: "Game Boy Color", platformType: 5, generation: 5, familyId: 5 },
     ],
     platformFamilies: [
       { id: 1, slug: "playstation", name: "PlayStation" },

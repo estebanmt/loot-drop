@@ -48,7 +48,7 @@ export async function loadSnapshot(asOf: string): Promise<CatalogueSnapshot> {
     rows<CatalogueSnapshot["games"][number]>(sql`
       select g.id, g.name, g.first_release_date::text as "firstReleaseDate", g.release_year as "releaseYear",
         g.total_rating as "totalRating", g.total_rating_count as "totalRatingCount",
-        coalesce(p.blended, 0) as popularity
+        coalesce(p.blended, 0) as popularity, g.game_type::text as "gameType"
       from ${q("games")} g left join ${q("game_popularity")} p on p.game_id = g.id
       where g.first_release_date <= ${asOf}::date
       order by g.id`),

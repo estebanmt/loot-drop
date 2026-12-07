@@ -2,6 +2,8 @@ import { GAME_CONFIG, GAME_MODES, modeConfig, type GameMode } from "@/config/gam
 
 import type { Bitset } from "./bitset";
 import { buildFacetValues, type FacetValue } from "./facets";
+import { CATEGORY_CURATION, type CategoryCuration } from "@/config/category-curation";
+
 import { FACET_KINDS, type FacetKind } from "./membership";
 import { composeName, formOf, type CategoryNames, type Form } from "./names";
 import { everyPartCuts, poolContext, poolProblems, poolStats, type PoolContext, type PoolStats } from "./rules";
@@ -27,6 +29,9 @@ export interface Template {
 
 const BOTH: readonly GameMode[] = GAME_MODES;
 const HARDCORE: readonly GameMode[] = ["hardcore"];
+const NORMAL: readonly GameMode[] = ["normal"];
+/** Facet kinds only Normal uses (D40: "words in the title" were reviewed for Normal only). */
+const NORMAL_ONLY_KINDS: ReadonlySet<FacetKind> = new Set(["titleWord"]);
 
 const template = (modes: readonly GameMode[], ...slots: (FacetKind | Slot)[]): Template => {
   const full = slots.map((s) => (typeof s === "string" ? { kind: s } : s));
@@ -36,7 +41,7 @@ const template = (modes: readonly GameMode[], ...slots: (FacetKind | Slot)[]): T
 const platformBefore: Slot = { kind: "platform", form: "modifier" };
 
 export const TEMPLATES: readonly Template[] = [
-  ...FACET_KINDS.map((kind) => template(BOTH, kind)),
+  ...FACET_KINDS.map((kind) => template(NORMAL_ONLY_KINDS.has(kind) ? NORMAL : BOTH, kind)),
   template(BOTH, "genre", "decade"),
   template(BOTH, "theme", "decade"),
 
@@ -135,26 +140,38 @@ function combine(values: readonly FacetValue[], mode: GameMode): Bitset | null {
   return ab.and(c.members);
 }
 
-/** The valid categories of one mode, deduplicated by their exact games (earlier templates and values win). */
-export function generateCategories(values: readonly FacetValue[], mode: GameMode, ctx: PoolContext): Category[] {
+/**
+ * The valid categories of one mode, deduplicated by their exact games (earlier templates and values win).
+ * Templates and keys the mode's curation leaves out (D39) are skipped before anything else.
+ */
+export function generateCategories(
+  values: readonly FacetValue[],
+  mode: GameMode,
+  ctx: PoolContext,
+  curation: CategoryCuration = CATEGORY_CURATION[mode],
+): Category[] {
   const byKind = new Map<FacetKind, FacetValue[]>();
   for (const v of values) byKind.set(v.kind, [...(byKind.get(v.kind) ?? []), v]);
+  const excludedTemplates = new Set(curation.excludedTemplates);
+  const excludedKeys = new Set(curation.excludedKeys);
 
   const seen = new Set<string>();
   const out: Category[] = [];
   for (const t of TEMPLATES) {
-    if (!t.modes.includes(mode)) continue;
+    if (!t.modes.includes(mode) || excludedTemplates.has(t.id)) continue;
     for (const combo of combinations(t.slots, byKind)) {
       if (!compatible(combo, t.slots)) continue;
+      const key = combo.map((v) => v.key).join("+");
+      if (excludedKeys.has(key)) continue;
       const members = combine(combo, mode);
       if (!members) continue;
       const stats = poolStats(members, ctx);
-      if (poolProblems(mode, stats).length) continue;
+      if (poolProblems(mode, stats, combo.length === 1 ? { kind: combo[0].kind, key } : undefined).length) continue;
       const fingerprint = members.fingerprint();
       if (seen.has(fingerprint)) continue;
       seen.add(fingerprint);
       out.push({
-        key: combo.map((v) => v.key).join("+"),
+        key,
         mode,
         templateId: t.id,
         values: combo,

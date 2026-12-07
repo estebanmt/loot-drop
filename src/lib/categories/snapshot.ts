@@ -15,6 +15,8 @@ export interface SnapshotGame {
   totalRatingCount: number;
   /** Blended popularity (= the prior until player data exists). */
   popularity: number;
+  /** IGDB game type as stored: main_game, expansion, standalone_expansion, remake or remaster (D5). */
+  gameType: string;
 }
 
 export interface Named {

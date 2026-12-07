@@ -33,6 +33,12 @@ export interface ModeConfig {
      * 0 = the spec as written (any 15–150 games, even if none is well known).
      */
     minFloorEligibleGames: number;
+    /** A single-facet category of one of these kinds may have any number of games above the minimum (D39). */
+    uncappedKinds: readonly string[];
+    /** The same for single categories, by key ("genre:indie", D40). */
+    uncappedKeys: readonly string[];
+    /** A lower or higher `minGames` for single-facet categories of a kind (D39). */
+    minGamesByKind: Readonly<Partial<Record<string, number>>>;
   };
 }
 
@@ -49,7 +55,25 @@ export const GAME_CONFIG = {
       bossRequirement: 150,
       autocompleteMinChars: 2,
       autocompleteCovers: true,
-      pool: { minGames: 40, maxGames: 400, minTopQuartileGames: 10, minFloorEligibleGames: 0 },
+      pool: {
+        minGames: 40,
+        maxGames: 400,
+        minTopQuartileGames: 10,
+        minFloorEligibleGames: 0,
+        // D39: the 5-year ranges and remakes/remasters are wanted although they hold hundreds of well-known games.
+        uncappedKinds: ["range", "gameType"],
+        // D40: these genres on their own instead of by decade.
+        uncappedKeys: [
+          "genre:arcade",
+          "genre:indie",
+          "genre:music",
+          "genre:point-and-click",
+          "genre:puzzle",
+          "genre:simulator",
+        ],
+        // D39: smaller studios (FromSoftware, Naughty Dog, Valve…) with 25+ well-known games.
+        minGamesByKind: { developer: 25 },
+      },
     },
     hardcore: {
       roomTimerSeconds: 15,
@@ -58,7 +82,7 @@ export const GAME_CONFIG = {
       bossRequirement: 250,
       autocompleteMinChars: 4,
       autocompleteCovers: false,
-      pool: { minGames: 15, maxGames: 150, minTopQuartileGames: 0, minFloorEligibleGames: 0 },
+      pool: { minGames: 15, maxGames: 150, minTopQuartileGames: 0, minFloorEligibleGames: 0, uncappedKinds: [], uncappedKeys: [], minGamesByKind: {} },
     },
   } satisfies Record<string, ModeConfig>,
 
@@ -195,7 +219,10 @@ export const GAME_CONFIG = {
     scoreBelow: [50],
     /** "Released on N or more platforms" categories (platform variants such as NES and Famicom count once). */
     platformCountAtLeast: [5, 8, 12],
-    /** Length of the year ranges ("2005–2009"), aligned to multiples of it. */
+    /**
+     * Length of the year ranges ("2005–2009"), aligned to multiples of it. The current, unfinished span is an
+     * open range ("released in 2025 or later", D39).
+     */
     rangeYears: 5,
     /** The first year with year, decade and range categories. */
     firstYear: 1971,

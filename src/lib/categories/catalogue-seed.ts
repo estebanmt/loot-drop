@@ -63,8 +63,8 @@ export const PLATFORM_SEEDS: PlatformSeed[] = [
   { slug: "wii-u", igdb: ["wiiu"], en: "Wii U", es: "Wii U" },
   { slug: "switch", igdb: ["switch"], en: "Nintendo Switch", es: "Nintendo Switch" },
   { slug: "switch-2", igdb: ["switch-2"], en: "Nintendo Switch 2", es: "Nintendo Switch 2" },
-  { slug: "game-boy", igdb: ["gb"], en: "Game Boy", es: "Game Boy" },
-  { slug: "game-boy-color", igdb: ["gbc"], en: "Game Boy Color", es: "Game Boy Color" },
+  // One platform (D39): many Game Boy Color games also run on the Game Boy, and IGDB lists them inconsistently.
+  { slug: "game-boy", igdb: ["gb", "gbc"], en: "Game Boy and Game Boy Color", es: "Game Boy y Game Boy Color" },
   { slug: "gba", igdb: ["gba"], en: "Game Boy Advance", es: "Game Boy Advance" },
   { slug: "nds", igdb: ["nds", "nintendo-dsi"], en: "Nintendo DS", es: "Nintendo DS" },
   { slug: "3ds", igdb: ["3ds", "new-3ds"], en: "Nintendo 3DS", es: "Nintendo 3DS" },
@@ -436,6 +436,55 @@ export const GENRE_PHRASES: Record<string, Phrases> = {
   "quiz-trivia": head("quiz games", "juegos de preguntas"),
   moba: head("MOBAs", "MOBA"),
 };
+
+/** Categories by IGDB game type (D39): remakes and remasters together. */
+export const GAME_TYPE_GROUPS: { slug: string; types: readonly string[]; phrases: Phrases }[] = [
+  { slug: "remakes-remasters", types: ["remake", "remaster"], phrases: head("remakes and remasters", "remakes y remasters") },
+];
+
+/**
+ * "Words in the title" (D40, reviewed with their counts after step 13): a title matches when one of its words
+ * starts with the word, in any case ("Dark" matches Dark Souls and Darksiders, "Star" matches Star Wars and
+ * StarCraft, but "King" doesn't match The Walking Dead and "Night" doesn't match Knight).
+ */
+/** Title words that only match a whole word, singular or plural ("War" and "Wars", not Warcraft or Wario). */
+export const WHOLE_WORD_TITLE_WORDS: ReadonlySet<string> = new Set(["War"]);
+
+export const TITLE_WORDS: readonly string[] = [
+  "Super",
+  "Mega",
+  "Legend",
+  "Dragon",
+  "Dark",
+  "Shadow",
+  "Night",
+  "Dead",
+  "Blood",
+  "Star",
+  "War",
+  "Space",
+  "World",
+  "Kingdom",
+  "King",
+  "Knight",
+  "Hero",
+  "Quest",
+  "Adventure",
+  "Tale",
+  "Chronicle",
+  "Fantasy",
+  "Battle",
+  "Fighter",
+  "Ninja",
+  "Party",
+  "Island",
+  "City",
+  "Zero",
+  "Ultimate",
+  "Simulator",
+  "Ghost",
+  "Mario",
+];
 
 /** Themes left out: "Action" (most of the catalogue), "Non-fiction" and "Erotic". */
 export const THEME_PHRASES: Record<string, Phrases> = {
