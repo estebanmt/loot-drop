@@ -17,7 +17,7 @@ export default async function HomePage(props: PageProps<"/">) {
   const { date, today, query } = pageDate((await props.searchParams).date);
   return (
     <>
-      {devToolsEnabled() && <DevBar date={date} today={today} modes={GAME_MODES} dict={dict} />}
+      {devToolsEnabled() && <DevBar date={date} today={today} modes={GAME_MODES} dict={dict} locale={locale} />}
       <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
         <div className="space-y-1">
           <h1 className="text-4xl font-semibold tracking-tight">{SITE_NAME}</h1>

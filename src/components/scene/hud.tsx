@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { GAME_CONFIG } from "@/config/game";
 import { slotLabel, tierLabel } from "@/lib/items/names";
+import type { Tier } from "@/lib/rarity/tiers";
 import type { RoomView } from "@/lib/runs/views";
 import type { Locale } from "@/lib/site";
 
@@ -171,6 +172,20 @@ export function RoomCounter({ text, slot, className = "" }: { text: string; slot
   );
 }
 
+/** A slot receiving its item (step 15): it flashes in the tier's colour, or fades in with reduced motion. */
+export interface SlotEffect {
+  room: number;
+  tier: Tier;
+  kind: "flash" | "fade";
+  ms: number;
+}
+
+function slotEffectProps(effect: SlotEffect | null | undefined, room: number): { className: string; style?: React.CSSProperties } {
+  if (!effect || effect.room !== room) return { className: "" };
+  if (effect.kind === "fade") return { className: "reveal-fade-in" };
+  return { className: "reveal-slot-flash", style: { "--flash": TIER_COLORS[effect.tier].light, "--dur": `${effect.ms}ms` } as React.CSSProperties };
+}
+
 /** The 7 slots: icons in a row (phone) or a column with slot and tier names (desktop side panel). */
 export function HudInventory({
   rooms,
@@ -178,6 +193,7 @@ export function HudInventory({
   locale,
   layout,
   emptyLabel,
+  effect,
   className = "",
 }: {
   rooms: readonly RoomView[];
@@ -185,6 +201,7 @@ export function HudInventory({
   locale: Locale;
   layout: "row" | "column";
   emptyLabel: string;
+  effect?: SlotEffect | null;
   className?: string;
 }) {
   const items = rooms.map((r) => {
@@ -197,13 +214,16 @@ export function HudInventory({
   if (layout === "column") {
     return (
       <ol className={`space-y-1 ${className}`} data-testid="hud-inventory">
-        {items.map(({ r, tier, empty, slot, label }) => (
+        {items.map(({ r, tier, empty, slot, label }) => {
+          const fx = slotEffectProps(effect, r.room);
+          return (
           <li
             key={r.room}
             data-room={r.room}
             data-tier={tier ?? ""}
             title={label}
-            className={`flex items-center gap-3 rounded-md px-2 py-1.5 ${r.room === current ? "bg-white/10 ring-1 ring-white/30" : ""}`}
+            className={`flex items-center gap-3 rounded-md px-2 py-1.5 ${r.room === current ? "bg-white/10 ring-1 ring-white/30" : ""} ${fx.className}`}
+            style={fx.style}
           >
             <ItemIcon slot={r.slot} tier={tier} pixel={3} label={label} animated={false} />
             <span className="min-w-0 leading-tight">
@@ -216,25 +236,30 @@ export function HudInventory({
               </span>
             </span>
           </li>
-        ))}
+          );
+        })}
       </ol>
     );
   }
   return (
     <ol className={`flex gap-1 ${className}`} data-testid="hud-inventory">
-      {items.map(({ r, tier, empty, label }) => (
-        <li
-          key={r.room}
-          data-room={r.room}
-          data-tier={tier ?? ""}
-          title={label}
-          className={`rounded-sm border bg-black/40 p-0.5 ${
-            r.room === current ? "border-white/80" : tier ? "border-white/35" : empty ? "border-white/25" : "border-dashed border-white/30"
-          }`}
-        >
-          <ItemIcon slot={r.slot} tier={tier} pixel={2} label={label} animated={false} />
-        </li>
-      ))}
+      {items.map(({ r, tier, empty, label }) => {
+        const fx = slotEffectProps(effect, r.room);
+        return (
+          <li
+            key={r.room}
+            data-room={r.room}
+            data-tier={tier ?? ""}
+            title={label}
+            className={`rounded-sm border bg-black/40 p-0.5 ${
+              r.room === current ? "border-white/80" : tier ? "border-white/35" : empty ? "border-white/25" : "border-dashed border-white/30"
+            } ${fx.className}`}
+            style={fx.style}
+          >
+            <ItemIcon slot={r.slot} tier={tier} pixel={2} label={label} animated={false} />
+          </li>
+        );
+      })}
     </ol>
   );
 }

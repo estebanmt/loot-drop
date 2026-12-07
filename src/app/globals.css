@@ -121,9 +121,90 @@
   .scene-frame-b { opacity: 0; }
 }
 
-/* A locked chest shakes (step 13). */
-.scene-rattle { animation: scene-rattle 0.35s steps(2) 2; transform-box: fill-box; transform-origin: 50% 100%; }
-@keyframes scene-rattle { 0% { transform: translateX(-1px) rotate(-3deg); } 50% { transform: translateX(1px) rotate(3deg); } 100% { transform: none; } }
+/*
+ * Chest and item reveal (step 15, DECISIONS L3 set E; built in the step 14 lab). Every element plays once from its
+ * own delay (--at) for its own duration (--dur), set inline from the reveal timeline. Inside the room SVG, lengths
+ * are scene pixels (CSS px are SVG user units there).
+ */
+.reveal-show { animation: reveal-show 1ms steps(1, end) var(--at, 0ms) both; }
+.reveal-hide { animation: reveal-hide 1ms steps(1, end) var(--at, 0ms) both; }
+@keyframes reveal-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes reveal-hide { from { opacity: 1; } to { opacity: 0; } }
+
+.reveal-fade-in { animation: reveal-fade-in 150ms linear var(--at, 0ms) both; }
+@keyframes reveal-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.reveal-hop { animation: reveal-hop 200ms steps(3) 0ms both; }
+@keyframes reveal-hop { 0% { transform: translateY(0); } 50% { transform: translateY(-1px); } 100% { transform: translateY(0); } }
+
+.reveal-rattle { transform-box: fill-box; transform-origin: 50% 100%; animation: reveal-rattle var(--dur) steps(2) var(--at, 0ms) 3; }
+@keyframes reveal-rattle {
+  0% { transform: translateX(-1px) rotate(-3deg); }
+  50% { transform: translateX(1px) rotate(3deg); }
+  100% { transform: none; }
+}
+
+/* The item rising out of the chest. */
+.reveal-pop { animation: reveal-pop var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1.4) var(--at) both; }
+@keyframes reveal-pop { from { transform: translateY(14px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+.reveal-float { animation: reveal-float var(--dur) cubic-bezier(0.15, 0.6, 0.3, 1) var(--at) both; }
+.reveal-spin-rise { animation: reveal-float var(--dur) ease-out var(--at) both; }
+@keyframes reveal-float { from { transform: translateY(14px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+.reveal-spin { transform-box: fill-box; transform-origin: 50% 50%; animation: reveal-spin var(--dur) steps(8) var(--at) both; }
+@keyframes reveal-spin { 0% { transform: scaleX(1); } 25% { transform: scaleX(-1); } 50% { transform: scaleX(1); } 75% { transform: scaleX(-1); } 100% { transform: scaleX(1); } }
+
+/* Light. */
+.reveal-flash { animation: reveal-flash var(--dur) ease-out var(--at) both; }
+@keyframes reveal-flash { from { opacity: 0; } 25% { opacity: var(--peak); } to { opacity: 0; } }
+.reveal-wash { animation: reveal-wash var(--dur) linear var(--at) both; }
+@keyframes reveal-wash { 0% { opacity: 0; } 15% { opacity: var(--peak); } 80% { opacity: var(--peak); } 100% { opacity: 0; } }
+.reveal-rays { transform-box: fill-box; transform-origin: 50% 50%; animation: reveal-rays var(--dur) steps(16) var(--at) both; }
+@keyframes reveal-rays { from { transform: rotate(0deg) scale(0.2); } 15% { transform: rotate(10deg) scale(1); } to { transform: rotate(70deg) scale(1); } }
+
+/* Particles: sparks, dust and moths; the padlock. */
+.reveal-spark { animation: reveal-spark var(--dur) cubic-bezier(0.1, 0.7, 0.3, 1) var(--at) both; }
+@keyframes reveal-spark {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.reveal-dust { animation: reveal-dust var(--dur) ease-out var(--at) both; }
+@keyframes reveal-dust {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.reveal-moth { animation: reveal-moth var(--dur) steps(10) var(--at) both; }
+@keyframes reveal-moth {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  30% { transform: translate(calc(var(--dx) * 0.3), -6px); }
+  50% { transform: translate(calc(var(--dx) * 0.4), -9px); }
+  70% { transform: translate(calc(var(--dx) * 0.7), -14px); }
+  90% { opacity: 1; }
+  100% { transform: translate(var(--dx), -20px); opacity: 0; }
+}
+.reveal-padlock { transform-box: fill-box; transform-origin: 50% 100%; animation: reveal-padlock var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1.5) var(--at) both; }
+@keyframes reveal-padlock { 0% { transform: scale(0); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* HTML: the outcome label, the item flying to its inventory slot (screen px), and the slot's flash. */
+.reveal-label { animation: reveal-label 150ms ease-out var(--at, 0ms) both; }
+@keyframes reveal-label { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.reveal-fly { transform-origin: 0 0; animation: reveal-fly var(--dur) cubic-bezier(0.5, 0, 0.6, 1) both; }
+@keyframes reveal-fly {
+  from { transform: translate(0, 0) scale(1); }
+  35% { transform: translate(calc(var(--fx) * 0.25), calc(var(--fy) * 0.35 - var(--lift))) scale(calc(1 + (var(--s) - 1) * 0.35)); }
+  to { transform: translate(var(--fx), var(--fy)) scale(var(--s)); }
+}
+.reveal-slot-flash { animation: reveal-slot-flash var(--dur, 400ms) ease-out both; }
+@keyframes reveal-slot-flash {
+  from { box-shadow: 0 0 0 0 transparent; }
+  25% { box-shadow: 0 0 0 2px var(--flash), 0 0 14px 2px var(--flash); background-color: color-mix(in srgb, var(--flash) 35%, transparent); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+/* Reduced motion: the components already swap moves for fades (DECISIONS L3); this stops what's left. */
 @media (prefers-reduced-motion: reduce) {
-  .scene-rattle { animation: none; }
+  .reveal-hop, .reveal-rattle, .reveal-rays, .reveal-spin { animation: none; }
+  .reveal-label { animation-name: reveal-fade-in; }
 }

@@ -90,6 +90,11 @@ export const esCL = {
     today: "Hoy",
     reset: "Reiniciar la partida de este día",
     resetDone: "Partida reiniciada",
+    forceReveal: "Forzar tier",
+    forceOff: "No (respuesta real)",
+    forceWrong: "Error: candado",
+    forceTimeout: "Tiempo agotado: polvo",
+    forceHint: "Solo la animación: el resultado y el puntaje siguen siendo reales.",
   },
 };
 

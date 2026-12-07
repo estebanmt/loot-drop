@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { GAME_CONFIG } from "../src/config/game";
+import { roomToRoomLimitMs } from "../src/components/scene/transition";
 import { puzzleNumber } from "../src/lib/puzzles/day";
 import type { Tier } from "../src/lib/rarity/tiers";
 import { bossOutcome } from "../src/lib/scoring/boss";
@@ -14,7 +14,8 @@ import { cleanUp, E2E_DATE, gameNames, lastTransitionMs, lockedRooms, pick, topA
  * it. The test reads the frozen valid sets from the database only to choose its answers; the page never sees them.
  *
  * Rooms 1–6: the most popular valid game. Room 7: two wrong games (the retry, then the empty slot). Every
- * room-to-room sequence must stay within the configured limit (step 13). Needs `npm run seed:sample -- --date 2000-01-01`.
+ * room-to-room sequence must stay within the configured limit plus the previous room's extra hold for Epic and
+ * Legendary loot (steps 13 and 15). Needs `npm run seed:sample -- --date 2000-01-01`.
  */
 
 const MODE = "normal";
@@ -41,7 +42,7 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
   const expected: (Tier | null)[] = [];
   for (const r of rooms.slice(0, 6)) {
     await waitForRoom(page, r.room);
-    if (r.room > 1) expect(await lastTransitionMs(page)).toBeLessThanOrEqual(GAME_CONFIG.transitions.maxRoomToRoomMs + TRANSITION_SLACK_MS);
+    if (r.room > 1) expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(top[r.room - 2].tier) + TRANSITION_SLACK_MS);
     const game = top[r.room - 1];
     await pick(page, { id: game.id, name: names.get(game.id)! });
     await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "correct");
@@ -50,12 +51,15 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
     expected.push(game.tier);
   }
 
-  // Room 7: Normal's retry, then the empty slot.
+  // Room 7: Normal's retry (the input shakes, the chest doesn't move), then the locked chest and the empty slot.
   await waitForRoom(page, 7);
+  expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(top[5].tier) + TRANSITION_SLACK_MS);
   await pick(page, { id: wrong[0], name: names.get(wrong[0])! });
   await expect(page.getByTestId("notice")).not.toBeEmpty();
+  await expect(page.getByTestId("chest-reveal")).toHaveCount(0);
   await pick(page, { id: wrong[1], name: names.get(wrong[1])! });
   await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "wrong");
+  await expect(page.getByTestId("chest-reveal")).toHaveAttribute("data-play", "locked");
   expected.push(null);
 
   await page.getByTestId("to-result").click();

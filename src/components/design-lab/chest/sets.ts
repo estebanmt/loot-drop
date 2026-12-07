@@ -1,4 +1,6 @@
 import { GAME_CONFIG } from "@/config/game";
+import { revealTimeline, type ChestPlay, type RevealTimeline } from "@/components/scene/sequence";
+import { extraHoldMs } from "@/components/scene/transition";
 import type { Tier } from "@/lib/rarity/tiers";
 
 /**
@@ -55,32 +57,21 @@ export const throwsSparks = (set: SetId, level: number) => set === "burst" || (s
 /** 0 (Common) … 4 (Legendary): how big each effect is. */
 export const LEVEL: Record<Tier, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
+export type Timeline = RevealTimeline;
 
-export interface Timeline {
-  /** The lid opens (after a short anticipation). */
-  openAt: number;
-  /** The item has risen to its place above the chest. */
-  riseEnd: number;
-  /** The item leaves for its slot (the adventurer starts walking out). */
-  holdEnd: number;
-  /** The item is in its slot. */
-  flyEnd: number;
-}
+export const chestPlayOf = (play: Play): ChestPlay =>
+  play.kind === "tier" ? { kind: "loot", tier: play.tier } : play.failure === "locked" ? { kind: "locked" } : { kind: "dust" };
 
 /**
  * Times in ms from the moment the adventurer reaches the chest, inside the room-to-room budget (D37): opening
- * and holding take `chestOpenMs + revealHoldMs`, the flight to the slot overlaps the walk out. Failures hold for
- * `missHoldMs`.
+ * and holding take `chestOpenMs + revealHoldMs` (plus the tier's extra hold when `extraTime`), the flight to the
+ * slot overlaps the walk out. Failures hold for `missHoldMs`. The game uses the same timeline
+ * (`src/components/scene/sequence.ts`).
  */
-export function timeline(play: Play, extraTime: boolean): Timeline {
+export function timeline(play: Play, extraTime: boolean, reduced = false): Timeline {
   const t = GAME_CONFIG.transitions;
-  if (play.kind === "fail") {
-    const holdEnd = t.chestOpenMs + t.missHoldMs;
-    return { openAt: 200, riseEnd: 200, holdEnd, flyEnd: holdEnd };
-  }
-  const extra = extraTime ? (t.extraRevealHoldMs[play.tier] ?? 0) : 0;
-  const holdEnd = t.chestOpenMs + t.revealHoldMs + extra;
-  return { openAt: 200, riseEnd: 560, holdEnd, flyEnd: holdEnd + Math.min(350, t.walkOutMs) };
+  const hold = play.kind === "fail" ? t.missHoldMs : t.revealHoldMs + (extraTime ? extraHoldMs(play.tier) : 0);
+  return revealTimeline(chestPlayOf(play), [{ phase: "chestOpen", ms: t.chestOpenMs }, { phase: play.kind === "fail" ? "miss" : "reveal", ms: hold }], reduced);
 }
 
 /** Sample games per slot for the item label. */

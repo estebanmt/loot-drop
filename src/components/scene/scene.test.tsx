@@ -12,7 +12,9 @@ import { BOSS_ROWS, BOSS_SIZE, BossPlaceholder } from "./boss-placeholder";
 import { Chest, CHEST_ROWS, CHEST_SIZE } from "./chest";
 import { Door, DOOR_ROWS, DOOR_SIZE } from "./door";
 import { ITEM_ROWS, ITEM_SIZE, ItemIcon, itemPalette } from "./item-icon";
+import { revealLayers } from "./reveal";
 import { RoomBackground } from "./room-background";
+import { onAnswer, OPEN_ROOM, type AnswerEvent, type ChestPlay } from "./sequence";
 import { balancedTwoLines, wrapBanner } from "./text";
 
 /** Render checks for the pixel-art kit (PLAN.md step 11): no crashes, an accessible name, real pixels. */
@@ -119,5 +121,69 @@ describe("banner text", () => {
     assert.equal(lines.length, 2);
     assert.ok(lines[1].endsWith("…"));
     assert.equal(balancedTwoLines("Solo"), null);
+  });
+});
+
+describe("chest reveal (step 15, DECISIONS L3 set E)", () => {
+  const render = (play: ChestPlay, reduced = false) => {
+    const event: AnswerEvent = play.kind === "loot" ? { type: "correct", tier: play.tier } : play.kind === "locked" ? { type: "wrong", retryAllowed: false } : { type: "timeout" };
+    const s = onAnswer(OPEN_ROOM, event, { last: false, reduced });
+    assert.equal(s.status, "playing");
+    if (s.status !== "playing") throw new Error("not playing");
+    const l = revealLayers({ play, slot: "helm", t: s.timeline, reduced, ids: { item: "i", chest: "c" } });
+    return renderToStaticMarkup(
+      <svg>
+        {l.defs}
+        {l.back}
+        {l.chest}
+        {l.front}
+        {l.item}
+        {l.overlay}
+      </svg>,
+    );
+  };
+  const count = (html: string, cls: string) => (html.match(new RegExp(`class="${cls}"`, "g")) ?? []).length;
+  const rays = (html: string) => (html.match(/<polygon /g) ?? []).length;
+
+  it("Common opens to a puff of dust: no rays, no sparks, no spin", () => {
+    const html = render({ kind: "loot", tier: "common" });
+    assert.match(html, /data-reveal="puff"/);
+    assert.equal(rays(html), 0);
+    assert.equal(count(html, "reveal-spark"), 0);
+    assert.match(html, /reveal-pop/);
+  });
+
+  it("rays grow with the tier; the item spins from Rare; sparks from Epic (24, then 36); a flash on Legendary", () => {
+    const expected = { uncommon: [6, 0, false], rare: [8, 0, true], epic: [10, 24, true], legendary: [14, 36, true] } as const;
+    for (const [tier, [rayCount, sparks, spin]] of Object.entries(expected)) {
+      const html = render({ kind: "loot", tier: tier as keyof typeof expected });
+      assert.equal(rays(html), rayCount, `${tier} rays`);
+      assert.equal(count(html, "reveal-spark"), sparks, `${tier} sparks`);
+      assert.equal(/reveal-spin-rise/.test(html), spin, `${tier} spin`);
+      assert.equal(/data-reveal="flash"/.test(html), tier === "legendary", `${tier} flash`);
+      assert.match(html, /data-reveal-anchor/, "the box the flight to the slot starts from");
+    }
+  });
+
+  it("a wrong answer rattles the locked chest under a padlock; a timeout opens it dark, to dust and moths", () => {
+    const locked = render({ kind: "locked" });
+    assert.match(locked, /reveal-rattle/);
+    assert.match(locked, /data-reveal="padlock"/);
+    assert.doesNotMatch(locked, /data-reveal-anchor/, "no item");
+    const dust = render({ kind: "dust" });
+    assert.match(dust, /data-reveal="dust"/);
+    assert.equal(count(dust, "reveal-moth"), 2);
+    assert.doesNotMatch(dust, /reveal-rattle/);
+  });
+
+  it("reduced motion: fades only (no rays, sparks, spin, rattle or flash)", () => {
+    for (const play of [...TIERS.map((tier) => ({ kind: "loot", tier }) as ChestPlay), { kind: "locked" } as ChestPlay, { kind: "dust" } as ChestPlay]) {
+      const html = render(play, true);
+      assert.equal(rays(html), 0);
+      for (const cls of ["reveal-spark", "reveal-spin", "reveal-rattle", "reveal-flash", "reveal-dust", "reveal-moth", "reveal-pop"]) {
+        assert.ok(!html.includes(cls), `${JSON.stringify(play)}: ${cls}`);
+      }
+      assert.match(html, /reveal-fade-in/);
+    }
   });
 });

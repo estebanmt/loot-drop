@@ -6,6 +6,18 @@
 /** Rarity tiers from most to least common (spec §4). */
 export type TierShares = Readonly<Record<"common" | "uncommon" | "rare" | "epic" | "legendary", number>>;
 
+/** One tier's chest-reveal effects (`GAME_CONFIG.reveal.tiers`, DECISIONS L3). */
+export interface RevealTierEffects {
+  rays: number;
+  rayLength: number;
+  spin: boolean;
+  sparks: number;
+  sparkReach: number;
+  wash: number;
+  glow: number;
+  flash: number;
+}
+
 export interface ModeConfig {
   /** Seconds a room's input stays open (spec §3). */
   roomTimerSeconds: number;
@@ -113,13 +125,59 @@ export const GAME_CONFIG = {
     revealHoldMs: 900,
     /** Epic and Legendary loot stays up longer (DECISIONS L3); this time adds to `maxRoomToRoomMs` for that room. */
     extraRevealHoldMs: { epic: 250, legendary: 500 } as Readonly<Partial<Record<"common" | "uncommon" | "rare" | "epic" | "legendary", number>>>,
-    /** A wrong answer or a timeout: the chest rattles and stays shut this long. */
+    /** A wrong answer or a timeout: after trying the chest, it stays locked (or lies open and empty) this long. */
     missHoldMs: 700,
     walkOutMs: 450,
     /** Fade between rooms (each way). */
     fadeMs: 150,
     walkInMs: 400,
     maxRoomToRoomMs: 2500,
+  },
+
+  /**
+   * The chest and item reveal (DECISIONS L3, set E "rays, spin and sparks"; PLAN.md step 15). Times count from
+   * the moment the adventurer reaches the chest, inside `transitions.chestOpenMs` + the hold.
+   */
+  reveal: {
+    /** The lid opens after this anticipation (at most `transitions.chestOpenMs`). */
+    lidOpensAtMs: 200,
+    /** The item rises out of the chest over this long. */
+    riseMs: 360,
+    /** The label appears this long before the item has fully risen. */
+    labelLeadMs: 100,
+    /** After the hold, the item flies to its inventory slot while the adventurer walks out (at most `walkOutMs`). */
+    flyToSlotMs: 350,
+    /** The slot flashes in the tier's colour when the item lands. */
+    slotFlashMs: 400,
+    /** The rays fade out this long after the item leaves. */
+    raysFadeMs: 150,
+    sparkMs: 650,
+    /** Sparks leave in up to 4 waves this far apart. */
+    sparkWaveMs: 30,
+    /** Common's puff of dust. */
+    puffMs: 600,
+    /**
+     * Per tier: rays turning behind the item (count, length in scene pixels), the item spinning as it rises, sparks
+     * (count, reach in scene pixels), the room's light in the tier colour (peak opacity), the item's glow, and a
+     * flash over the room (peak opacity).
+     */
+    tiers: {
+      common: { rays: 0, rayLength: 0, spin: false, sparks: 0, sparkReach: 0, wash: 0, glow: 0.6, flash: 0 },
+      uncommon: { rays: 6, rayLength: 12, spin: false, sparks: 0, sparkReach: 0, wash: 0.05, glow: 0.8, flash: 0 },
+      rare: { rays: 8, rayLength: 16, spin: true, sparks: 0, sparkReach: 0, wash: 0.1, glow: 1, flash: 0 },
+      epic: { rays: 10, rayLength: 22, spin: true, sparks: 24, sparkReach: 24, wash: 0.15, glow: 1.3, flash: 0 },
+      legendary: { rays: 14, rayLength: 70, spin: true, sparks: 36, sparkReach: 34, wash: 0.22, glow: 1.7, flash: 0.5 },
+    } as Readonly<Record<"common" | "uncommon" | "rare" | "epic" | "legendary", RevealTierEffects>>,
+    flashMs: 260,
+    /** A wrong answer: the chest rattles (3 shakes) and a padlock pops up. */
+    rattleAtMs: 120,
+    rattleShakeMs: 240,
+    padlockAtMs: 150,
+    /** A timeout: the chest opens dark and empty; dust, then two moths fly out. */
+    dustMs: 900,
+    mothMs: 900,
+    /** Failure effects (padlock, darkness) linger this long into the walk out. */
+    failLingerMs: 300,
   },
 
   /** Room screen layout (DECISIONS L2). */

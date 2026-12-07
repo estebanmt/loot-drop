@@ -7,12 +7,16 @@ import type { GameMode } from "@/config/game";
 import type { Dictionary } from "@/i18n";
 import { api } from "@/lib/plays/api";
 import { browserStore, forgetRun, getPlayerId, notifyStorage } from "@/lib/plays/storage";
+import type { Locale } from "@/lib/site";
+
+import { DevForceReveal } from "./dev-force-reveal";
 
 /**
- * Dev only (spec §11): play another day's puzzle (`?date=`) and reset this day's run. The server refuses both
- * outside `npm run dev`; the page only renders this bar there.
+ * Dev only (spec §11): play another day's puzzle (`?date=`), reset this day's run, and force the reveal of every
+ * room to a tier or failure (step 15). The server refuses the first two outside `npm run dev`; the page only
+ * renders this bar there.
  */
-export function DevBar({ date, today, modes, dict }: { date: string; today: string; modes: readonly GameMode[]; dict: Dictionary }) {
+export function DevBar({ date, today, modes, dict, locale }: { date: string; today: string; modes: readonly GameMode[]; dict: Dictionary; locale: Locale }) {
   const router = useRouter();
   const [value, setValue] = useState(date);
   const [message, setMessage] = useState("");
@@ -44,6 +48,7 @@ export function DevBar({ date, today, modes, dict }: { date: string; today: stri
       <button type="button" onClick={reset} className="rounded border border-amber-600 px-2 py-0.5" data-testid="dev-reset">
         {dict.dev.reset}
       </button>
+      <DevForceReveal dict={dict} locale={locale} />
       <span className="text-muted-foreground">{message || date}</span>
     </div>
   );

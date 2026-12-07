@@ -89,5 +89,10 @@ export const en: Dictionary = {
     today: "Today",
     reset: "Reset this day's run",
     resetDone: "Run reset",
+    forceReveal: "Force tier",
+    forceOff: "Off (real answer)",
+    forceWrong: "Wrong: padlock",
+    forceTimeout: "Timeout: dust",
+    forceHint: "Animation only: the result and the score stay real.",
   },
 };

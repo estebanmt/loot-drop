@@ -2,15 +2,31 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { CategoryBanner, HudInventory, RoomCounter, TimerBar, TimerRing, useCountdown } from "@/components/scene/hud";
-import { CHEST, IDLE_SCENE, RoomScene, SCENE_X, type SceneState } from "@/components/scene/room-scene";
 import { TIER_COLORS } from "@/components/scene/colors";
-import { enterPlan, resolvePlan, type PhaseStep } from "@/components/scene/transition";
+import { FlyToSlot, measureFlight, type Flight } from "@/components/scene/fly-to-slot";
+import { CategoryBanner, HudInventory, RoomCounter, TimerBar, TimerRing, useCountdown, type SlotEffect } from "@/components/scene/hud";
+import { REVEAL_REST } from "@/components/scene/reveal";
+import { CHEST, IDLE_SCENE, RoomScene, SCENE_X, type SceneState } from "@/components/scene/room-scene";
+import {
+  answerEvent,
+  currentStep,
+  forceEvent,
+  OPEN_ROOM,
+  onAnswer,
+  onPhaseDone,
+  onRoomStarted,
+  type AnswerEvent,
+  type SequenceState,
+} from "@/components/scene/sequence";
+import { enterPlan, type PhaseStep } from "@/components/scene/transition";
 import { GAME_CONFIG, modeConfig } from "@/config/game";
 import { format, type Dictionary } from "@/i18n";
-import { slotLabel, slotForRoom, tierLabel } from "@/lib/items/names";
+import { useForcedReveal } from "@/lib/dev/forced-reveal";
+import { devToolsEnabled } from "@/lib/dev/guard";
+import { itemName, slotLabel, slotForRoom, tierLabel } from "@/lib/items/names";
 import { api, ApiError } from "@/lib/plays/api";
 import type { Tier } from "@/lib/rarity/tiers";
+import { gsForTier } from "@/lib/scoring/gs";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
 import type { SearchResult } from "@/lib/search/search";
 import type { Locale } from "@/lib/site";
@@ -19,17 +35,31 @@ import { useReducedMotion } from "@/lib/viewport/use-reduced-motion";
 import { useLayoutHeight, useViewportBox } from "@/lib/viewport/use-viewport-box";
 
 import { AnswerInput } from "./answer-input";
+import { DevForceReveal } from "./dev-force-reveal";
 
 /**
  * The room screen (PLAN.md step 13, DECISIONS L2): layout A on phones, C on desktop, fixed to the visible area
  * above the keyboard. Each room: walk in, the input becomes active and the server starts the timer, answer, see the
- * chest open (or rattle), walk out through the door into the next room. The sequence between rooms stays within
- * `GAME_CONFIG.transitions.maxRoomToRoomMs`, not counting the server's replies.
+ * chest sequence (step 15, DECISIONS L3: the loot with its tier's effects flying to its slot, or the locked or
+ * empty chest), walk out through the door into the next room. The sequence (`src/components/scene/sequence.ts`)
+ * stays within `GAME_CONFIG.transitions.maxRoomToRoomMs` plus the tier's extra hold, not counting the server's
+ * replies.
  */
 
 type Stage = "walking" | "starting" | "open" | "answering" | "resolving" | "done";
 
-type Outcome = { kind: "correct"; tier: Tier; itemName: string; gs: number } | { kind: "wrong" | "timeout" | "late" };
+/** What the outcome label says; `forced` marks the dev "force tier" preview. */
+type Outcome = ({ kind: "correct"; tier: Tier; itemName: string; gs: number } | { kind: "wrong" | "timeout" | "late" }) & { forced?: boolean };
+
+type Playing = Extract<SequenceState, { status: "playing" }>;
+
+/** What a phase of the resolve sequence needs to know about the room it resolves. */
+interface Resolving {
+  room: number;
+  seq: Playing;
+  outcome: Outcome;
+  reduced: boolean;
+}
 
 /** The clock, read only in event handlers and the sequence (never while rendering). */
 const now = () => Date.now();
@@ -37,6 +67,8 @@ const now = () => Date.now();
 const DIALOGUE_RESERVE_PX = 150;
 const BANNER_BOTTOM_Y = 24;
 const BANNER_WIDTH = 64;
+/** Phone: the outcome's bottom edge sits this many scene pixels above the risen item. */
+const OUTCOME_GAP_PX = 3;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** Two frames: lets the browser paint a starting position before a CSS transition to the target. */
@@ -81,6 +113,16 @@ export function RoomScreen({
   const [clearKey, setClearKey] = useState(0);
   const [shakeKey, setShakeKey] = useState(0);
   const [transitionMs, setTransitionMs] = useState<number | null>(null);
+  const [transitionLimitMs, setTransitionLimitMs] = useState<number | null>(null);
+  /** When the outcome's label appears, in ms after the chest sequence starts. */
+  const [outcomeAt, setOutcomeAt] = useState(0);
+  /** The room whose result the HUD holds back until its item lands (or its failure shows). */
+  const [pending, setPending] = useState<number | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  const [slotEffect, setSlotEffect] = useState<SlotEffect | null>(null);
+  const forced = useForcedReveal();
+  const seq = useRef<SequenceState>(OPEN_ROOM);
+  const screen = useRef<HTMLDivElement>(null);
 
   // The latest run and callbacks for the async sequence, which outlives renders.
   const latest = useRef({ run, accept, resync, playerId });
@@ -104,9 +146,30 @@ export function RoomScreen({
 
   const scenePatch = (patch: Partial<SceneState>) => setScene((s) => ({ ...s, ...patch }));
 
+  /** The hold is over: the item leaves the room for its slot (or, with reduced motion, the slot fades in). */
+  const launch = useCallback(({ room, seq: s, reduced: still }: Resolving) => {
+    if (s.play.kind !== "loot") return;
+    const tier = s.play.tier;
+    const land = (kind: SlotEffect["kind"]) => {
+      setFlight(null);
+      setPending(null);
+      setSlotEffect({ room, tier, kind, ms: GAME_CONFIG.reveal.slotFlashMs });
+    };
+    const path = !still && screen.current ? measureFlight(screen.current, room) : null;
+    setScene((sc) => (sc.reveal ? { ...sc, reveal: { ...sc.reveal, flown: true } } : sc));
+    if (!path) {
+      land(still ? "fade" : "flash");
+      return;
+    }
+    setFlight({ key: room, slot: slotForRoom(room), tier, ...path, ms: GAME_CONFIG.reveal.flyToSlotMs });
+    setTimeout(() => {
+      if (alive.current) land("flash");
+    }, GAME_CONFIG.reveal.flyToSlotMs);
+  }, []);
+
   /** Plays one phase: sets where everything goes and waits for it. */
   const play = useCallback(
-    async (step: PhaseStep, nextRoom: number | null) => {
+    async (step: PhaseStep, nextRoom: number | null, resolving?: Resolving) => {
       switch (step.phase) {
         case "walkIn":
           setScene({ ...IDLE_SCENE, adventurerX: SCENE_X.entry, pose: "walk", dark: true });
@@ -127,17 +190,25 @@ export function RoomScreen({
           scenePatch({ pose: "reach", moveMs: 0 });
           break;
         case "chestOpen":
-          scenePatch({ chest: "open", itemUp: false, moveMs: step.ms });
-          await nextFrame();
-          scenePatch({ itemUp: true });
+          // The chest sequence starts: its effects run on their own timeline from here (DECISIONS L3).
+          if (resolving) {
+            const { room, seq: s, outcome, reduced: still } = resolving;
+            scenePatch({ pose: "reach", moveMs: 0, reveal: { play: s.play, slot: slotForRoom(room), timeline: s.timeline, reduced: still, flown: false, key: room } });
+            setOutcome(outcome);
+            setOutcomeAt(s.timeline.labelAt);
+          }
           await wait(step.ms);
           break;
         case "reveal":
+          await wait(step.ms);
+          if (resolving) launch(resolving);
+          break;
         case "miss":
           await wait(step.ms);
+          setPending(null);
           break;
         case "walkOut":
-          scenePatch({ item: null, itemUp: false, doorOpen: true, adventurerX: SCENE_X.door, pose: step.ms ? "walk" : "idle", moveMs: step.ms });
+          scenePatch({ doorOpen: true, adventurerX: SCENE_X.door, pose: step.ms ? "walk" : "idle", moveMs: step.ms });
           await wait(step.ms);
           break;
         case "fadeOut":
@@ -149,16 +220,17 @@ export function RoomScreen({
             setNotice("");
             setClearKey((k) => k + 1);
             setShakeKey(0);
+            setPending(null);
           }
           break;
       }
     },
-    [t.fadeMs],
+    [t.fadeMs, launch],
   );
 
   /** Starts `room` on the server: from here its timer runs and the input is active. */
   const start = useCallback(
-    async (room: number, sequenceStartedAt: number | null) => {
+    async (room: number, sequenceStartedAt: number | null, limitMs: number | null = null) => {
       setStage("starting");
       const netStart = now();
       try {
@@ -171,7 +243,11 @@ export function RoomScreen({
       }
       if (!alive.current) return;
       // The sequence's own time: from the answer's reply to asking for the next room (network excluded).
-      if (sequenceStartedAt !== null) setTransitionMs(netStart - sequenceStartedAt);
+      if (sequenceStartedAt !== null) {
+        setTransitionMs(netStart - sequenceStartedAt);
+        setTransitionLimitMs(limitMs);
+      }
+      seq.current = onRoomStarted(seq.current);
       setStage("open");
     },
     [],
@@ -192,25 +268,55 @@ export function RoomScreen({
     })();
   }, [startsOpen, run.currentRoom, reduced, play, start]);
 
-  /** After the server resolved the shown room: the outcome, then the way into the next room. */
+  /** After the server resolved the shown room: the chest sequence, then the way into the next room. */
   const resolve = useCallback(
-    async (kind: "correct" | "miss", resolvedAt: number) => {
+    async (first: Playing, outcome: Outcome, resolvedAt: number) => {
       setStage("resolving");
       const room = shown;
-      const last = room >= GAME_CONFIG.rooms;
-      if (kind === "miss") scenePatch({ chest: "rattle", pose: "idle" });
-      for (const step of resolvePlan(kind, last, reduced)) {
-        await play(step, last ? null : room + 1);
+      const resolving: Resolving = { room, seq: first, outcome, reduced };
+      let state: SequenceState = first;
+      for (let step = currentStep(state); step; step = currentStep(state)) {
+        await play(step, first.last ? null : room + 1, resolving);
         if (!alive.current) return;
+        state = onPhaseDone(state);
+        seq.current = state;
       }
-      if (last) {
+      if (state.status === "finished") {
         setStage("done");
         return;
       }
-      await start(room + 1, resolvedAt);
+      await start(room + 1, resolvedAt, first.limitMs);
     },
     [shown, reduced, play, start],
   );
+
+  /** The label for a forced reveal (dev): the forced tier on the real game's item, or the forced failure. */
+  const forcedOutcome = (event: AnswerEvent, gameName: string | undefined): Outcome => {
+    if (event.type !== "correct") return { kind: event.type, forced: true };
+    const slot = slotForRoom(shown);
+    const name = gameName ? itemName(event.tier, slot, gameName, locale) : `${tierLabel(event.tier, locale)} · ${slotLabel(slot, locale)}`;
+    return { kind: "correct", tier: event.tier, itemName: name, gs: gsForTier(event.tier), forced: true };
+  };
+
+  /**
+   * The server resolved an answer (or the timer): Normal's retry shakes the input and leaves the scene alone (spec
+   * §3); anything else plays the chest sequence. The HUD holds the room's result back until the item lands.
+   */
+  const settle = (real: AnswerEvent, outcome: Outcome, resolvedAt: number, gameName?: string) => {
+    const event = forceEvent(real, forced);
+    const next = onAnswer(seq.current, event, { last: shown >= GAME_CONFIG.rooms, reduced });
+    seq.current = next;
+    if (next.status === "open") {
+      setNotice(dict.run.retry);
+      setShakeKey(next.retries);
+      setClearKey((k) => k + 1);
+      setStage("open");
+      return;
+    }
+    if (next.status !== "playing") return;
+    setPending(shown);
+    void resolve(next, event === real ? outcome : forcedOutcome(event, gameName), resolvedAt);
+  };
 
   const answer = async (game: SearchResult) => {
     const view = run.rooms[shown - 1];
@@ -223,20 +329,10 @@ export function RoomScreen({
       const sentAt = now();
       const res = await api.answer({ runId: run.runId, playerId, room: shown, gameId: game.id, attempt, elapsedMs: Math.round(elapsedMs) });
       accept(res.run, sentAt);
-      const resolvedAt = now();
-      if (res.valid) {
-        setOutcome({ kind: "correct", tier: res.tier, itemName: res.itemName[locale], gs: res.gs });
-        scenePatch({ item: { slot: slotForRoom(shown), tier: res.tier } });
-        void resolve("correct", resolvedAt);
-      } else if (res.retryAllowed) {
-        setNotice(dict.run.retry);
-        setShakeKey((k) => k + 1);
-        setClearKey((k) => k + 1);
-        setStage("open");
-      } else {
-        setOutcome({ kind: res.timedOut ? "late" : "wrong" });
-        void resolve("miss", resolvedAt);
-      }
+      const outcome: Outcome = res.valid
+        ? { kind: "correct", tier: res.tier, itemName: res.itemName[locale], gs: res.gs }
+        : { kind: res.timedOut ? "late" : "wrong" };
+      settle(answerEvent(res), outcome, now(), res.valid ? res.gameName : game.name);
     } catch (e) {
       if (e instanceof ApiError && e.code === "game_already_guessed") {
         setNotice(dict.run.alreadyGuessed);
@@ -253,8 +349,7 @@ export function RoomScreen({
     try {
       const sentAt = now();
       accept(await api.timeoutRoom(run.runId, playerId, shown), sentAt);
-      setOutcome({ kind: "timeout" });
-      void resolve("miss", now());
+      settle({ type: "timeout" }, { kind: "timeout" }, now());
     } catch {
       await recover();
     }
@@ -267,12 +362,10 @@ export function RoomScreen({
     const view = fresh.rooms[shown - 1];
     if (view.status === "open") setStage("open");
     else if (view.status === "correct") {
-      setOutcome({ kind: "correct", tier: view.tier!, itemName: view.itemName?.[locale] ?? "", gs: view.gs });
-      scenePatch({ item: { slot: view.slot, tier: view.tier! } });
-      void resolve("correct", now());
+      settle({ type: "correct", tier: view.tier! }, { kind: "correct", tier: view.tier!, itemName: view.itemName?.[locale] ?? "", gs: view.gs }, now(), view.gameName);
     } else if (view.status !== "pending") {
-      setOutcome({ kind: view.status === "timeout" ? "timeout" : "wrong" });
-      void resolve("miss", now());
+      const timedOut = view.status === "timeout";
+      settle(timedOut ? { type: "timeout" } : { type: "wrong", retryAllowed: false }, { kind: timedOut ? "timeout" : "wrong" }, now());
     }
   };
 
@@ -293,6 +386,10 @@ export function RoomScreen({
   const enabled = stage === "open";
 
   const bossNeeds = modeConfig(puzzle.mode).bossRequirement;
+  // The HUD shows a resolving room as it was until its item lands (or its failure shows), and the score with it.
+  const hudRooms = pending === null ? run.rooms : run.rooms.map((r) => (r.room === pending ? { ...r, status: "open" as const, tier: undefined, itemName: undefined, gs: 0 } : r));
+  const shownGs = run.totalGs - (pending === null ? 0 : run.rooms[pending - 1].gs);
+  const devTools = devToolsEnabled();
 
   const input =
     stage === "done" ? (
@@ -335,16 +432,23 @@ export function RoomScreen({
         </p>
         <p className="text-xs text-white/75">
           {tierLabel(outcome.tier, locale)} · +{outcome.gs} GS
+          {outcome.forced && <ForcedTag />}
         </p>
       </>
     ) : (
-      <p className="text-sm text-white/85">{outcome.kind === "wrong" ? dict.run.wrong : outcome.kind === "late" ? dict.run.lateAnswer : dict.run.timeout}</p>
+      <p className="text-sm text-white/85">
+        {outcome.kind === "wrong" ? dict.run.wrong : outcome.kind === "late" ? dict.run.lateAnswer : dict.run.timeout}
+        {outcome.forced && <ForcedTag />}
+      </p>
     ));
+  // The label appears with the item (or the failure), on the reveal's timeline.
   const outcomeProps = outcome && {
     "data-testid": "outcome",
     "data-kind": outcome.kind,
     "data-tier": outcome.kind === "correct" ? outcome.tier : undefined,
+    "data-forced": outcome.forced ? "true" : undefined,
     "aria-live": "polite" as const,
+    style: { "--at": `${outcomeAt}ms` } as React.CSSProperties,
   };
 
   const exit = (
@@ -355,13 +459,16 @@ export function RoomScreen({
 
   return (
     <div
+      ref={screen}
       className="fixed inset-x-0 z-40 flex bg-[#120e19] text-white"
       style={{ top: box.offsetTop, height: box.height }}
       data-testid="run"
       data-room={shown}
       data-stage={stage}
       data-transition-ms={transitionMs ?? ""}
+      data-transition-limit-ms={transitionLimitMs ?? ""}
     >
+      <FlyToSlot flight={flight} />
       {wide ? (
         <div className="mx-auto flex h-full w-full" style={{ maxWidth: GAME_CONFIG.ui.maxScreenWidthPx }}>
           <RoomScene
@@ -389,7 +496,13 @@ export function RoomScreen({
                   className="absolute bottom-4 left-1/2 w-[min(640px,calc(100%-2rem))] -translate-x-1/2 space-y-2 rounded-sm border-[3px] border-[#e8dcc0] bg-[#14101f]/95 p-3 shadow-[inset_0_0_0_3px_#3a3150,0_8px_24px_rgba(0,0,0,0.5)]"
                   data-testid="dialogue"
                 >
-                  {outcome ? <div {...outcomeProps}>{outcomeText}</div> : status}
+                  {outcome ? (
+                    <div className="reveal-label" {...outcomeProps}>
+                      {outcomeText}
+                    </div>
+                  ) : (
+                    status
+                  )}
                   {input}
                   {stage !== "done" && <TimerBar leftMs={leftMs} totalSeconds={puzzle.timerSeconds} label={timerLabel} />}
                 </div>
@@ -404,18 +517,23 @@ export function RoomScreen({
             <section className="space-y-1.5" data-testid="score">
               <h3 className="font-pixel-art text-[10px] text-[#e0b04a]">{dict.run.score}</h3>
               <p className="font-pixel-art text-2xl text-white">
-                {run.totalGs}
+                {shownGs}
                 <span className="ml-2 text-sm text-white/70">GS</span>
               </p>
               <div className="h-1.5 overflow-hidden rounded-sm bg-white/10">
-                <div className="h-full bg-[#e0b04a]" style={{ width: `${Math.min(100, (run.totalGs / bossNeeds) * 100)}%` }} />
+                <div className="h-full bg-[#e0b04a]" style={{ width: `${Math.min(100, (shownGs / bossNeeds) * 100)}%` }} />
               </div>
               <p className="text-xs text-white/70">{format(dict.run.bossNeeds, { gs: bossNeeds })}</p>
             </section>
             <section className="space-y-2">
               <h3 className="font-pixel-art text-[10px] text-[#e0b04a]">{dict.run.inventory}</h3>
-              <HudInventory rooms={run.rooms} current={shown} locale={locale} layout="column" emptyLabel={dict.run.empty} />
+              <HudInventory rooms={hudRooms} current={shown} locale={locale} layout="column" emptyLabel={dict.run.empty} effect={slotEffect} />
             </section>
+            {devTools && (
+              <div className="mt-auto rounded border border-dashed border-amber-600/60 p-2 text-xs text-amber-300">
+                <DevForceReveal dict={dict} locale={locale} />
+              </div>
+            )}
           </aside>
         </div>
       ) : (
@@ -426,26 +544,43 @@ export function RoomScreen({
               <p className="flex items-center gap-2">
                 {exit}
                 <span className="font-pixel-art text-[8px] text-[#e0b04a]" data-testid="score">
-                  {run.totalGs} GS
+                  {shownGs} GS
                 </span>
               </p>
             </div>
-            <HudInventory rooms={run.rooms} current={shown} locale={locale} layout="row" emptyLabel={dict.run.empty} />
+            <HudInventory rooms={hudRooms} current={shown} locale={locale} layout="row" emptyLabel={dict.run.empty} effect={slotEffect} />
           </div>
           <RoomScene
             className="flex-1"
             scene={scene}
             fit="contain"
-            overlay={
+            overlay={(g) => (
               <>
                 <CategoryBanner name={name} prompt={dict.run.prompt} placeholder={dict.run.walking} className="absolute top-2 right-0 left-0 w-[88%]" />
+                {/* The outcome sits just above the item, so the chest, the loot and the adventurer stay in view. */}
                 {outcome && (
-                  <div className="pointer-events-none absolute inset-x-2 bottom-2 mx-auto max-w-md rounded-md bg-black/80 px-3 py-1.5 text-center" {...outcomeProps}>
+                  <div
+                    className="reveal-label pointer-events-none absolute rounded-md bg-black/80 px-3 py-1.5 text-center"
+                    {...outcomeProps}
+                    style={{
+                      ...outcomeProps?.style,
+                      left: g.left + (CHEST.x + CHEST.width / 2) * g.scale,
+                      bottom: g.height - (g.top + (REVEAL_REST.y - OUTCOME_GAP_PX) * g.scale),
+                      width: "max-content",
+                      maxWidth: Math.min(g.width - 16, 448),
+                      translate: "-50% 0",
+                    }}
+                  >
                     {outcomeText}
                   </div>
                 )}
+                {devTools && (
+                  <div className="absolute top-1/2 left-1 -translate-y-1/2 rounded border border-dashed border-amber-600/60 bg-black/70 p-1">
+                    <DevForceReveal dict={dict} locale={locale} compact />
+                  </div>
+                )}
               </>
-            }
+            )}
           />
           <div className={`space-y-1 px-3 ${keyboard ? "py-2" : "pt-2 pb-4"}`}>
             {status}
@@ -458,4 +593,9 @@ export function RoomScreen({
       )}
     </div>
   );
+}
+
+/** Marks an outcome label shown by the dev "force tier" preview. */
+function ForcedTag() {
+  return <span className="ml-1.5 rounded-sm border border-amber-500/70 px-1 text-[10px] text-amber-300">dev</span>;
 }

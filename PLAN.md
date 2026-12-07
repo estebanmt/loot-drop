@@ -22,7 +22,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 - [x] 13. Build the room scene, HUD and room transitions
 - [x] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
-- [ ] 15. Build the chest and item animations
+- [x] 15. Build the chest and item animations
 - [ ] 16. 🎨 Design lab: boss encounter — **STOP**
 - [ ] 17. Build the boss encounter
 - [ ] 18. 🎨 Design lab: result screen and character sheet — **STOP**
@@ -429,6 +429,15 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev`; the dev bar gains "force tier" to preview each tier in a real room.
 - **Automated tests:** animation-sequence state machine (correct, retry, wrong, timeout) unit-tested.
 - **Done when:** every tier and failure plays correctly in the game, on mobile too.
+- **Changes made while building it:**
+  - `src/components/scene/sequence.ts` is the room's state machine (open → retry → open, or open → playing → next room / finished) with the reveal's timeline, both derived from the phases in `transition.ts`, so the effects and the walking agree. The room screen's resolve loop is driven by it. `transition.ts` now plans by tier: Epic and Legendary hold longer and `roomToRoomLimitMs(tier)` is the limit; failures walk to the chest too (D41).
+  - `src/components/scene/reveal.tsx` draws set E inside the room SVG (rays, spin, sparks, flash, Common's puff, the padlock, dust and moths), moved from the lab with its numbers in `GAME_CONFIG.reveal`; its CSS is the `reveal-*` classes in `globals.css` (the scene kit's convention, so the layers can be render-tested). The tier light, the flash and the timeout's darkness reach the edges of the room's box, and Legendary's rays fill it.
+  - `src/components/scene/fly-to-slot.tsx`: the inventory is HTML outside the room, so the item flies as HTML from its place above the chest to its slot's icon (row on phones, side panel on desktop), and the slot flashes in the tier's colour. Reduced motion: the loot fades in and its slot fades in after the hold.
+  - The outcome label appears with the item; the HUD keeps the room's result and score back until the item lands (D41). On phones the label moved above the item (D42).
+  - Dev "force tier" (`npm run dev` only): in the dev bar, and on the room screen (the dev bar is under it while playing): every resolved room plays the chosen tier, a wrong answer or a timeout, whatever the answer; the label is marked "dev", the server's result and the score stay real. A retry stays a retry. Kept for the tab's session.
+  - The chest lab now draws sets D and E with the game's reveal and keeps its own effects for A–C; its timeline is the game's.
+  - Retired: the step 13 scene's `chest`/`item`/`itemUp` fields and the `scene-rattle` class.
+  - Tests: `sequence.test.ts` (correct per tier, retry, wrong, timeout, last room, guards, timeline, reduced motion, force), `transition.test.ts` (per-tier limits), render checks of every tier and failure in `scene.test.tsx`. Browser: `e2e/reveal.spec.ts` plays Common → Legendary (forced) and both failures on desktop (Normal, forced) and on a 390 × 740 phone (Hardcore, a real wrong answer and a real timeout), checking the chest, the flight, the slot flash and each room-to-room time against its tier's limit (`E2E_SHOTS_DIR` saves a screenshot of each). The smoke test checks each transition against the previous room's tier and that Normal's retry leaves the chest alone; the phone test checks the reduced-motion reveal.
 
 ### Step 16 — 🎨 Design lab: boss encounter — **STOP**
 

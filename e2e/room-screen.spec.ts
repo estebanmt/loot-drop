@@ -5,8 +5,9 @@ import { planMs, resolvePlan } from "../src/components/scene/transition";
 import { cleanUp, E2E_DATE, gameNames, lastTransitionMs, lockedRooms, pick, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
 
 /**
- * The room screen on a phone (layout A) with reduced motion (step 13): the input stays inside the visible area,
- * rooms change with fades only (a shorter sequence), and a reload inside an open room resumes it with its timer.
+ * The room screen on a phone (layout A) with reduced motion (steps 13 and 15): the input stays inside the visible
+ * area, rooms change and the loot appears with fades only (a shorter sequence), and a reload inside an open room
+ * resumes it with its timer.
  */
 
 const MODE = "hardcore";
@@ -36,8 +37,12 @@ test("phone layout with reduced motion: fades between rooms, input on screen, re
 
   await pick(page, { id: top[0].id, name: names.get(top[0].id)! });
   await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "correct");
+  // Reduced motion: the loot fades in and its slot fades in after the hold; nothing flies.
+  await expect(page.getByTestId("chest-reveal")).toHaveAttribute("data-play", top[0].tier);
+  await expect(page.locator('[data-testid="hud-inventory"] [data-room="1"]')).toHaveClass(/reveal-fade-in/);
+  await expect(page.getByTestId("fly-to-slot")).toHaveCount(0);
   await waitForRoom(page, 2);
-  const reducedPlan = planMs(resolvePlan("correct", false, true));
+  const reducedPlan = planMs(resolvePlan(top[0].tier, false, true));
   expect(await lastTransitionMs(page)).toBeLessThanOrEqual(reducedPlan + TRANSITION_SLACK_MS);
 
   // A reload inside the open room goes straight back into it, timer running.

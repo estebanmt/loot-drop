@@ -3,52 +3,50 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { Slot } from "@/lib/items/names";
-import type { Tier } from "@/lib/rarity/tiers";
 import { pixelScale, type StageFit } from "@/lib/viewport/geometry";
 
 import { AdventurerSprite, type AdventurerPose } from "./adventurer";
 import { ChestSprite } from "./chest";
-import { ROOM_COLORS, TIER_COLORS } from "./colors";
+import { ROOM_COLORS } from "./colors";
 import { DoorSprite } from "./door";
-import { ItemSprite } from "./item-icon";
+import { revealLayers } from "./reveal";
 import { FLOOR_Y, RoomBackgroundSprite, SCENE } from "./room-background";
-import { GlowFilter, svgId } from "./sprite";
+import { CHEST, DOOR, SCENE_X } from "./room-layout";
+import type { ChestPlay, RevealTimeline } from "./sequence";
+import { svgId } from "./sprite";
 
 /**
  * A room as the player sees it (PLAN.md step 13, DECISIONS L1–L2): drawn at a whole-number pixel scale inside
  * whatever box the layout gives it, with the brick wall and floor continued around it. What happens in the room
  * (where the adventurer is, the chest, the loot, the door, the fade) comes from `scene`; moves are CSS transitions
- * of `moveMs`, so the room screen only changes the state at each phase.
+ * of `moveMs`, so the room screen only changes the state at each phase. A `reveal` (step 15) replaces the chest
+ * and the loot with the chest sequence: its effects run on their own timeline from the moment it is set.
  */
 
-export const SCENE_X = {
-  /** Just outside the left edge. */
-  entry: -14,
-  /** Waiting beside the chest. */
-  idle: 26,
-  /** Kneeling at the chest. */
-  chest: 35,
-  /** In the doorway. */
-  door: 96,
-} as const;
-
-export const CHEST = { x: 48, y: FLOOR_Y - 10, width: 16 };
-const DOOR = { x: 94, y: FLOOR_Y - 22 };
+export { CHEST, SCENE_X } from "./room-layout";
 
 export interface SceneState {
   adventurerX: number;
   pose: AdventurerPose;
   /** Duration of the move to `adventurerX`; 0 jumps. */
   moveMs: number;
-  chest: "closed" | "open" | "rattle";
-  /** The loot shown above the open chest. */
-  item: { slot: Slot; tier: Tier } | null;
-  /** The loot has risen out of the chest (animated over `moveMs` of the opening). */
-  itemUp: boolean;
   doorOpen: boolean;
   /** The room is faded to black (between rooms). */
   dark: boolean;
   fadeMs: number;
+  /** The chest sequence after an answer (DECISIONS L3); the chest stands closed while there is none. */
+  reveal: SceneReveal | null;
+}
+
+export interface SceneReveal {
+  play: ChestPlay;
+  slot: Slot;
+  timeline: RevealTimeline;
+  reduced: boolean;
+  /** The item has left the room for its inventory slot. */
+  flown: boolean;
+  /** Changes for each new reveal, so its animations play from the start. */
+  key: string | number;
 }
 
 /** Where the room is drawn inside its box, for HTML laid over it at scene positions. */
@@ -66,12 +64,10 @@ export const IDLE_SCENE: SceneState = {
   adventurerX: SCENE_X.idle,
   pose: "idle",
   moveMs: 0,
-  chest: "closed",
-  item: null,
-  itemUp: false,
   doorOpen: false,
   dark: false,
   fadeMs: 0,
+  reveal: null,
 };
 
 function useBoxSize() {
@@ -124,8 +120,17 @@ export function RoomScene({
   const left = Math.round((size.width - w) / 2);
   const top = anchor === "bottom" ? room.height - h : Math.round((room.height - h) / 2);
   const position = /\b(absolute|fixed)\b/.test(className) ? "" : "relative";
-  const tierColor = scene.item ? TIER_COLORS[scene.item.tier].base : undefined;
-  const itemMs = scene.itemUp ? Math.max(scene.moveMs, 200) : 0;
+  const reveal = scene.reveal;
+  const layers =
+    reveal &&
+    revealLayers({
+      play: reveal.play,
+      slot: reveal.slot,
+      t: reveal.timeline,
+      reduced: reveal.reduced,
+      flown: reveal.flown,
+      ids: { item: `${uid}-reveal-item`, chest: `${uid}-reveal-chest` },
+    });
 
   return (
     <div
@@ -153,41 +158,41 @@ export function RoomScene({
             width={w}
             height={h}
             className="absolute"
-            style={{ left, top }}
+            style={{ left, top, overflow: "visible" }}
             shapeRendering="crispEdges"
             aria-hidden
           >
             <defs>
-              {tierColor && <GlowFilter id={`${uid}-glow`} color={tierColor} strength={scene.item?.tier === "legendary" ? 1.6 : 1.1} />}
-              {tierColor && <GlowFilter id={`${uid}-chest`} color={tierColor} strength={1.4} />}
+              {/* Only the reveal's light and long rays reach past the scene, into the wall continued around it. */}
+              <clipPath id={`${uid}-scene`}>
+                <rect width={SCENE.width} height={SCENE.height} />
+              </clipPath>
             </defs>
-            <RoomBackgroundSprite ambient={scene.chest === "open" ? tierColor : undefined} ambientId={`${uid}-ambient`} />
-            <DoorSprite open={scene.doorOpen} x={DOOR.x} y={DOOR.y} />
-            <g className={scene.chest === "rattle" ? "scene-rattle" : undefined}>
-              <ChestSprite
-                state={scene.chest === "open" ? "open" : "closed"}
-                tier={scene.chest === "open" ? (scene.item?.tier ?? null) : null}
-                x={CHEST.x}
-                y={CHEST.y}
-                glowId={scene.chest === "open" && tierColor ? `${uid}-chest` : undefined}
-              />
+            <g clipPath={`url(#${uid}-scene)`}>
+              <RoomBackgroundSprite />
             </g>
-            {scene.item && (
-              <g
-                style={{
-                  transform: `translateY(${scene.itemUp ? -14 : 0}px)`,
-                  opacity: scene.itemUp ? 1 : 0,
-                  transition: `transform ${itemMs}ms ease-out, opacity ${itemMs}ms ease-out`,
-                }}
-              >
-                <g className={scene.itemUp ? "scene-float" : undefined}>
-                  <ItemSprite slot={scene.item.slot} tier={scene.item.tier} x={CHEST.x + 3} y={CHEST.y} glowId={`${uid}-glow`} />
-                </g>
+            <DoorSprite open={scene.doorOpen} x={DOOR.x} y={DOOR.y} />
+            {layers ? (
+              <g key={`${reveal.key}-under`} data-testid="chest-reveal" data-play={reveal.play.kind === "loot" ? reveal.play.tier : reveal.play.kind}>
+                <defs>{layers.defs}</defs>
+                {layers.back}
+                {layers.chest}
+              </g>
+            ) : (
+              <ChestSprite state="closed" x={CHEST.x} y={CHEST.y} />
+            )}
+            <g clipPath={`url(#${uid}-scene)`}>
+              <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
+                <AdventurerSprite pose={scene.pose} y={FLOOR_Y - 14} />
+              </g>
+            </g>
+            {layers && (
+              <g key={`${reveal.key}-over`}>
+                {layers.front}
+                {layers.item && <g data-testid="reveal-item">{layers.item}</g>}
+                {layers.overlay}
               </g>
             )}
-            <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
-              <AdventurerSprite pose={scene.pose} y={FLOOR_Y - 14} />
-            </g>
           </svg>
         </>
       )}

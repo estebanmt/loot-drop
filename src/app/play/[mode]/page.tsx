@@ -39,7 +39,7 @@ export default async function PlayPage(props: PageProps<"/play/[mode]">) {
 
   return (
     <>
-      {devToolsEnabled() && <DevBar date={date} today={today} modes={[mode]} dict={dict} />}
+      {devToolsEnabled() && <DevBar date={date} today={today} modes={[mode]} dict={dict} locale={locale} />}
       <main className="mx-auto w-full max-w-xl flex-1 space-y-4 p-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-sm text-muted-foreground">
