@@ -112,7 +112,7 @@ The server side of a run (PLAN.md step 8): `src/lib/runs/` (`rules.ts` pure rule
 
 | Route | |
 | --- | --- |
-| `GET /api/puzzle?mode=` | Puzzle number, timer, attempts, each room's slot and name in both languages |
+| `GET /api/puzzle?mode=` | Puzzle number, timer, attempts and each room's slot; no category names (D36): each room's name comes with the run view once that room starts |
 | `POST /api/runs` `{ mode, playerId }` | Creates or resumes the player's run of today's puzzle (one per player, mode and day) |
 | `GET /api/runs/:runId?playerId=` | The run's state; rooms whose deadline passed while the tab was closed become empty |
 | `POST /api/runs/:runId/rooms/:room/start` `{ playerId }` | Records the server start of the room's input (D14); again on an open room keeps the first start |
@@ -147,6 +147,7 @@ Invoke-RestMethod "$base/api/answer" -Method Post -ContentType application/json 
 Every visual step starts with a dev-only lab (spec §10.2) under `/design-lab` (`src/app/design-lab/layout.tsx` returns 404 outside `npm run dev`). Components live in `src/components/design-lab/<lab>/`.
 
 - `/design-lab/art-style` (step 10): four original styles on the same room (pixel art drawn in code, flat vector SVG, CSS-only shapes, a hand-drawn ink look), with toggles for walking, the chest, the tier glow, the item tier, long banners and phone width. Lab fonts are Google Fonts under the SIL Open Font License, credited on the page.
+- `/design-lab/room-layout` (step 12): four room layouts on phone (with and without a simulated keyboard, three sizes) and desktop. `?live=<stacked|overlay|split|card>` opens one full screen on the real device; to try it on your phone, start the dev server on your LAN address (`npx next dev -H 192.168.x.y`, from `ipconfig`) and open `http://192.168.x.y:3000/design-lab/room-layout?live=stacked`.
 
 ## Deployment
 

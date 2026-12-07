@@ -1,6 +1,9 @@
 import Link from "next/link";
 
-const LABS = [{ href: "/design-lab/art-style", title: "Art style", step: 10 }];
+const LABS = [
+  { href: "/design-lab/art-style", title: "Art style (chosen: pixel art; kit at ?kit=1)", step: 10 },
+  { href: "/design-lab/room-layout", title: "Room layout and HUD", step: 12 },
+];
 
 /** Index of the design labs (spec §10.2), dev only. */
 export default function DesignLabIndex() {

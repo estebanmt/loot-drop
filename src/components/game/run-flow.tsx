@@ -106,7 +106,7 @@ export function RunFlow({
   const current = run?.currentRoom ?? null;
   const currentView = current ? run?.rooms[current - 1] : undefined;
   const open = currentView?.status === "open";
-  const roomName = current ? puzzle.rooms[current - 1].name[locale] : "";
+  const roomName = currentView?.name?.[locale] ?? "";
 
   const enterRoom = async () => {
     if (!run || !current || busy) return;

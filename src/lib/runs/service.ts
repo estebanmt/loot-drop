@@ -12,7 +12,7 @@ import { gsForTier } from "@/lib/scoring/gs";
 import type { Locale } from "@/lib/site";
 
 import { checkGuess, checkStart, currentRoom, expiredRooms, judgeGuess, RunRuleError } from "./rules";
-import { publicPuzzle, runView, type PublicPuzzle, type RunView, type StoredRoom } from "./views";
+import { publicPuzzle, runView, type PublicPuzzle, type PuzzleRoomNames, type RunView, type StoredRoom } from "./views";
 
 /**
  * The server side of a run (PLAN.md step 8). Every rule is enforced here or in `rules.ts`; the browser only
@@ -35,14 +35,8 @@ async function lockedPuzzle(conn: Conn, date: string, mode: GameMode) {
 }
 
 export async function getPublicPuzzle(date: string, mode: GameMode): Promise<PublicPuzzle> {
-  const db = getDb();
-  const puzzle = await lockedPuzzle(db, date, mode);
-  const rooms = await db
-    .select({ room: puzzleRooms.room, nameEsCl: puzzleRooms.nameEsCl, nameEn: puzzleRooms.nameEn })
-    .from(puzzleRooms)
-    .where(eq(puzzleRooms.puzzleId, puzzle.id))
-    .orderBy(asc(puzzleRooms.room));
-  return publicPuzzle({ date, mode, rooms });
+  await lockedPuzzle(getDb(), date, mode);
+  return publicPuzzle({ date, mode });
 }
 
 /** A run, only for its own player (another player's run id answers "not found"). */
@@ -57,16 +51,17 @@ async function ownRun(conn: Conn, runId: string, playerId: string, lock = false)
 }
 
 /** A run's started rooms, with the name of each correct room's game. */
-type LoadedRoom = StoredRoom & { gameName: string | null };
+type LoadedRoom = StoredRoom & { gameName: string | null } & Omit<PuzzleRoomNames, "room">;
 
-async function storedRooms(conn: Conn, runId: string): Promise<LoadedRoom[]> {
+async function storedRooms(conn: Conn, run: typeof runs.$inferSelect): Promise<LoadedRoom[]> {
   const rows = await conn
-    .select({ room: runRooms, gameName: games.name })
+    .select({ room: runRooms, gameName: games.name, nameEsCl: puzzleRooms.nameEsCl, nameEn: puzzleRooms.nameEn })
     .from(runRooms)
+    .innerJoin(puzzleRooms, and(eq(puzzleRooms.puzzleId, run.puzzleId), eq(puzzleRooms.room, runRooms.room)))
     .leftJoin(games, eq(games.id, runRooms.gameId))
-    .where(eq(runRooms.runId, runId))
+    .where(eq(runRooms.runId, run.id))
     .orderBy(asc(runRooms.room));
-  return rows.map(({ room: r, gameName }) => ({
+  return rows.map(({ room: r, gameName, nameEsCl, nameEn }) => ({
     room: r.room,
     startedAtMs: r.startedAt.getTime(),
     wrongGuesses: r.wrongGuesses,
@@ -75,6 +70,8 @@ async function storedRooms(conn: Conn, runId: string): Promise<LoadedRoom[]> {
     tier: r.tier,
     gs: r.gs,
     gameName,
+    nameEsCl,
+    nameEn,
   }));
 }
 
@@ -88,7 +85,7 @@ async function settle(
   nowMs: number,
   loaded?: LoadedRoom[],
 ): Promise<LoadedRoom[]> {
-  let rooms = loaded ?? (await storedRooms(tx, run.id));
+  let rooms = loaded ?? (await storedRooms(tx, run));
   const expired = expiredRooms(rooms, run.mode, nowMs);
   if (expired.length) {
     await tx
@@ -120,6 +117,7 @@ function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
     mode: run.mode,
     rooms,
     gameNames: names,
+    roomNames: rooms.map((r) => ({ room: r.room, nameEsCl: r.nameEsCl, nameEn: r.nameEn })),
     boss: finished ? bossOutcome(totalGs, run.mode) : undefined,
   });
 }
@@ -160,7 +158,7 @@ export async function startRoom(runId: string, playerId: string, room: number): 
       if (!datePlayable(run.date)) throw new RunRuleError("puzzle_over", "This puzzle's day is over");
       await tx.insert(runRooms).values({ runId, room }).onConflictDoNothing();
     }
-    return view(run, await storedRooms(tx, runId));
+    return view(run, await storedRooms(tx, run));
   });
 }
 

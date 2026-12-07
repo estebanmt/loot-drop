@@ -19,7 +19,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 9. Languages and a plain playable game (no art yet) + end-to-end smoke test
 - [x] 10. 🎨 Design lab: art style — **STOP**
 - [x] 11. Build the chosen art style
-- [ ] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
+- [x] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 - [ ] 13. Build the room scene, HUD and room transitions
 - [ ] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 - [ ] 15. Build the chest and item animations
@@ -383,6 +383,14 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Options:** 3–4 layouts (e.g. scene on top with input docked above the keyboard; full-bleed scene with an overlay HUD; split panel on desktop; compact "card" room), each showing the banner, chest, door, timer, input and inventory bar. A phone frame simulates the on-screen keyboard (uses the `visualViewport` approach the final build will use).
 - **Run:** `npm run dev` → `/design-lab/room-layout` (toggle device: phone, phone + keyboard, desktop).
 - **Done when:** you pick a layout. Recorded in `DECISIONS.md`.
+- **Changes made while building it:**
+  - First, per your request after step 11: room names left `GET /api/puzzle`; each room's name now arrives in the run view once the room starts (D36).
+  - Four layouts: A stacked (scene on top, input docked low), B full-bleed scene with an overlay HUD, C split panel on desktop / panel below on phone, D compact card. Each has the banner, chest, door, timer, input (with sample suggestions) and inventory.
+  - The keyboard is handled the way the game will handle it: `src/lib/viewport/use-viewport-box.tsx` reads `window.visualViewport` (the area above the keyboard) and the layout fills that box. The lab's phone frames provide a simulated box through the same hook, so lab and game run the same layout code. Pure geometry (keyboard size, whole-number pixel scale) is in `src/lib/viewport/geometry.ts` with tests.
+  - Layouts switch to their desktop arrangement on the box's width (768 px), not media queries, so frames and real devices agree.
+  - The room is always drawn at a whole-number scale (badge in each corner); any space around it continues the brick wall and floor. The category banner is HTML over the scene, so it stays legible; the lab compares the pixel font with a plain font.
+  - `?live=<layout>` shows one layout full screen on the real device, to try the real keyboard on a phone (run the dev server with `-H <your LAN IP>`).
+  - Phone presets: 390 × 740, 360 × 640 and iPhone SE 375 × 553 (browser viewports), with typical keyboard heights. With the keyboard open the lab shows 3 suggestions instead of 5.
 
 ### Step 13 — Build the room scene, HUD and room transitions
 

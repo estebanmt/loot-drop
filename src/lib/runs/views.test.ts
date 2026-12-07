@@ -22,15 +22,15 @@ function keysOf(value: unknown, into = new Set<string>()): Set<string> {
 }
 
 describe("publicPuzzle", () => {
-  it("has the number, timer, attempts and both names per room, and no answer data", () => {
-    // Extra fields on the input (as a full puzzle_rooms row would have) must not pass through.
-    const rooms = roomNames.map((r) => ({ ...r, validGameIds: [1, 2, 3], popularity: [0.5], cutoffs: {} }));
-    const view = publicPuzzle({ date: "2026-12-05", mode: "hardcore", rooms });
+  it("has the number, timer, attempts and slots, but no room names and no answer data", () => {
+    const view = publicPuzzle({ date: "2026-12-05", mode: "hardcore" });
     assert.equal(view.number, 5);
     assert.equal(view.timerSeconds, modeConfig("hardcore").roomTimerSeconds);
     assert.equal(view.attemptsPerRoom, 1);
-    assert.deepEqual(view.rooms[0], { room: 1, slot: "weapon", name: { "es-CL": "Sala 1", en: "Room 1" } });
+    assert.equal(view.rooms.length, GAME_CONFIG.rooms);
+    assert.deepEqual(view.rooms[0], { room: 1, slot: "weapon" });
     const keys = keysOf(view);
+    assert.equal(keys.has("name"), false, "room names wait for the room to start (D36)");
     for (const k of SECRET_KEYS) assert.equal(keys.has(k), false, `${k} leaked`);
   });
 });
@@ -41,7 +41,7 @@ describe("runView", () => {
     { room: 2, startedAtMs: T0, wrongGuesses: 1, result: "wrong", gameId: null, tier: null, gs: 0 },
     { room: 3, startedAtMs: T0, wrongGuesses: 1, result: null, gameId: null, tier: null, gs: 0 },
   ];
-  const view = runView({ runId: "r", date: "2026-12-05", mode: "normal", rooms: stored, gameNames: new Map([[1020, "Chrono Trigger"]]) });
+  const view = runView({ runId: "r", date: "2026-12-05", mode: "normal", rooms: stored, gameNames: new Map([[1020, "Chrono Trigger"]]), roomNames });
 
   it("shows pending, open and resolved rooms with the player's own loot", () => {
     assert.equal(view.rooms.length, GAME_CONFIG.rooms);
@@ -56,6 +56,13 @@ describe("runView", () => {
     assert.equal(view.rooms[2].attemptsLeft, 1);
     assert.equal(view.rooms[2].endsAt, new Date(T0 + 30_000).toISOString());
     assert.equal(view.rooms[3].status, "pending");
+  });
+
+  it("names only the rooms that have started (D36)", () => {
+    assert.deepEqual(view.rooms[0].name, { "es-CL": "Sala 1", en: "Room 1" });
+    assert.deepEqual(view.rooms[1].name, { "es-CL": "Sala 2", en: "Room 2" });
+    assert.deepEqual(view.rooms[2].name, { "es-CL": "Sala 3", en: "Room 3" });
+    for (const r of view.rooms.slice(3)) assert.equal(r.name, undefined, `room ${r.room}`);
   });
 
   it("never names a valid answer for rooms the player missed", () => {

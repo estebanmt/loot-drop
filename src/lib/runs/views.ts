@@ -9,7 +9,9 @@ import { currentRoom, type RoomResult, type RoomState } from "./rules";
 
 /**
  * What the browser may see. Built from explicit fields only, so a room's valid games, popularity snapshot
- * and cutoffs never reach a response (PLAN.md step 8: answers are never sent to the browser).
+ * and cutoffs never reach a response (PLAN.md step 8: answers are never sent to the browser). A room's category
+ * name only comes with the run once that room has started, so the network never shows a category before its
+ * timer runs (D36).
  */
 
 export interface PublicPuzzle {
@@ -18,16 +20,11 @@ export interface PublicPuzzle {
   number: number;
   timerSeconds: number;
   attemptsPerRoom: number;
-  rooms: { room: number; slot: Slot; name: Record<Locale, string> }[];
+  /** Room numbers and slots only: names arrive in the run view as each room starts (D36). */
+  rooms: { room: number; slot: Slot }[];
 }
 
-export interface PuzzleRoomNames {
-  room: number;
-  nameEsCl: string;
-  nameEn: string;
-}
-
-export function publicPuzzle(puzzle: { date: string; mode: GameMode; rooms: readonly PuzzleRoomNames[] }): PublicPuzzle {
+export function publicPuzzle(puzzle: { date: string; mode: GameMode }): PublicPuzzle {
   const config = modeConfig(puzzle.mode);
   return {
     date: puzzle.date,
@@ -35,11 +32,7 @@ export function publicPuzzle(puzzle: { date: string; mode: GameMode; rooms: read
     number: puzzleNumber(puzzle.date),
     timerSeconds: config.roomTimerSeconds,
     attemptsPerRoom: config.attemptsPerRoom,
-    rooms: puzzle.rooms.map((r) => ({
-      room: r.room,
-      slot: slotForRoom(r.room),
-      name: { "es-CL": r.nameEsCl, en: r.nameEn },
-    })),
+    rooms: Array.from({ length: GAME_CONFIG.rooms }, (_, i) => ({ room: i + 1, slot: slotForRoom(i + 1) })),
   };
 }
 
@@ -49,6 +42,8 @@ export interface RoomView {
   room: number;
   slot: Slot;
   status: RoomStatus;
+  /** The category, once the room has started (open or resolved); never for pending rooms (D36). */
+  name?: Record<Locale, string>;
   /** Open rooms: when the input became active and when the timer shows 0 (the server adds a small grace). */
   startedAt?: string;
   endsAt?: string;
@@ -81,12 +76,20 @@ export interface StoredRoom extends RoomState {
   gs: number;
 }
 
+export interface PuzzleRoomNames {
+  room: number;
+  nameEsCl: string;
+  nameEn: string;
+}
+
 export function runView(input: {
   runId: string;
   date: string;
   mode: GameMode;
   rooms: readonly StoredRoom[];
   gameNames: ReadonlyMap<number, string>;
+  /** Category names of the puzzle's rooms; only started rooms' names are put in the view. */
+  roomNames: readonly PuzzleRoomNames[];
   boss?: BossOutcome;
   nowMs?: number;
 }): RunView {
@@ -96,6 +99,8 @@ export function runView(input: {
   for (let room = 1; room <= GAME_CONFIG.rooms; room++) {
     const slot = slotForRoom(room);
     const state = rooms.find((r) => r.room === room);
+    const names = state && input.roomNames.find((n) => n.room === room);
+    const name = names ? { name: { "es-CL": names.nameEsCl, en: names.nameEn } } : {};
     if (!state) {
       views.push({ room, slot, status: "pending", gs: 0 });
     } else if (state.result === null) {
@@ -103,6 +108,7 @@ export function runView(input: {
         room,
         slot,
         status: "open",
+        ...name,
         startedAt: new Date(state.startedAtMs).toISOString(),
         endsAt: new Date(state.startedAtMs + config.roomTimerSeconds * 1000).toISOString(),
         attemptsLeft: config.attemptsPerRoom - state.wrongGuesses,
@@ -114,6 +120,7 @@ export function runView(input: {
         room,
         slot,
         status: "correct",
+        ...name,
         gameId: state.gameId,
         gameName,
         tier: state.tier,
@@ -121,7 +128,7 @@ export function runView(input: {
         gs: state.gs,
       });
     } else {
-      views.push({ room, slot, status: state.result, gs: 0 });
+      views.push({ room, slot, status: state.result, ...name, gs: 0 });
     }
   }
   const current = currentRoom(rooms);
