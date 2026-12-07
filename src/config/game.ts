@@ -44,7 +44,8 @@ export const GAME_CONFIG = {
     normal: {
       roomTimerSeconds: 30,
       attemptsPerRoom: 2,
-      tierShares: { common: 50, uncommon: 30, rare: 15, epic: 4, legendary: 1 },
+      // D38: Common < 20 %, Uncommon 20–30, Rare 30–40, Epic 40–70, Legendary 70 % and over (the spec had 50/30/15/4/1).
+      tierShares: { common: 20, uncommon: 10, rare: 10, epic: 30, legendary: 30 },
       bossRequirement: 150,
       autocompleteMinChars: 2,
       autocompleteCovers: true,

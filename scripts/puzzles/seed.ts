@@ -7,7 +7,7 @@ import { loadSnapshot } from "../../src/lib/categories/load";
 import { buildCategories } from "../../src/lib/categories/templates";
 import { isIsoDate, puzzleDateAt, puzzleNumber } from "../../src/lib/puzzles/day";
 import { freezeRooms, seedDecision } from "../../src/lib/puzzles/freeze";
-import { dateSeed, pickSampleRooms } from "../../src/lib/puzzles/sample";
+import { dateSeed, pickSampleRooms, SAMPLE_ROOMS } from "../../src/lib/puzzles/sample";
 import {
   deletePuzzle,
   getChosenPuzzle,
@@ -22,6 +22,7 @@ import {
 //   npm run seed:sample                          # today (UTC, after the reset hour)
 //   npm run seed:sample -- --date 2000-01-01     # the E2E date (D18)
 //   npm run seed:sample -- --mode hardcore --force
+//   npm run seed:sample -- --date 2026-12-08 --sampled   # skip the fixed example list: every room sampled for the date
 //
 // Replaces the day's chosen puzzle unless it has been played (then only with --force).
 
@@ -30,6 +31,7 @@ const { values: args } = parseArgs({
     date: { type: "string" },
     mode: { type: "string" },
     force: { type: "boolean", default: false },
+    sampled: { type: "boolean", default: false },
   },
 });
 const date = args.date ?? puzzleDateAt(new Date());
@@ -53,7 +55,7 @@ async function main() {
     }
     if (decision === "replace") await deletePuzzle(existing!.id, { withRuns: hasRuns });
 
-    const picks = pickSampleRooms(categories[mode], mode, dateSeed(date));
+    const picks = pickSampleRooms(categories[mode], mode, dateSeed(date), args.sampled ? [] : SAMPLE_ROOMS[mode]);
     const rooms = freezeRooms(picks, snapshot.games);
     const id = await insertApprovedPuzzle({ date, mode, source: "sample", rooms });
     await lockPuzzle(id);

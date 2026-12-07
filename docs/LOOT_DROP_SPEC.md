@@ -76,11 +76,13 @@ All numbers here and in §4 are starting values. Keep them in one config file, n
 
 | Tier | Colour | Share emoji | Normal: share of category popularity | Hardcore: share of category popularity | GS |
 |---|---|---|---|---|---|
-| Common | Grey | ⬜ | First 50% | First 40% | 10 |
-| Uncommon | Green | 🟩 | Next 30% | Next 30% | 25 |
-| Rare | Blue | 🟦 | Next 15% | Next 20% | 45 |
-| Epic | Purple | 🟪 | Next 4% | Next 8% | 70 |
-| Legendary | Orange | 🟧 | Last 1% | Last 2% | 100 |
+| Common | Grey | ⬜ | First 20% | First 40% | 10 |
+| Uncommon | Green | 🟩 | Next 10% | Next 30% | 25 |
+| Rare | Blue | 🟦 | Next 10% | Next 20% | 45 |
+| Epic | Purple | 🟪 | Next 30% | Next 8% | 70 |
+| Legendary | Orange | 🟧 | Last 30% | Last 2% | 100 |
+
+Normal's split was changed from 50/30/15/4/1 to 20/10/10/30/30 (DECISIONS D38).
 | Empty (wrong or timeout) | Black | ⬛ | — | — | 0 |
 
 - Max GS is 700. Seven Commons give 70, seven Uncommons 175, seven Rares 315.

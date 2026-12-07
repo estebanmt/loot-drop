@@ -28,7 +28,7 @@ export interface TierResult {
   cutoffs: TierCutoffs;
 }
 
-/** Upper bounds of each tier on the cumulative share, e.g. Normal: 50, 80, 95, 99, 100 (in percent). */
+/** Upper bounds of each tier on the cumulative share, e.g. Normal: 20, 30, 40, 70, 100 (in percent). */
 export function cumulativeBounds(shares: TierShares): number[] {
   let sum = 0;
   return TIERS.map((tier) => (sum += shares[tier]));
