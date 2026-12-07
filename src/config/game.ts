@@ -103,13 +103,16 @@ export const GAME_CONFIG = {
   /**
    * Room-to-room sequence (spec §10.1, PLAN.md step 13). After an answer: walk to the chest, open it, hold the
    * loot, walk out through the door, fade, walk into the next room. The whole sequence stays within
-   * `maxRoomToRoomMs`; the timer only runs once the next room's input is active.
+   * `maxRoomToRoomMs`, plus the tier's `extraRevealHoldMs` (DECISIONS L3); the timer only runs once the next
+   * room's input is active.
    */
   transitions: {
     walkToChestMs: 350,
     chestOpenMs: 250,
     /** How long the loot stays up before the adventurer walks on. */
     revealHoldMs: 900,
+    /** Epic and Legendary loot stays up longer (DECISIONS L3); this time adds to `maxRoomToRoomMs` for that room. */
+    extraRevealHoldMs: { epic: 250, legendary: 500 } as Readonly<Partial<Record<"common" | "uncommon" | "rare" | "epic" | "legendary", number>>>,
     /** A wrong answer or a timeout: the chest rattles and stays shut this long. */
     missHoldMs: 700,
     walkOutMs: 450,

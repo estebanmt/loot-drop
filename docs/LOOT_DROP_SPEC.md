@@ -200,7 +200,7 @@ Kept separately for each mode: runs played, wins, win %, current and best streak
 - The boss fight is short (2–4 s), and its outcome follows from GS.
 - Mobile first. The answer input must stay visible above the on-screen keyboard.
 - Respect `prefers-reduced-motion` with simpler fades.
-- The game must feel fast: the full animation between rooms takes at most about 2.5 s, and the timer only runs while the input is active.
+- The game must feel fast: the full animation between rooms takes at most about 2.5 s (up to 3 s after an Epic or Legendary find, DECISIONS L3), and the timer only runs while the input is active.
 
 ### 10.2 Design-lab requirement
 Every step involving visual design starts with a design lab: a dev-only route showing 3–4 genuinely different options side by side, interactive where it matters. I pick one, the choice is recorded in `DECISIONS.md`, and only then is it built. Topics that need a lab:

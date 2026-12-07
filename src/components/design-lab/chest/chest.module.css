@@ -1,0 +1,116 @@
+/*
+ * Chest lab animations (PLAN.md step 14). Every element plays once from its own delay (--at) for its own
+ * duration (--dur); replaying remounts the stage. Lengths are in scene pixels (CSS px are SVG user units here).
+ */
+
+.show { animation: show 1ms steps(1, end) var(--at, 0ms) both; }
+.hide { animation: hide 1ms steps(1, end) var(--at, 0ms) both; }
+@keyframes show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hide { from { opacity: 1; } to { opacity: 0; } }
+
+.fadeIn { animation: fadeIn 150ms linear var(--at, 0ms) both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.hop { animation: hop 200ms steps(3) 0ms both; }
+@keyframes hop { 0% { transform: translateY(0); } 50% { transform: translateY(-1px); } 100% { transform: translateY(0); } }
+
+.rattle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: rattle 240ms steps(2) var(--at, 0ms) 3;
+}
+@keyframes rattle {
+  0% { transform: translateX(-1px) rotate(-3deg); }
+  50% { transform: translateX(1px) rotate(3deg); }
+  100% { transform: none; }
+}
+
+/* The item rising out of the chest: three characters. */
+.pop { animation: pop var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1.4) var(--at) both; }
+@keyframes pop { from { transform: translateY(14px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+
+.float { animation: float var(--dur) cubic-bezier(0.15, 0.6, 0.3, 1) var(--at) both; }
+@keyframes float { from { transform: translateY(14px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+
+.spinRise { animation: float var(--dur) ease-out var(--at) both; }
+.spin { transform-box: fill-box; transform-origin: 50% 50%; animation: spin var(--dur) steps(8) var(--at) both; }
+@keyframes spin { 0% { transform: scaleX(1); } 25% { transform: scaleX(-1); } 50% { transform: scaleX(1); } 75% { transform: scaleX(-1); } 100% { transform: scaleX(1); } }
+
+.fly { animation: fly var(--dur) cubic-bezier(0.5, 0, 0.6, 1) var(--at) both; }
+@keyframes fly {
+  from { transform: translate(0, 0); }
+  35% { transform: translate(calc(var(--fx) * 0.25), calc(var(--fy) * 0.35 - 4px)); }
+  to { transform: translate(var(--fx), var(--fy)); }
+}
+
+/* Light. */
+.flash { animation: flash var(--dur) ease-out var(--at) both; }
+@keyframes flash { from { opacity: 0; } 25% { opacity: var(--peak); } to { opacity: 0; } }
+
+.wash { animation: wash var(--dur) linear var(--at) both; }
+@keyframes wash { 0% { opacity: 0; } 15% { opacity: var(--peak); } 80% { opacity: var(--peak); } 100% { opacity: 0; } }
+
+.beam { transform-box: fill-box; transform-origin: 50% 100%; animation: beam var(--dur) ease-out var(--at) both; }
+@keyframes beam { 0% { transform: scaleY(0); opacity: 0; } 20% { transform: scaleY(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+.pulse { animation: pulse 300ms steps(2) var(--at) infinite alternate; }
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
+
+.rays { transform-box: fill-box; transform-origin: 50% 50%; animation: rays var(--dur) steps(16) var(--at) both; }
+@keyframes rays { from { transform: rotate(0deg) scale(0.2); } 15% { transform: rotate(10deg) scale(1); } to { transform: rotate(70deg) scale(1); } }
+
+/* Particles: sparks, coins, dust and moths. */
+.spark { animation: spark var(--dur) cubic-bezier(0.1, 0.7, 0.3, 1) var(--at) both; }
+@keyframes spark {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+.coin { animation: coin var(--dur) cubic-bezier(0.2, 0.6, 0.4, 1) var(--at) both; }
+@keyframes coin {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate(calc(var(--dx) * 0.6), var(--dy)); }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 12px)); opacity: 0; }
+}
+
+.ring { transform-box: fill-box; transform-origin: 50% 50%; animation: ring var(--dur) ease-out var(--at) both; }
+@keyframes ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+
+.shake { animation: shake 320ms steps(2) var(--at) both; }
+@keyframes shake {
+  0%, 50% { transform: translate(-1px, 0); }
+  25%, 75% { transform: translate(1px, -1px); }
+  100% { transform: none; }
+}
+
+.dust { animation: dust var(--dur) ease-out var(--at) both; }
+@keyframes dust {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+.moth { animation: moth var(--dur) steps(10) var(--at) both; }
+@keyframes moth {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  30% { transform: translate(calc(var(--dx) * 0.3), -6px); }
+  50% { transform: translate(calc(var(--dx) * 0.4), -9px); }
+  70% { transform: translate(calc(var(--dx) * 0.7), -14px); }
+  90% { opacity: 1; }
+  100% { transform: translate(var(--dx), -20px); opacity: 0; }
+}
+
+.padlock { transform-box: fill-box; transform-origin: 50% 100%; animation: padlock var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1.5) var(--at) both; }
+@keyframes padlock { 0% { transform: scale(0); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+.label { animation: label var(--dur) linear var(--at) both; }
+@keyframes label { 0% { opacity: 0; transform: translateY(4px); } 10% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Reduced motion: everything that moves is replaced by fades in the stage itself; this stops the rest. */
+@media (prefers-reduced-motion: reduce) {
+  .pulse, .rays, .shake, .rattle, .hop { animation: none; }
+}

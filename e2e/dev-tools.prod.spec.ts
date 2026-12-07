@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /** Dev-only tools must not exist in a production build (D16, PLAN.md step 10). */
 
-const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/dev/catalogue", "/dev/categories", "/dev/puzzle"];
+const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/design-lab/chest", "/dev/catalogue", "/dev/categories", "/dev/puzzle"];
 
 for (const path of DEV_PAGES) {
   test(`${path} is a 404 in production`, async ({ page }) => {

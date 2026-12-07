@@ -21,7 +21,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 11. Build the chosen art style
 - [x] 12. 🎨 Design lab: room layout and HUD (mobile and desktop) — **STOP**
 - [x] 13. Build the room scene, HUD and room transitions
-- [ ] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
+- [x] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 - [ ] 15. Build the chest and item animations
 - [ ] 16. 🎨 Design lab: boss encounter — **STOP**
 - [ ] 17. Build the boss encounter
@@ -425,7 +425,7 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 
 - **Goal:** the chosen animations in the real game.
 - **Touches:** `src/components/scene/{chest-sequence,item-reveal,fly-to-slot}.tsx`.
-- **Work:** tier-driven effects, reduced-motion fallbacks, kept inside the 2.5 s budget.
+- **Work:** tier-driven effects (DECISIONS L3), reduced-motion fallbacks, kept inside the 2.5 s budget plus the tier's extra hold (Epic +250 ms, Legendary +500 ms).
 - **Run:** `npm run dev`; the dev bar gains "force tier" to preview each tier in a real room.
 - **Automated tests:** animation-sequence state machine (correct, retry, wrong, timeout) unit-tested.
 - **Done when:** every tier and failure plays correctly in the game, on mobile too.
