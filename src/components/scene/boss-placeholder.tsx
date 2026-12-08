@@ -4,7 +4,7 @@ import { PixelSvg, Sprite, type Palette } from "./sprite";
 
 export const BOSS_SIZE = { width: 24, height: 22 } as const;
 
-const PALETTE: Palette = { o: "#0b0812", b: "#2a1f3d", B: "#3b2c55", h: "#d9d2c3", e: "#ff3b3b", E: "#ffd0d0", t: "#f5f5f5" };
+export const BOSS_PALETTE: Palette = { o: "#0b0812", b: "#2a1f3d", B: "#3b2c55", h: "#d9d2c3", e: "#ff3b3b", E: "#ffd0d0", t: "#f5f5f5" };
 
 export const BOSS_ROWS = [
   "..hh................hh..",
@@ -32,7 +32,7 @@ export const BOSS_ROWS = [
 ];
 
 export function BossSprite({ x = 0, y = 0, animated = true }: { x?: number; y?: number; animated?: boolean }) {
-  return <Sprite rows={BOSS_ROWS} palette={PALETTE} x={x} y={y} className={animated ? "scene-bob" : undefined} />;
+  return <Sprite rows={BOSS_ROWS} palette={BOSS_PALETTE} x={x} y={y} className={animated ? "scene-bob" : undefined} />;
 }
 
 export function BossPlaceholder({ pixel = 4, label, animated = true, className }: { pixel?: number; label: string; animated?: boolean; className?: string }) {

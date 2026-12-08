@@ -23,7 +23,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 13. Build the room scene, HUD and room transitions
 - [x] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 - [x] 15. Build the chest and item animations
-- [ ] 16. 🎨 Design lab: boss encounter — **STOP**
+- [x] 16. 🎨 Design lab: boss encounter — **STOP**
 - [ ] 17. Build the boss encounter
 - [ ] 18. 🎨 Design lab: result screen and character sheet — **STOP**
 - [ ] 19. Build the result screen, reveal, share and answer reports
@@ -446,6 +446,13 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Options:** 3–4 encounters (e.g. a gear-vs-boss power bar clash; a turn-based strike exchange; a single dramatic charge; a silhouette duel), each with win and loss versions and a GS slider.
 - **Run:** `npm run dev` → `/design-lab/boss`.
 - **Done when:** you pick one. Recorded in `DECISIONS.md`.
+- **Chosen (2026-12-08): B, strike exchange (DECISIONS L4).** The lab stays for later changes: step 17 imports the game's pieces back into it, as the chest lab does.
+- **Built (2026-12-07):**
+  - `/design-lab/boss` plays four encounters side by side: **A** power clash (beams meet and the clash point is pushed to the weaker side, a tug-of-war bar on top), **B** strike exchange (one strike per item in room order, each taking its GS off the boss's health = the requirement; the boss hits back once if it survives), **C** single charge (a gauge fills to your GS against a mark at the requirement, then a charge, a freeze frame and the result), **D** silhouette duel (dark room, red moon, one slash, a pause, one falls).
+  - Each plays a win and a loss, and shows the margin: a rout against a near thing (A sways back towards the winner before it breaks, B stops early or leaves a sliver of health, C shakes harder, D's winner drops to one knee). Every one lasts 2.0–3.2 s; reduced motion is a fade from the standoff to the outcome (2.2 s).
+  - The GS slider (and quick picks: crushing loss, narrow loss, narrow win, crushing win, for Normal 150 and Hardcore 250) builds a mixed loadout that adds up to that GS, and the adventurer **wears it**: helm, armour, gloves, boots and amulet recolour in their tier, the sword and shield are drawn in theirs (empty slots show the plain tunic, bare hands). The outcome is `bossOutcome`, the server's check.
+  - Encounters are drawn as pure functions of time (a clock or a "stop time" scrubber to look at any frame), unlike the chest's CSS animations; step 17 can keep either. The boss is still the step 11 stand-in.
+  - Tests: `src/components/design-lab/boss/plans.test.ts` (every encounter lasts 2–4 s for every reachable GS in both modes, with and without reduced motion; the outcome matches `bossOutcome`; loadouts add up; strike exchange stops at the killing strike). The production check covers `/design-lab/boss` as a 404.
 
 ### Step 17 — Build the boss encounter
 

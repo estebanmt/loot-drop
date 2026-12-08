@@ -9,7 +9,7 @@ export type AdventurerPose = "idle" | "walk" | "reach";
 
 export const ADVENTURER_SIZE = { width: 12, height: 14 } as const;
 
-const PALETTE: Palette = {
+export const ADVENTURER_PALETTE: Palette = {
   h: "#6b3f1d", // hair
   s: "#f1c27d", // skin
   e: "#1b1b2f", // eye
@@ -50,13 +50,13 @@ export function AdventurerSprite({ pose, x = 0, y = 0, animated = true, facing =
   if (pose === "walk" && animated) {
     body = (
       <>
-        <Sprite rows={ADVENTURER_FRAMES.idle} palette={PALETTE} x={x} y={y} className="scene-frame-a" />
-        <Sprite rows={ADVENTURER_FRAMES.walkB} palette={PALETTE} x={x} y={y} className="scene-frame-b" />
+        <Sprite rows={ADVENTURER_FRAMES.idle} palette={ADVENTURER_PALETTE} x={x} y={y} className="scene-frame-a" />
+        <Sprite rows={ADVENTURER_FRAMES.walkB} palette={ADVENTURER_PALETTE} x={x} y={y} className="scene-frame-b" />
       </>
     );
   } else {
     const rows = pose === "reach" ? ADVENTURER_FRAMES.reach : pose === "walk" ? ADVENTURER_FRAMES.walkB : ADVENTURER_FRAMES.idle;
-    body = <Sprite rows={rows} palette={PALETTE} x={x} y={y} className={pose === "idle" && animated ? "scene-bob" : undefined} />;
+    body = <Sprite rows={rows} palette={ADVENTURER_PALETTE} x={x} y={y} className={pose === "idle" && animated ? "scene-bob" : undefined} />;
   }
   return <g transform={flip}>{body}</g>;
 }

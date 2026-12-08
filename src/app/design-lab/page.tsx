@@ -3,7 +3,8 @@ import Link from "next/link";
 const LABS = [
   { href: "/design-lab/art-style", title: "Art style (chosen: pixel art; kit at ?kit=1)", step: 10 },
   { href: "/design-lab/room-layout", title: "Room layout and HUD (chosen: A on phones, C on desktop)", step: 12 },
-  { href: "/design-lab/chest", title: "Chest opening and item reveal", step: 14 },
+  { href: "/design-lab/chest", title: "Chest opening and item reveal (chosen: E, rays, spin and sparks)", step: 14 },
+  { href: "/design-lab/boss", title: "Boss encounter (chosen: B, strike exchange)", step: 16 },
 ];
 
 /** Index of the design labs (spec §10.2), dev only. */
