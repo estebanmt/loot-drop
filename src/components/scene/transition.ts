@@ -6,7 +6,7 @@ import type { Tier } from "@/lib/rarity/tiers";
  * the phases in order; with reduced motion the walking phases take no time and rooms change with fades only.
  */
 
-export type ScenePhase = "walkToChest" | "chestOpen" | "reveal" | "miss" | "walkOut" | "fadeOut" | "walkIn" | "fadeIn";
+export type ScenePhase = "walkToChest" | "chestOpen" | "reveal" | "miss" | "walkOut" | "fadeOut" | "walkIn" | "fadeIn" | "standoff" | "fight";
 
 export interface PhaseStep {
   phase: ScenePhase;

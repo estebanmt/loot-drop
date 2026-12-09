@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 
 import { ADVENTURER_SIZE } from "@/components/scene/adventurer";
-import { BOSS_SIZE } from "@/components/scene/boss-placeholder";
 import { TIER_COLORS } from "@/components/scene/colors";
+import { Boss, bossBox, BossRoom, type BossLook } from "@/components/scene/boss";
+import { bossFightPlan } from "@/components/scene/boss-fight";
+import { bossFightFrame } from "@/components/scene/boss-fight-frame";
+import type { BossDesignId } from "@/components/scene/bosses";
+import { Fighter, swordTip, type FighterPose } from "@/components/scene/fighter";
 import { GAME_CONFIG } from "@/config/game";
-import { ItemSprite } from "@/components/scene/item-icon";
 import { FLOOR_Y, SCENE } from "@/components/scene/room-background";
 import { GlowFilter } from "@/components/scene/sprite";
 import { SLOTS } from "@/lib/items/names";
 
-import { Boss, BOSS_AT, BossRoom, Fighter, SILHOUETTE, swordTip, type BossLook, type FighterPose } from "./fighters";
+
 import { easeIn, easeOut, keyframes, lerp, noise, prog, type Fight } from "./fight";
-import { CHARGE, CLASH, clashFrames, DUEL, REDUCED_PLAN, STRIKE_TIMING, strikesPlan, type EncounterId } from "./plans";
+import { CHARGE, CLASH, clashFrames, DUEL, REDUCED_PLAN, type EncounterId } from "./plans";
 
 /**
  * Each encounter drawn as a pure function of time (PLAN.md step 16): the lab's clock (or its scrubber) gives `t`
@@ -23,6 +26,7 @@ export interface FrameContext {
   t: number;
   uid: string;
   reduced: boolean;
+  design: BossDesignId;
 }
 
 export interface Frame {
@@ -44,6 +48,7 @@ export interface Note {
 }
 
 const ADV_Y = FLOOR_Y - ADVENTURER_SIZE.height;
+const SILHOUETTE = "#07050b";
 const STAND_X = 22;
 const BOSS_RED = { base: "#ff3b3b", light: "#ffb0b0", dark: "#8f1f2f" };
 const NO_LOOT = { base: "#a1a1aa", light: "#e4e4e7", dark: "#52525b", gem: "#d4d4d8" };
@@ -77,7 +82,8 @@ function aftermath(f: Fight, t: number, hitAt: number, advX: number) {
 
 // ── A · Power clash ─────────────────────────────────────────────────────────────────────────────────────────
 
-function clash({ f, t, uid }: FrameContext): Frame {
+function clash({ f, t, uid, design }: FrameContext): Frame {
+  const box = bossBox(design);
   const c = power(f);
   const counted = Math.max(0, Math.min(SLOTS.length, Math.floor((t - CLASH.countFrom) / CLASH.perItem) + 1));
   const countedGs = SLOTS.slice(0, counted).reduce((sum, s) => sum + (f.loadout[s] ? GAME_CONFIG.gearScore[f.loadout[s]] : 0), 0);
@@ -90,7 +96,7 @@ function clash({ f, t, uid }: FrameContext): Frame {
   const pose: FighterPose = after ? end.pose : firing ? "strike" : "idle";
   const advX = after ? end.advX : STAND_X;
   const [tipX, beamY] = swordTip("strike", STAND_X);
-  const bossX = BOSS_AT.x + 2;
+  const bossX = box.x + 2;
   const mid = (tipX + bossX) / 2;
   const half = (bossX - tipX) / 2;
   const p = keyframes(t, clashFrames(f));
@@ -112,7 +118,7 @@ function clash({ f, t, uid }: FrameContext): Frame {
       <>
         <defs>{auraDefs(uid, auraColor, auraStrength)}</defs>
         <BossRoom ambientId={`${uid}-amb`} />
-        <Boss look={after ? end.boss.look : firing && flicker && p < -0.2 ? "hit" : "idle"} crumble={after ? end.boss.crumble : 0} bob={after ? end.boss.bob : bob(t)} />
+        <Boss design={design} look={after ? end.boss.look : firing && flicker && p < -0.2 ? "hit" : "idle"} crumble={after ? end.boss.crumble : 0} bob={after ? end.boss.bob : bob(t)} />
         <Fighter pose={pose} x={advX} loadout={f.loadout} filter={!after || f.won ? `url(#${uid}-aura)` : undefined} />
         {firing && beamsFade > 0 && (
           <g opacity={beamsFade}>
@@ -158,107 +164,26 @@ function Burst({ x, y, t, color }: { x: number; y: number; t: number; color: str
 
 // ── B · Strike exchange ─────────────────────────────────────────────────────────────────────────────────────
 
-function strikes({ f, t, uid }: FrameContext): Frame {
-  const plan = strikesPlan(f);
-  const S = STRIKE_TIMING;
-  const c = power(f);
-  const near = 58;
-  const approach = easeOut(prog(t, 0, S.approachEnd));
-  const current = [...plan.strikes].reverse().find((s) => t >= s.at && t < s.at + S.every);
-  const landed = plan.strikes.filter((s) => t >= s.at + S.impact);
-  const shownLeft = landed.length ? landed.at(-1)!.left : f.requirement;
-  const previous = landed.length > 1 ? landed.at(-2)!.left : f.requirement;
-  const drain = landed.length ? easeOut(prog(t, landed.at(-1)!.at + S.impact, landed.at(-1)!.at + S.impact + 120)) : 1;
-  const hp = lerp(previous, shownLeft, drain);
-  const lastStrikeEnd = plan.strikes.at(-1)!.at + S.every;
-  const hitAt = plan.hitAt;
-  const after = t >= hitAt;
-
-  let pose: FighterPose = t < S.approachEnd ? "walk" : current && t - current.at < 140 ? "strike" : "idle";
-  let advX = lerp(STAND_X, near, approach) + (current && t - current.at < 140 ? Math.round(3 * Math.sin((Math.PI * (t - current.at)) / 140)) : 0);
-  let bossX = BOSS_AT.x;
-  let look: BossLook = landed.length && t - (landed.at(-1)!.at + S.impact) < 80 && landed.at(-1)!.damage > 0 ? "hit" : "idle";
-  let crumble = 0;
-  let bossBob = bob(t);
-  if (f.won && t >= hitAt) {
-    const end = aftermath(f, t, hitAt, near);
-    pose = t >= hitAt + 200 ? "victory" : pose;
-    look = end.boss.look;
-    crumble = end.boss.crumble;
-  }
-  if (!f.won && plan.counterAt !== null && t >= plan.counterAt) {
-    const lunge = t < hitAt ? easeIn(prog(t, plan.counterAt, hitAt)) : 1 - easeOut(prog(t, hitAt, hitAt + 250));
-    bossX = BOSS_AT.x - Math.round(14 * lunge);
-    if (t >= hitAt) {
-      const end = aftermath(f, t, hitAt, near);
-      pose = end.pose;
-      advX = near + Math.round(-16 * easeOut(prog(t, hitAt, hitAt + 220)));
-      look = end.boss.look;
-      bossBob = end.boss.bob;
-    } else {
-      pose = "idle";
-      advX = near;
-    }
-  } else if (!f.won && t >= lastStrikeEnd) {
-    pose = "idle";
-    advX = near;
-  }
-
-  // The item behind each strike rises over the adventurer; the damage rises off the boss.
-  const pop = current && (
-    <g opacity={1 - prog(t, current.at + 120, current.at + S.every)} filter={current.tier ? `url(#${uid}-item)` : undefined}>
-      <ItemSprite slot={current.slot} tier={current.tier} x={Math.round(advX) + 1} y={ADV_Y - 13 - Math.round(3 * easeOut(prog(t, current.at, current.at + 150)))} animated={false} />
-    </g>
-  );
-  const hits: Note[] = landed
-    .filter((s) => t < s.at + S.impact + 420)
-    .map((s) => {
-      const q = prog(t, s.at + S.impact, s.at + S.impact + 420);
-      return {
-        x: BOSS_AT.x + 12,
-        y: BOSS_AT.y + 12 - Math.round(8 * easeOut(q)),
-        text: s.damage ? `−${s.damage}` : "0",
-        color: s.tier ? TIER_COLORS[s.tier].light : "#a1a1aa",
-        opacity: 1 - prog(t, s.at + S.impact + 250, s.at + S.impact + 420),
-        anchor: "bottom" as const,
-        small: true,
-      };
-    });
-
-  const barW = BOSS_SIZE.width;
-  const hpShown = crumble > 0 ? 0 : hp;
+function strikes({ f, t, uid, design, reduced }: FrameContext): Frame {
+  // The game's own fight (DECISIONS L4): the same plan and drawing as the boss room after room 7.
+  const plan = bossFightPlan({ loadout: f.loadout, health: f.requirement, won: f.won, reduced });
+  const { svg, shake } = bossFightFrame({ plan, t, design, loadout: f.loadout, uid });
   return {
     svg: (
       <>
-        <defs>
-          {auraDefs(uid, c.base, 0.8)}
-          {current?.tier && <GlowFilter id={`${uid}-item`} color={TIER_COLORS[current.tier].base} strength={1.2} />}
-        </defs>
         <BossRoom ambientId={`${uid}-amb`} />
-        <Boss x={bossX} look={look} crumble={crumble} bob={bossBob} />
-        <Fighter pose={pose} x={advX} loadout={f.loadout} filter={after && !f.won ? undefined : `url(#${uid}-aura)`} />
-        {pop}
-        {crumble < 1 && (
-          <g opacity={1 - crumble}>
-            <rect x={BOSS_AT.x - 1} y={BOSS_AT.y - 6} width={barW + 2} height={4} fill="#0b0812" />
-            <rect x={BOSS_AT.x} y={BOSS_AT.y - 5} width={Math.round((barW * hpShown) / f.requirement)} height={2} fill={BOSS_RED.base} />
-          </g>
-        )}
-        {!f.won && t >= hitAt && flashRect(0.3 * (1 - prog(t, hitAt, hitAt + 220)), "#ff3b3b")}
-        {f.won && t >= hitAt && flashRect(0.4 * (1 - prog(t, hitAt, hitAt + 200)))}
+        {svg}
       </>
     ),
-    notes: [
-      { x: BOSS_AT.x + barW / 2, y: BOSS_AT.y - 7, text: `${Math.round(hpShown)}`, color: BOSS_RED.light, anchor: "bottom", small: true, opacity: 1 - crumble },
-      ...hits,
-    ],
-    shake: !f.won ? shakeAt(t, hitAt, 240, 2) : shakeAt(t, hitAt, 200, 1 + Math.abs(f.edge)),
+    notes: [],
+    shake: shake ? [shake.dx, shake.dy] : undefined,
   };
 }
 
 // ── C · Single charge ───────────────────────────────────────────────────────────────────────────────────────
 
-function charge({ f, t, uid }: FrameContext): Frame {
+function charge({ f, t, uid, design }: FrameContext): Frame {
+  const box = bossBox(design);
   const c = power(f);
   const gaugeX = 6;
   const gaugeW = 50;
@@ -266,7 +191,7 @@ function charge({ f, t, uid }: FrameContext): Frame {
   const fill = Math.round(Math.min(1, f.gs / gaugeMax) * gaugeW * easeOut(prog(t, CHARGE.gaugeFrom, CHARGE.gaugeTo)));
   const mark = gaugeX + gaugeW / 2;
   const passed = gaugeX + fill >= mark;
-  const front = BOSS_AT.x - ADVENTURER_SIZE.width - 4;
+  const front = box.x - ADVENTURER_SIZE.width - 4;
 
   let advX = STAND_X;
   let advY = ADV_Y;
@@ -277,13 +202,13 @@ function charge({ f, t, uid }: FrameContext): Frame {
   }
   let look: BossLook = "idle";
   let crumble = 0;
-  let bossX = BOSS_AT.x;
+  let bossX = box.x;
   let bossBob = bob(t);
   const frozen = t >= CHARGE.hitAt && t < CHARGE.freezeEnd;
   if (frozen) look = "hit";
   if (t >= CHARGE.freezeEnd) {
     if (f.won) {
-      bossX = BOSS_AT.x + Math.round(4 * easeOut(prog(t, CHARGE.freezeEnd, CHARGE.freezeEnd + 200)));
+      bossX = box.x + Math.round(4 * easeOut(prog(t, CHARGE.freezeEnd, CHARGE.freezeEnd + 200)));
       crumble = prog(t, CHARGE.freezeEnd, CHARGE.settleEnd);
       advX = front - Math.round(4 * easeOut(prog(t, CHARGE.freezeEnd, CHARGE.freezeEnd + 250)));
       pose = t >= CHARGE.freezeEnd + 350 ? "victory" : "idle";
@@ -317,7 +242,7 @@ function charge({ f, t, uid }: FrameContext): Frame {
       <>
         <defs>{auraDefs(uid, c.base, aura)}</defs>
         <BossRoom ambientId={`${uid}-amb`} />
-        <Boss x={bossX} look={look} crumble={crumble} bob={bossBob} />
+        <Boss design={design} x={bossX} look={look} crumble={crumble} bob={bossBob} />
         {ghosts}
         <Fighter pose={pose} x={advX} y={advY} loadout={f.loadout} filter={!f.won && t >= CHARGE.freezeEnd ? undefined : `url(#${uid}-aura)`} />
         {frozen && <ImpactStar x={front + 16} y={ADV_Y + 6} t={t - CHARGE.hitAt} won={f.won} color={c.light} />}
@@ -350,17 +275,18 @@ function ImpactStar({ x, y, t, won, color }: { x: number; y: number; t: number; 
 
 // ── D · Silhouette duel ─────────────────────────────────────────────────────────────────────────────────────
 
-function duel({ f, t, uid }: FrameContext): Frame {
+function duel({ f, t, uid, design }: FrameContext): Frame {
+  const box = bossBox(design);
   const c = power(f);
   const dark = t < DUEL.hitAt ? easeOut(prog(t, 0, DUEL.darkEnd)) : 1 - prog(t, DUEL.hitAt, DUEL.colourEnd);
   const q = easeIn(prog(t, DUEL.dashAt, DUEL.dashEnd));
   const crossed = t >= DUEL.dashEnd;
   const advX = lerp(STAND_X, 92, q);
-  const bossX = lerp(BOSS_AT.x, 6, q);
+  const bossX = lerp(box.x, 6, q);
   const near = f.closeness > 0.3;
 
   let advPose: FighterPose = t >= DUEL.dashAt ? "strike" : "idle";
-  let bossY = BOSS_AT.y;
+  let bossY = box.y;
   let split = 0;
   let look: BossLook = "idle";
   let bossBob = t < DUEL.dashAt ? bob(t) : 0;
@@ -374,7 +300,7 @@ function duel({ f, t, uid }: FrameContext): Frame {
       advPose = t >= DUEL.hitAt + 450 ? "victory" : near ? "kneel" : "idle";
     } else {
       advPose = "fallen";
-      bossY = BOSS_AT.y;
+      bossY = box.y;
       look = t > DUEL.hitAt + 300 ? "laugh" : "idle";
       bossBob = look === "laugh" ? bob(t, 120) : 0;
     }
@@ -385,7 +311,7 @@ function duel({ f, t, uid }: FrameContext): Frame {
 
   const figures = (shadow?: string) => (
     <>
-      <Boss x={bossX} y={bossY} look={shadow ? "idle" : look} split={split} splitId={`${uid}-${shadow ? "s" : "c"}`} shadow={shadow} bob={bossBob} />
+      <Boss design={design} x={bossX} y={bossY} look={shadow ? "idle" : look} split={split} splitId={`${uid}-${shadow ? "s" : "c"}`} shadow={shadow} bob={bossBob} />
       <Fighter pose={advPose} x={advX} loadout={f.loadout} shadow={shadow} />
     </>
   );
@@ -421,8 +347,8 @@ function duel({ f, t, uid }: FrameContext): Frame {
           <g>
             <rect x={gx - 2} y={gy} width={5} height={1} fill="#ffffff" />
             <rect x={gx} y={gy - 2} width={1} height={5} fill="#ffffff" />
-            <rect x={BOSS_AT.x + 7} y={BOSS_AT.y + 6} width={2} height={1} fill="#ff3b3b" />
-            <rect x={BOSS_AT.x + 15} y={BOSS_AT.y + 6} width={2} height={1} fill="#ff3b3b" />
+            <rect x={Math.round(box.x + box.width * 0.3)} y={Math.round(box.y + box.height * 0.3)} width={2} height={1} fill="#ff3b3b" />
+            <rect x={Math.round(box.x + box.width * 0.62)} y={Math.round(box.y + box.height * 0.3)} width={2} height={1} fill="#ff3b3b" />
           </g>
         )}
         {t >= DUEL.hitAt && flashRect(0.35 * (1 - prog(t, DUEL.hitAt, DUEL.hitAt + 240)), f.won ? "#ffffff" : "#ff3b3b")}
@@ -430,37 +356,38 @@ function duel({ f, t, uid }: FrameContext): Frame {
     ),
     notes: [
       { x: STAND_X + 6, y: FLOOR_Y + 9, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
-      { x: BOSS_AT.x + 12, y: FLOOR_Y + 9, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
+      { x: box.x + box.width / 2, y: FLOOR_Y + 9, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
     ],
   };
 }
 
 // ── Reduced motion: the standoff, a fade, the outcome ───────────────────────────────────────────────────────
 
-function reducedFrame(id: EncounterId, { f, t, uid }: FrameContext): Frame {
+function reducedFrame(id: EncounterId, { f, t, uid, design }: FrameContext): Frame {
+  const box = bossBox(design);
   const P = REDUCED_PLAN;
   const out = prog(t, P.switchAt, P.switchAt + 150);
   const c = power(f);
   const before = (
     <>
-      <Boss look="idle" />
+      <Boss design={design} look="idle" />
       <Fighter pose="idle" x={STAND_X} loadout={f.loadout} filter={`url(#${uid}-aura)`} />
     </>
   );
   const afterAdv = f.won ? <Fighter pose="victory" x={STAND_X} loadout={f.loadout} filter={`url(#${uid}-aura)`} /> : <Fighter pose="fallen" x={STAND_X - 4} loadout={f.loadout} />;
   const after = (
     <>
-      {!f.won && <Boss look="laugh" />}
+      {!f.won && <Boss design={design} look="laugh" />}
       {afterAdv}
     </>
   );
   const left = id === "strikes" ? Math.max(0, f.requirement - f.gs) : f.requirement;
   const info: Note[] =
     id === "strikes"
-      ? [{ x: BOSS_AT.x + 12, y: BOSS_AT.y - 3, text: `${out > 0.5 ? left : f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true }]
+      ? [{ x: box.x + box.width / 2, y: box.y - 3, text: `${out > 0.5 ? left : f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true }]
       : [
           { x: STAND_X + 6, y: ADV_Y - 6, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true },
-          { x: BOSS_AT.x + 12, y: BOSS_AT.y - 3, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true },
+          { x: box.x + box.width / 2, y: box.y - 3, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true },
         ];
   return {
     svg: (
@@ -478,5 +405,5 @@ function reducedFrame(id: EncounterId, { f, t, uid }: FrameContext): Frame {
 const DRAW: Record<EncounterId, (ctx: FrameContext) => Frame> = { clash, strikes, charge, duel };
 
 export function frameAt(id: EncounterId, ctx: FrameContext): Frame {
-  return ctx.reduced ? reducedFrame(id, ctx) : DRAW[id](ctx);
+  return ctx.reduced && id !== "strikes" ? reducedFrame(id, ctx) : DRAW[id](ctx);
 }

@@ -180,6 +180,41 @@ export const GAME_CONFIG = {
     failLingerMs: 300,
   },
 
+  /**
+   * The boss fight after room 7 (PLAN.md step 17, DECISIONS L4: strike exchange). Times in ms from the moment the
+   * adventurer faces the boss; the walk from room 7 into the boss room uses `transitions` (walk out, fade, walk in).
+   * Every fight lasts `minFightMs`–`maxFightMs` (spec §10.1: 2–4 s).
+   */
+  boss: {
+    /** In the boss room, a pause facing the boss (the stakes in the dialogue box) before the fight starts. */
+    standoffMs: 1000,
+    /** The adventurer steps up to the boss. */
+    approachMs: 300,
+    /** One strike per item, this far apart. */
+    strikeEveryMs: 230,
+    /** A strike lands this long after it starts (the lunge lasts `strikeLungeMs`). */
+    strikeImpactMs: 110,
+    strikeLungeMs: 140,
+    /** The boss flashes when hit, then crumbles. */
+    hitFlashMs: 80,
+    crumbleMs: 600,
+    /** After the seventh strike, the boss's lunge starts this long after the strike ends and lands after `counterHitMs`. */
+    counterGapMs: 40,
+    counterHitMs: 200,
+    /** The outcome label appears this long after the deciding hit. */
+    labelAfterKillMs: 400,
+    labelAfterHitMs: 350,
+    /** The fight ends this long after the deciding hit (a win waits for the crumble). */
+    endAfterKillMs: 1100,
+    endAfterHitMs: 800,
+    minFightMs: 2000,
+    maxFightMs: 4000,
+    /** Reduced motion: the standoff, a fade to the outcome at `switchMs`, the label, the end. */
+    reducedSwitchMs: 900,
+    reducedLabelMs: 1050,
+    reducedTotalMs: 2200,
+  },
+
   /** Room screen layout (DECISIONS L2). */
   ui: {
     /** Layout C (side panel) from this visible width; layout A below it. */

@@ -126,8 +126,12 @@
  * own delay (--at) for its own duration (--dur), set inline from the reveal timeline. Inside the room SVG, lengths
  * are scene pixels (CSS px are SVG user units there).
  */
-.reveal-show { animation: reveal-show 1ms steps(1, end) var(--at, 0ms) both; }
-.reveal-hide { animation: reveal-hide 1ms steps(1, end) var(--at, 0ms) both; }
+/*
+ * Shown or hidden at --at: the step jumps at the start of its 1 ms, not the end. A jump at the end waits for progress
+ * exactly 1, which rounding can miss (Chrome left the boss room's line at 0.99999999999989, so it never hid).
+ */
+.reveal-show { animation: reveal-show 1ms steps(1, start) var(--at, 0ms) both; }
+.reveal-hide { animation: reveal-hide 1ms steps(1, start) var(--at, 0ms) both; }
 @keyframes reveal-show { from { opacity: 0; } to { opacity: 1; } }
 @keyframes reveal-hide { from { opacity: 1; } to { opacity: 0; } }
 

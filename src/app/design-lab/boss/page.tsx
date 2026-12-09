@@ -14,7 +14,7 @@ export default function BossLabPage() {
           Four ways to fight the boss after room 7, each 2–4 s (spec §10.1). The outcome always follows from GS: at or above the
           boss&rsquo;s requirement wins, below loses, exactly as the server decides it. Pick a GS with the slider or a quick pick
           (a rout and a near thing on each side); the adventurer wears a loadout that adds up to it, so the gear on screen is the gear
-          that counts. Every encounter shows how close the fight was, not only who won. The boss is still the step 11 stand-in.
+          that counts. Every encounter shows how close the fight was, not only who won. B (strike exchange) was chosen (DECISIONS L4) and plays the game&rsquo;s own code; the others stay for comparison. Step 17 adds the boss looks to choose from.
         </p>
       </header>
       <BossLab />

@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import type { BossDesignId } from "@/components/scene/bosses";
 import { SCENE } from "@/components/scene/room-background";
 import { svgId } from "@/components/scene/sprite";
 import { dictionary } from "@/i18n";
@@ -11,11 +12,11 @@ import { prog, type Fight } from "./fight";
 import { planOf, type EncounterId } from "./plans";
 
 /** One encounter at time `t` (PLAN.md step 16): the room, numbers at scene positions, and the outcome label. */
-export function BossStage({ id, f, t, pixel, reduced }: { id: EncounterId; f: Fight; t: number; pixel: number; reduced: boolean }) {
+export function BossStage({ id, f, t, pixel, reduced, design }: { id: EncounterId; f: Fight; t: number; pixel: number; reduced: boolean; design: BossDesignId }) {
   const uid = svgId(useId(), id);
   const plan = planOf(id, f, reduced);
   const at = Math.min(t, plan.total);
-  const frame = frameAt(id, { f, t: at, uid, reduced });
+  const frame = frameAt(id, { f, t: at, uid, reduced, design });
   const [sx, sy] = frame.shake ?? [0, 0];
   const dict = dictionary("es-CL").result;
   const label = prog(at, plan.labelAt, plan.labelAt + 150);

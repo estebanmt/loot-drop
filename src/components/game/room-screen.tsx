@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { bossEnterPlan, bossFightPlan, loadoutFromRooms } from "@/components/scene/boss-fight";
+import { STAND_X } from "@/components/scene/boss-fight-frame";
+import { bossOfPuzzle } from "@/components/scene/bosses";
 import { TIER_COLORS } from "@/components/scene/colors";
 import { FlyToSlot, measureFlight, type Flight } from "@/components/scene/fly-to-slot";
 import { CategoryBanner, HudInventory, RoomCounter, TimerBar, TimerRing, useCountdown, type SlotEffect } from "@/components/scene/hud";
@@ -21,13 +24,14 @@ import {
 import { enterPlan, type PhaseStep } from "@/components/scene/transition";
 import { GAME_CONFIG, modeConfig } from "@/config/game";
 import { format, type Dictionary } from "@/i18n";
-import { useForcedReveal } from "@/lib/dev/forced-reveal";
+import { useForcedBoss, useForcedReveal } from "@/lib/dev/forced-reveal";
 import { devToolsEnabled } from "@/lib/dev/guard";
 import { itemName, slotLabel, slotForRoom, tierLabel } from "@/lib/items/names";
 import { api, ApiError } from "@/lib/plays/api";
 import type { Tier } from "@/lib/rarity/tiers";
 import { gsForTier } from "@/lib/scoring/gs";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
+import { bossOutcome } from "@/lib/scoring/boss";
 import type { SearchResult } from "@/lib/search/search";
 import type { Locale } from "@/lib/site";
 import { keyboardOpen } from "@/lib/viewport/geometry";
@@ -43,10 +47,22 @@ import { DevForceReveal } from "./dev-force-reveal";
  * chest sequence (step 15, DECISIONS L3: the loot with its tier's effects flying to its slot, or the locked or
  * empty chest), walk out through the door into the next room. The sequence (`src/components/scene/sequence.ts`)
  * stays within `GAME_CONFIG.transitions.maxRoomToRoomMs` plus the tier's extra hold, not counting the server's
- * replies.
+ * replies. After room 7 the adventurer walks on into the boss room and the fight plays on its own (step 17,
+ * DECISIONS L4: strike exchange), then the button to the result.
  */
 
-type Stage = "walking" | "starting" | "open" | "answering" | "resolving" | "done";
+type Stage = "walking" | "starting" | "open" | "answering" | "resolving" | "boss" | "done";
+
+/** The boss fight's outcome label; `forced` marks the dev "force boss" preview. */
+interface BossLabel {
+  won: boolean;
+  gs: number;
+  requirement: number;
+  forced: boolean;
+  /** When it appears, in ms after the fight starts. */
+  at: number;
+  fightMs: number;
+}
 
 /** What the outcome label says; `forced` marks the dev "force tier" preview. */
 type Outcome = ({ kind: "correct"; tier: Tier; itemName: string; gs: number } | { kind: "wrong" | "timeout" | "late" }) & { forced?: boolean };
@@ -121,13 +137,15 @@ export function RoomScreen({
   const [flight, setFlight] = useState<Flight | null>(null);
   const [slotEffect, setSlotEffect] = useState<SlotEffect | null>(null);
   const forced = useForcedReveal();
+  const forcedBoss = useForcedBoss();
+  const [bossLabel, setBossLabel] = useState<BossLabel | null>(null);
   const seq = useRef<SequenceState>(OPEN_ROOM);
   const screen = useRef<HTMLDivElement>(null);
 
   // The latest run and callbacks for the async sequence, which outlives renders.
-  const latest = useRef({ run, accept, resync, playerId });
+  const latest = useRef({ run, accept, resync, playerId, forcedBoss });
   useEffect(() => {
-    latest.current = { run, accept, resync, playerId };
+    latest.current = { run, accept, resync, playerId, forcedBoss };
   });
   const alive = useRef(true);
   useEffect(() => {
@@ -268,6 +286,55 @@ export function RoomScreen({
     })();
   }, [startsOpen, run.currentRoom, reduced, play, start]);
 
+  /**
+   * After room 7: out through the door into the boss room, where the adventurer, wearing the loot found, fights the
+   * boss (DECISIONS L4). The fight ends as the server decided (`run.boss`), or as the dev "force boss" says.
+   */
+  const fightBoss = useCallback(async () => {
+    const { run: current, forcedBoss: forcedEnd } = latest.current;
+    const outcome = current.boss ?? bossOutcome(current.totalGs, puzzle.mode);
+    const won = forcedEnd ? forcedEnd === "win" : outcome.won;
+    const loadout = loadoutFromRooms(current.rooms);
+    const plan = bossFightPlan({ loadout, health: outcome.requirement, won, reduced });
+    setStage("boss");
+    for (const step of bossEnterPlan(reduced, plan.total)) {
+      switch (step.phase) {
+        case "walkOut":
+          scenePatch({ doorOpen: true, adventurerX: SCENE_X.door, pose: "walk", moveMs: step.ms });
+          await wait(step.ms);
+          break;
+        case "fadeOut":
+          scenePatch({ dark: true, fadeMs: step.ms });
+          await wait(step.ms);
+          setOutcome(null);
+          setPending(null);
+          setNotice("");
+          setClearKey((k) => k + 1);
+          setScene({ ...IDLE_SCENE, adventurerX: reduced ? STAND_X : SCENE_X.entry, pose: reduced ? "idle" : "walk", dark: true, boss: { design: bossOfPuzzle(current.puzzleNumber), loadout, plan: null } });
+          await nextFrame();
+          break;
+        case "walkIn":
+          scenePatch({ adventurerX: STAND_X, moveMs: step.ms, dark: false, fadeMs: t.fadeMs });
+          await wait(step.ms);
+          scenePatch({ pose: "idle", moveMs: 0 });
+          break;
+        case "fadeIn":
+          scenePatch({ dark: false, fadeMs: step.ms });
+          await wait(step.ms);
+          break;
+        case "standoff":
+          await wait(step.ms);
+          break;
+        case "fight":
+          setScene((sc) => (sc.boss ? { ...sc, boss: { ...sc.boss, plan } } : sc));
+          setBossLabel({ won, gs: outcome.gs, requirement: outcome.requirement, forced: forcedEnd !== null, at: plan.labelAt, fightMs: plan.total });
+          await wait(step.ms);
+          break;
+      }
+      if (!alive.current) return;
+    }
+  }, [puzzle.mode, reduced, t.fadeMs]);
+
   /** After the server resolved the shown room: the chest sequence, then the way into the next room. */
   const resolve = useCallback(
     async (first: Playing, outcome: Outcome, resolvedAt: number) => {
@@ -282,12 +349,13 @@ export function RoomScreen({
         seq.current = state;
       }
       if (state.status === "finished") {
-        setStage("done");
+        await fightBoss();
+        if (alive.current) setStage("done");
         return;
       }
       await start(room + 1, resolvedAt, first.limitMs);
     },
-    [shown, reduced, play, start],
+    [shown, reduced, play, start, fightBoss],
   );
 
   /** The label for a forced reveal (dev): the forced tier on the real game's item, or the forced failure. */
@@ -381,8 +449,9 @@ export function RoomScreen({
   const seconds = leftMs === null ? puzzle.timerSeconds : Math.ceil(leftMs / 1000);
   const timerLabel = format(dict.run.timerLabel, { seconds });
   const name = view.name?.[locale] ?? null;
-  const slot = slotLabel(view.slot, locale);
-  const counter = format(dict.run.roomShort, { room: shown, total: GAME_CONFIG.rooms });
+  const slot = scene.boss ? format(dict.run.bossNeedsShort, { gs: modeConfig(puzzle.mode).bossRequirement }) : slotLabel(view.slot, locale);
+  const inBossRoom = scene.boss !== null;
+  const counter = inBossRoom ? dict.run.bossRoom : format(dict.run.roomShort, { room: shown, total: GAME_CONFIG.rooms });
   const enabled = stage === "open";
 
   const bossNeeds = modeConfig(puzzle.mode).bossRequirement;
@@ -451,6 +520,25 @@ export function RoomScreen({
     style: { "--at": `${outcomeAt}ms` } as React.CSSProperties,
   };
 
+  const bossText = bossLabel && (
+    <>
+      <p className={`font-pixel-art text-[11px] leading-[1.6] ${bossLabel.won ? "text-[#e0b04a]" : "text-red-400"}`}>
+        {bossLabel.won ? `${dict.result.won} ⚔️` : `${dict.result.lost} 💀`}
+      </p>
+      <p className="text-xs text-white/75">
+        GS {bossLabel.gs} / {bossLabel.requirement}
+        {bossLabel.forced && <ForcedTag />}
+      </p>
+    </>
+  );
+  const bossProps = bossLabel && {
+    "data-testid": "boss-outcome",
+    "data-won": bossLabel.won ? "true" : "false",
+    "data-forced": bossLabel.forced ? "true" : undefined,
+    "aria-live": "polite" as const,
+    style: { "--at": `${bossLabel.at}ms` } as React.CSSProperties,
+  };
+
   const exit = (
     <a href={homeHref} className="text-xs text-white/60 hover:text-white" aria-label={dict.run.backHome}>
       ✕ {dict.run.exit}
@@ -467,6 +555,7 @@ export function RoomScreen({
       data-stage={stage}
       data-transition-ms={transitionMs ?? ""}
       data-transition-limit-ms={transitionLimitMs ?? ""}
+      data-boss-ms={bossLabel?.fightMs ?? ""}
     >
       <FlyToSlot flight={flight} />
       {wide ? (
@@ -478,7 +567,7 @@ export function RoomScreen({
             reserveBottom={DIALOGUE_RESERVE_PX}
             overlay={(g) => (
               <>
-                <CategoryBanner
+                {!inBossRoom && <CategoryBanner
                   large
                   name={name}
                   prompt={dict.run.prompt}
@@ -490,13 +579,25 @@ export function RoomScreen({
                     width: Math.min(g.width - 32, BANNER_WIDTH * g.scale),
                     transform: "translateX(-50%)",
                   }}
-                />
+                />}
                 {/* RPG-style dialogue box: the outcome or the notice, the input, the timer. */}
                 <div
                   className="absolute bottom-4 left-1/2 w-[min(640px,calc(100%-2rem))] -translate-x-1/2 space-y-2 rounded-sm border-[3px] border-[#e8dcc0] bg-[#14101f]/95 p-3 shadow-[inset_0_0_0_3px_#3a3150,0_8px_24px_rgba(0,0,0,0.5)]"
                   data-testid="dialogue"
                 >
-                  {outcome ? (
+                  {inBossRoom ? (
+                    // What the fight is about, until its outcome takes its place.
+                    <div className="grid">
+                      <p className={`text-sm text-white/85 [grid-area:1/1] ${bossLabel ? "reveal-hide" : ""}`} style={bossProps?.style} data-testid="boss-stakes">
+                        {format(dict.run.bossFight, { requirement: modeConfig(puzzle.mode).bossRequirement, gs: run.totalGs })}
+                      </p>
+                      {bossLabel && (
+                        <div className="reveal-label [grid-area:1/1]" {...bossProps}>
+                          {bossText}
+                        </div>
+                      )}
+                    </div>
+                  ) : outcome ? (
                     <div className="reveal-label" {...outcomeProps}>
                       {outcomeText}
                     </div>
@@ -504,7 +605,7 @@ export function RoomScreen({
                     status
                   )}
                   {input}
-                  {stage !== "done" && <TimerBar leftMs={leftMs} totalSeconds={puzzle.timerSeconds} label={timerLabel} />}
+                  {stage !== "done" && !inBossRoom && <TimerBar leftMs={leftMs} totalSeconds={puzzle.timerSeconds} label={timerLabel} />}
                 </div>
               </>
             )}
@@ -556,7 +657,17 @@ export function RoomScreen({
             fit="contain"
             overlay={(g) => (
               <>
-                <CategoryBanner name={name} prompt={dict.run.prompt} placeholder={dict.run.walking} className="absolute top-2 right-0 left-0 w-[88%]" />
+                {!inBossRoom && <CategoryBanner name={name} prompt={dict.run.prompt} placeholder={dict.run.walking} className="absolute top-2 right-0 left-0 w-[88%]" />}
+                {/* The boss's outcome sits over the wall, above the fight. */}
+                {bossLabel && (
+                  <div
+                    className="reveal-label pointer-events-none absolute rounded-md bg-black/80 px-3 py-1.5 text-center"
+                    {...bossProps}
+                    style={{ ...bossProps?.style, left: "50%", top: g.top + 3 * g.scale, width: "max-content", maxWidth: g.width - 16, translate: "-50% 0" }}
+                  >
+                    {bossText}
+                  </div>
+                )}
                 {/* The outcome sits just above the item, so the chest, the loot and the adventurer stay in view. */}
                 {outcome && (
                   <div
@@ -586,7 +697,7 @@ export function RoomScreen({
             {status}
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">{input}</div>
-              {stage !== "done" && <TimerRing leftMs={leftMs} totalSeconds={puzzle.timerSeconds} label={timerLabel} />}
+              {stage !== "done" && !inBossRoom && <TimerRing leftMs={leftMs} totalSeconds={puzzle.timerSeconds} label={timerLabel} />}
             </div>
           </div>
         </div>

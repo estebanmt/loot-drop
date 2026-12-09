@@ -24,7 +24,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 14. 🎨 Design lab: chest opening and item reveal per tier — **STOP**
 - [x] 15. Build the chest and item animations
 - [x] 16. 🎨 Design lab: boss encounter — **STOP**
-- [ ] 17. Build the boss encounter
+- [x] 17. Build the boss encounter
 - [ ] 18. 🎨 Design lab: result screen and character sheet — **STOP**
 - [ ] 19. Build the result screen, reveal, share and answer reports
 - [ ] 20. 🎨 Design lab: home screen and mode select — **STOP**
@@ -462,6 +462,12 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev`; use the dev bar to force a win and a loss.
 - **Automated tests:** E2E smoke covers the boss step; unit test that the animation outcome always matches the server outcome.
 - **Done when:** win and loss both play in 2–4 s and lead to the result screen.
+- **Changes made while building it (2026-12-08):**
+  - Your calls after step 16: the boss is redrawn (D44: seven designs plus the stand-in, your sprites replacing my drafts; the game draws a different one each day from six, L5: `DAILY_BOSSES` and `bossOfPuzzle` in `src/components/scene/bosses.ts`, tested in `bosses.test.ts`, and the e2e fight checks the E2E date's boss). After review: a 1 s standoff before the first strike (`standoffMs`); and the dialogue box's stakes line no longer stays under the outcome. `.reveal-show` and `.reveal-hide` stepped at the end of their 1 ms, and Chrome's rounding could leave progress just under 1, so they now step at its start and the fight starts on its own after room 7 (D43).
+  - Files differ from the plan: the fight is `src/components/scene/boss-fight.ts` (the pure plan: strikes, health, the deciding hit, the label, the length, always ending as given) and `boss-fight-frame.tsx` (drawn as a pure function of time, played by `requestAnimationFrame`), with `boss.tsx` (any boss design, its looks, crumble and split, the boss room and dais), `fighter.tsx` (the adventurer wearing the loot, the fighting poses) and `bosses.ts` (the designs). `boss-placeholder.tsx` is gone. The room screen plays the walk into the boss room and the fight (`RoomScene` draws the boss room when `scene.boss` is set); `run-flow.tsx` didn't need to change.
+  - The boss lab now uses the game's pieces: B is the game's own fight, the other encounters draw any boss, and a "Boss look" gallery puts a design into every encounter.
+  - Dev bar: "Forzar jefe" (win or loss) next to "Forzar tier", also on the room screen.
+  - Tests: `boss-fight.test.ts` checks every one of the 6^7 loadouts in both modes (the boss falls exactly when `bossOutcome` says the run is won, each strike deals its item's GS, 2–4 s, the counter only on a loss), the forced outcomes, the health drain, reduced motion and the walk in; `scene.test.tsx` checks every boss design. Browser: the smoke test plays through the boss (the server's outcome) to the result; the new `e2e/boss.spec.ts` plays a real loss on desktop, a forced win on a phone (marked dev, the result still the real loss) and the reduced-motion fade, each fight within 2–4 s with the button when it ends; `e2e/reveal.spec.ts` waits for the fight after room 7.
 
 ### Step 18 — 🎨 Design lab: result screen and character sheet — **STOP**
 

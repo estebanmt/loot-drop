@@ -40,7 +40,10 @@ export const esCL = {
     enterRoom: "Entrar a la sala {room}",
     startRun: "Comenzar",
     nextRoom: "Siguiente sala",
-    toResult: "Enfrentar al jefe",
+    toResult: "Ver resultado",
+    bossRoom: "Jefe",
+    bossNeedsShort: "pide {gs} GS",
+    bossFight: "El jefe pide {requirement} GS. Tienes {gs} GS.",
     placeholder: "Escribe un juego…",
     minChars: "Escribe al menos {count} caracteres",
     noResults: "Sin resultados",
@@ -95,6 +98,9 @@ export const esCL = {
     forceWrong: "Error: candado",
     forceTimeout: "Tiempo agotado: polvo",
     forceHint: "Solo la animación: el resultado y el puntaje siguen siendo reales.",
+    forceBoss: "Forzar jefe",
+    forceBossWin: "Victoria",
+    forceBossLoss: "Derrota",
   },
 };
 

@@ -7,7 +7,7 @@ import { bossOutcome } from "../src/lib/scoring/boss";
 import { gsForTier } from "../src/lib/scoring/gs";
 import { buildShareText } from "../src/lib/share/share-text";
 
-import { cleanUp, E2E_DATE, gameNames, lastTransitionMs, lockedRooms, pick, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lastTransitionMs, lockedRooms, pick, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
 
 /**
  * Plays one full Normal run on the reserved E2E date (D18) through the browser, on desktop (layout C), then resets
@@ -62,9 +62,11 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
   await expect(page.getByTestId("chest-reveal")).toHaveAttribute("data-play", "locked");
   expected.push(null);
 
-  await page.getByTestId("to-result").click();
+  // The boss room: the fight plays on its own and ends as the server decided (step 17), then the result.
   const gs = expected.reduce((sum, t) => sum + gsForTier(t), 0);
   const boss = bossOutcome(gs, MODE);
+  await expectBossFight(page, boss.won);
+  await page.getByTestId("to-result").click();
   await expect(page.getByTestId("result-gs")).toContainText(String(gs));
   await expect(page.getByTestId("result-outcome")).toHaveAttribute("data-won", String(boss.won));
 

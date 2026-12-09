@@ -8,12 +8,13 @@ import { TIERS } from "@/lib/rarity/tiers";
 
 import { Adventurer, ADVENTURER_FRAMES, ADVENTURER_SIZE } from "./adventurer";
 import { Banner, bannerLayout } from "./banner";
-import { BOSS_ROWS, BOSS_SIZE, BossPlaceholder } from "./boss-placeholder";
+import { bossBox, BossPortrait } from "./boss";
+import { BOSS_DESIGN_IDS, BOSS_DESIGNS, bossSize } from "./bosses";
 import { Chest, CHEST_ROWS, CHEST_SIZE } from "./chest";
 import { Door, DOOR_ROWS, DOOR_SIZE } from "./door";
 import { ITEM_ROWS, ITEM_SIZE, ItemIcon, itemPalette } from "./item-icon";
 import { revealLayers } from "./reveal";
-import { RoomBackground } from "./room-background";
+import { RoomBackground, SCENE } from "./room-background";
 import { onAnswer, OPEN_ROOM, type AnswerEvent, type ChestPlay } from "./sequence";
 import { balancedTwoLines, wrapBanner } from "./text";
 
@@ -37,7 +38,21 @@ describe("sprite data", () => {
   for (const [pose, rows] of Object.entries(ADVENTURER_FRAMES)) sized(`adventurer ${pose}`, rows, ADVENTURER_SIZE.width, ADVENTURER_SIZE.height);
   for (const [state, rows] of Object.entries(CHEST_ROWS)) sized(`chest ${state}`, rows, CHEST_SIZE.width, CHEST_SIZE.height);
   for (const [state, rows] of Object.entries(DOOR_ROWS)) sized(`door ${state}`, rows, DOOR_SIZE.width, DOOR_SIZE.height);
-  sized("boss", BOSS_ROWS, BOSS_SIZE.width, BOSS_SIZE.height);
+  for (const id of BOSS_DESIGN_IDS) sized(`boss ${id}`, BOSS_DESIGNS[id].rows, bossSize(id).width, bossSize(id).height);
+
+  it("every boss letter has a colour, every boss has eyes and fits in the boss room", () => {
+    for (const id of BOSS_DESIGN_IDS) {
+      const { rows, palette } = BOSS_DESIGNS[id];
+      for (const ch of new Set(rows.join(""))) if (ch !== ".") assert.ok((palette as Record<string, string>)[ch], `${id}: "${ch}"`);
+      assert.ok(rows.join("").includes("e") && rows.join("").includes("E"), `${id}: eyes (e, E) flare when it wins`);
+      const box = bossBox(id);
+      assert.ok(box.x >= 0 && box.x + box.width < SCENE.width, `${id} inside the room's width`);
+      // The health bar and its number sit 6–9 pixels above the boss; the adventurer steps up 24 pixels before it.
+      assert.ok(box.y - 9 >= 0, `${id}: room for the health bar above it`);
+      assert.ok(box.x - 24 > 22, `${id}: room to step up to it`);
+      assert.ok(box.width < 64, `${id}: narrower than 64 (the crumble's pixel index)`);
+    }
+  });
 
   it("every item letter has a colour in every tier and in the empty slot", () => {
     for (const tier of [...TIERS, null]) {
@@ -100,7 +115,7 @@ describe("other assets", () => {
     assertImage(renderToStaticMarkup(<RoomBackground label="Room" ambient="#f97316" />), "Room");
     assertImage(renderToStaticMarkup(<Door label="Door" />), "Door");
     assertImage(renderToStaticMarkup(<Door open label="Open door" />), "Open door");
-    assertImage(renderToStaticMarkup(<BossPlaceholder label="Boss" />), "Boss");
+    for (const id of BOSS_DESIGN_IDS) assertImage(renderToStaticMarkup(<BossPortrait design={id} label={`Boss ${id}`} />), `Boss ${id}`);
     const banner = renderToStaticMarkup(<Banner text="Juegos de Nintendo 64" />);
     assertImage(banner, "Juegos de Nintendo 64");
     assert.match(banner, />Juegos de Nintendo 64</);

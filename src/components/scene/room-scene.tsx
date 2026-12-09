@@ -6,9 +6,14 @@ import type { Slot } from "@/lib/items/names";
 import { pixelScale, type StageFit } from "@/lib/viewport/geometry";
 
 import { AdventurerSprite, type AdventurerPose } from "./adventurer";
+import { Boss, BossRoom } from "./boss";
+import type { BossFightPlan, Loadout } from "./boss-fight";
+import { BossFightLayer } from "./boss-fight-frame";
+import type { BossDesignId } from "./bosses";
 import { ChestSprite } from "./chest";
 import { ROOM_COLORS } from "./colors";
 import { DoorSprite } from "./door";
+import { Fighter } from "./fighter";
 import { revealLayers } from "./reveal";
 import { FLOOR_Y, RoomBackgroundSprite, SCENE } from "./room-background";
 import { CHEST, DOOR, SCENE_X } from "./room-layout";
@@ -36,6 +41,16 @@ export interface SceneState {
   fadeMs: number;
   /** The chest sequence after an answer (DECISIONS L3); the chest stands closed while there is none. */
   reveal: SceneReveal | null;
+  /** The boss room after room 7 (step 17): drawn instead of the room, its door and its chest. */
+  boss: SceneBoss | null;
+}
+
+export interface SceneBoss {
+  design: BossDesignId;
+  /** What the adventurer wears into the fight. */
+  loadout: Loadout;
+  /** The fight, once it starts (it plays on its own clock from then); null while the adventurer walks in. */
+  plan: BossFightPlan | null;
 }
 
 export interface SceneReveal {
@@ -68,6 +83,7 @@ export const IDLE_SCENE: SceneState = {
   dark: false,
   fadeMs: 0,
   reveal: null,
+  boss: null,
 };
 
 function useBoxSize() {
@@ -168,30 +184,48 @@ export function RoomScene({
                 <rect width={SCENE.width} height={SCENE.height} />
               </clipPath>
             </defs>
-            <g clipPath={`url(#${uid}-scene)`}>
-              <RoomBackgroundSprite />
-            </g>
-            <DoorSprite open={scene.doorOpen} x={DOOR.x} y={DOOR.y} />
-            {layers ? (
-              <g key={`${reveal.key}-under`} data-testid="chest-reveal" data-play={reveal.play.kind === "loot" ? reveal.play.tier : reveal.play.kind}>
-                <defs>{layers.defs}</defs>
-                {layers.back}
-                {layers.chest}
+            {scene.boss ? (
+              <g clipPath={`url(#${uid}-scene)`} data-testid="boss-room">
+                <BossRoom ambientId={`${uid}-boss-light`} />
+                {scene.boss.plan ? (
+                  <BossFightLayer plan={scene.boss.plan} design={scene.boss.design} loadout={scene.boss.loadout} uid={`${uid}-fight`} />
+                ) : (
+                  <>
+                    <Boss design={scene.boss.design} />
+                    <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
+                      <Fighter pose={scene.pose === "walk" ? "walk" : "idle"} x={0} loadout={scene.boss.loadout} animated />
+                    </g>
+                  </>
+                )}
               </g>
             ) : (
-              <ChestSprite state="closed" x={CHEST.x} y={CHEST.y} />
-            )}
-            <g clipPath={`url(#${uid}-scene)`}>
-              <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
-                <AdventurerSprite pose={scene.pose} y={FLOOR_Y - 14} />
-              </g>
-            </g>
-            {layers && (
-              <g key={`${reveal.key}-over`}>
-                {layers.front}
-                {layers.item && <g data-testid="reveal-item">{layers.item}</g>}
-                {layers.overlay}
-              </g>
+              <>
+                <g clipPath={`url(#${uid}-scene)`}>
+                  <RoomBackgroundSprite />
+                </g>
+                <DoorSprite open={scene.doorOpen} x={DOOR.x} y={DOOR.y} />
+                {layers ? (
+                  <g key={`${reveal.key}-under`} data-testid="chest-reveal" data-play={reveal.play.kind === "loot" ? reveal.play.tier : reveal.play.kind}>
+                    <defs>{layers.defs}</defs>
+                    {layers.back}
+                    {layers.chest}
+                  </g>
+                ) : (
+                  <ChestSprite state="closed" x={CHEST.x} y={CHEST.y} />
+                )}
+                <g clipPath={`url(#${uid}-scene)`}>
+                  <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
+                    <AdventurerSprite pose={scene.pose} y={FLOOR_Y - 14} />
+                  </g>
+                </g>
+                {layers && (
+                  <g key={`${reveal.key}-over`}>
+                    {layers.front}
+                    {layers.item && <g data-testid="reveal-item">{layers.item}</g>}
+                    {layers.overlay}
+                  </g>
+                )}
+              </>
             )}
           </svg>
         </>

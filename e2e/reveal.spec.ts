@@ -121,7 +121,8 @@ for (const device of ["desktop", "phone"] as const) {
       }
       await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "timeout", { timeout: 40_000 });
       await expectFailure(page, 7, "dust", device);
-      await expect(page.getByTestId("to-result")).toBeVisible();
+      // Then the boss fight (step 17; e2e/boss.spec.ts checks it).
+      await expect(page.getByTestId("to-result")).toBeVisible({ timeout: 15_000 });
       await force(page, "");
     });
   });

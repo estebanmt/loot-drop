@@ -1,6 +1,5 @@
+import { bossFightPlan, type BossFightPlan } from "@/components/scene/boss-fight";
 import { GAME_CONFIG } from "@/config/game";
-import { SLOTS, type Slot } from "@/lib/items/names";
-import type { Tier } from "@/lib/rarity/tiers";
 
 import type { Fight } from "./fight";
 
@@ -52,7 +51,12 @@ export interface PlanBase {
 }
 
 /** Reduced motion: the standoff, a fade to the outcome, the label (spec §10.1: simpler fades). */
-export const REDUCED_PLAN = { switchAt: 900, hitAt: 900, labelAt: 1050, total: 2200 } as const;
+export const REDUCED_PLAN = {
+  switchAt: GAME_CONFIG.boss.reducedSwitchMs,
+  hitAt: GAME_CONFIG.boss.reducedSwitchMs,
+  labelAt: GAME_CONFIG.boss.reducedLabelMs,
+  total: GAME_CONFIG.boss.reducedTotalMs,
+} as const;
 
 export const CLASH = { countFrom: 150, perItem: 90, fireAt: 850, hitAt: 2350, labelAt: 2650, total: 3200 } as const;
 
@@ -71,53 +75,18 @@ export const DUEL = {
   total: 3200,
 } as const;
 
-const STRIKE = { approachEnd: 300, every: 230, impact: 110, crumbleMs: 600, counterGap: 40, counterHit: 200, labelAfterKill: 400, minTotal: 2000 } as const;
-
-export interface Strike {
-  slot: Slot;
-  tier: Tier | null;
-  damage: number;
-  /** Boss health left after this strike. */
-  left: number;
-  at: number;
+/** Strike exchange (the one chosen, L4): the game's own plan (`src/components/scene/boss-fight.ts`). */
+export function strikesPlan(f: Fight, reduced = false): BossFightPlan {
+  return bossFightPlan({ loadout: f.loadout, health: f.requirement, won: f.won, reduced });
 }
-
-export interface StrikesPlan extends PlanBase {
-  strikes: Strike[];
-  /** When the boss's counter-attack starts (losses only). */
-  counterAt: number | null;
-}
-
-/** Strike exchange: one strike per slot in room order, stopping at the one that empties the boss's health. */
-export function strikesPlan(f: Fight): StrikesPlan {
-  const strikes: Strike[] = [];
-  let left = f.requirement;
-  for (const [i, slot] of SLOTS.entries()) {
-    const tier = f.loadout[slot];
-    const damage = tier ? GAME_CONFIG.gearScore[tier] : 0;
-    left = Math.max(0, left - damage);
-    strikes.push({ slot, tier, damage, left, at: STRIKE.approachEnd + i * STRIKE.every });
-    if (left === 0) break;
-  }
-  const lastImpact = strikes.at(-1)!.at + STRIKE.impact;
-  if (f.won) {
-    return { strikes, counterAt: null, hitAt: lastImpact, labelAt: lastImpact + STRIKE.labelAfterKill, total: Math.max(STRIKE.minTotal, lastImpact + STRIKE.crumbleMs + 500) };
-  }
-  const counterAt = strikes.at(-1)!.at + STRIKE.every + STRIKE.counterGap;
-  const hitAt = counterAt + STRIKE.counterHit;
-  return { strikes, counterAt, hitAt, labelAt: hitAt + 350, total: hitAt + 800 };
-}
-
-export const STRIKE_TIMING = STRIKE;
 
 /** The shared part of any encounter's plan. */
 export function planOf(id: EncounterId, f: Fight, reduced: boolean): PlanBase {
+  if (id === "strikes") return strikesPlan(f, reduced);
   if (reduced) return REDUCED_PLAN;
   switch (id) {
     case "clash":
       return CLASH;
-    case "strikes":
-      return strikesPlan(f);
     case "charge":
       return CHARGE;
     case "duel":

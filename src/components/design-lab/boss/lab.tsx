@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { BossPortrait } from "@/components/scene/boss";
+import { BOSS_DESIGN_IDS, BOSS_DESIGNS, DAILY_BOSSES, DEFAULT_BOSS, type BossDesignId } from "@/components/scene/bosses";
 import { ItemIcon } from "@/components/scene/item-icon";
 import { GAME_CONFIG, GAME_MODES, type GameMode } from "@/config/game";
 import { slotLabel, SLOTS, tierLabel } from "@/lib/items/names";
@@ -25,6 +27,7 @@ export function BossLab() {
   const [starts, setStarts] = useState<Record<EncounterId, number>>(ALL_ZERO);
   const [now, setNow] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [design, setDesign] = useState<BossDesignId>(DEFAULT_BOSS);
 
   const f = useMemo(() => fight(target, mode), [target, mode]);
   const totals = useMemo(() => Object.fromEntries(ENCOUNTER_IDS.map((id) => [id, planOf(id, f, reduced).total])) as Record<EncounterId, number>, [f, reduced]);
@@ -155,12 +158,45 @@ export function BossLab() {
         ))}
       </section>
 
+      <section className="space-y-2" aria-label="Boss look" data-testid="boss-looks">
+        <h2 className="text-lg font-semibold">Boss look (step 17)</h2>
+        <p className="max-w-4xl text-sm text-muted-foreground">
+          Every boss, each idle, hit (white flash) and winning (eyes flare). Click one to put it in every encounter below. The game draws one a day from{" "}
+          <code>DAILY_BOSSES</code> in <code>src/components/scene/bosses.ts</code> (L5), marked &ldquo;daily&rdquo;; the others appear only here.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          {BOSS_DESIGN_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={design === id}
+              onClick={() => choose(() => setDesign(id))}
+              className={`space-y-1 rounded-md border-2 p-2 text-left ${design === id ? "border-[#e0b04a] bg-white/5" : "border-border hover:bg-muted"}`}
+              data-testid={`boss-look-${id}`}
+              title={BOSS_DESIGNS[id].about}
+            >
+              <span className="flex items-end gap-1 rounded-sm bg-[#211b30] p-1">
+                {(["idle", "hit", "laugh"] as const).map((look) => (
+                  <BossPortrait key={look} design={id} look={look} pixel={2} label={`${BOSS_DESIGNS[id].name.en} (${look})`} />
+                ))}
+              </span>
+              <span className="block text-sm font-medium">{BOSS_DESIGNS[id].name.en}</span>
+              <span className="block text-xs text-muted-foreground">
+                {BOSS_DESIGNS[id].name["es-CL"]}
+                {(DAILY_BOSSES as readonly BossDesignId[]).includes(id) ? " · daily" : " · lab only"}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div className="grid gap-6 xl:grid-cols-2">
         {ENCOUNTER_IDS.map((id) => (
           <article key={id} className="space-y-2" data-testid={`boss-encounter-${id}`}>
             <header className="flex items-baseline justify-between gap-2" style={{ maxWidth: 112 * pixel }}>
               <h2 className="text-lg font-semibold">
                 {ENCOUNTERS[id].letter} · {ENCOUNTERS[id].name}
+                {id === "strikes" && <span className="ml-2 text-sm font-normal text-[#e0b04a]">chosen (L4), the game&rsquo;s own code</span>}
               </h2>
               <span className="flex items-baseline gap-2 text-xs text-muted-foreground">
                 {(totals[id] / 1000).toFixed(1)} s
@@ -169,7 +205,7 @@ export function BossLab() {
                 </button>
               </span>
             </header>
-            <BossStage id={id} f={f} t={timeOf(id)} pixel={pixel} reduced={reduced} />
+            <BossStage id={id} f={f} t={timeOf(id)} pixel={pixel} reduced={reduced} design={design} />
             <p className="max-w-[560px] text-sm">{ENCOUNTERS[id].summary}</p>
             <p className="max-w-[560px] text-sm text-muted-foreground">{ENCOUNTERS[id].margin}</p>
           </article>

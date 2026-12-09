@@ -4,7 +4,7 @@ import { TIERS, type Tier } from "@/lib/rarity/tiers";
 
 import { Adventurer, AdventurerSprite } from "@/components/scene/adventurer";
 import { Banner, BannerSprite } from "@/components/scene/banner";
-import { BossPlaceholder } from "@/components/scene/boss-placeholder";
+import { BossPortrait } from "@/components/scene/boss";
 import { Chest, ChestSprite } from "@/components/scene/chest";
 import { TIER_COLORS } from "@/components/scene/colors";
 import { Door, DoorSprite } from "@/components/scene/door";
@@ -177,7 +177,7 @@ export function KitGallery() {
       </Section>
 
       <Section title="Boss placeholder (until step 16)">
-        <BossPlaceholder pixel={6} label="Boss" />
+        <BossPortrait pixel={6} label="Boss" />
       </Section>
 
       <Section title="Scale check: 1× to 8× (each sprite pixel is a whole number of screen pixels)">

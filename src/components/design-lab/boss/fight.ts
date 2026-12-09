@@ -8,7 +8,8 @@ import { bossOutcome } from "@/lib/scoring/boss";
  * server would give (`bossOutcome`). Every encounter draws the same fight; only the way it plays differs.
  */
 
-export type Loadout = Readonly<Record<Slot, Tier | null>>;
+export type { Loadout } from "@/components/scene/boss-fight";
+import type { Loadout } from "@/components/scene/boss-fight";
 
 export interface Fight {
   mode: GameMode;
