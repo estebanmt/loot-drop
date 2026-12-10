@@ -25,7 +25,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 15. Build the chest and item animations
 - [x] 16. 🎨 Design lab: boss encounter — **STOP**
 - [x] 17. Build the boss encounter
-- [ ] 18. 🎨 Design lab: result screen and character sheet — **STOP**
+- [x] 18. 🎨 Design lab: result screen and character sheet — **STOP**
 - [ ] 19. Build the result screen, reveal, share and answer reports
 - [ ] 20. 🎨 Design lab: home screen and mode select — **STOP**
 - [ ] 21. Build the home screen, stats modal, language switch and footer
@@ -476,6 +476,13 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Options:** 3–4 layouts (e.g. RPG character sheet with paper-doll slots; an inventory grid; a loot-receipt scroll; a stacked card per room), each with a win and a loss sample, the reveal per room and the share button.
 - **Run:** `npm run dev` → `/design-lab/result`.
 - **Done when:** you pick one. Recorded in `DECISIONS.md`.
+- **Chosen (2026-12-09): A, character sheet, on phones and on desktop (DECISIONS L6).** Step 19 builds it as the real result screen: its entrance timings go into `GAME_CONFIG`, the lab's strings in `copy.ts` move into `src/i18n`, and the shared pieces it needs (paper doll, GS meter, reveal lists, share block) move out of the lab into `src/components/game/`.
+- **Built (2026-12-09):**
+  - `/design-lab/result` shows four layouts side by side, each scrolling inside a phone frame (390 × 740, 360 × 640, 375 × 553: the room-layout lab's frames) or a desktop frame. Like the room screen, each switches to its desktop arrangement on the box's width (768 px), so frames and real devices agree. **A** character sheet: the adventurer as a paper doll, the helm, armour, gloves and boots down one side, weapon, off-hand and trinket down the other, then room-by-room rows that open to the reveal. **B** inventory grid: portrait and score, eight cells (seven items and the boss); a cell opens its details, and the boss's cell lists each strike. **C** loot receipt: the run printed on parchment, a line per room, the total against the boss's price and a stamp with the outcome. **D** card per room: the boss room as the fight ended, then seven always-open cards, with the share button docked at the bottom on phones.
+  - Every layout shows the adventurer wearing the loot (`Fighter`: victory on a win, kneeling on a loss), each item named in its tier colour, the empty slots, GS against the requirement (and the margin), "Jefe derrotado" / "Derrotado por el jefe", each room's category, the answer (wrong guesses struck through, timeouts said), the 3 most common and 3 rarest answers in their tier colours (the player's own marked), the share text and button (Web Share on phones, the clipboard elsewhere), the countdown and the other mode. Wrong answers show where step 19's "Creo que era correcta" goes.
+  - Switches: win or loss, Normal or Hardcore, Spanish or English, phones or desktop, the phone size, reduced motion (every entrance becomes one fade), replay. `?live=<layout>&sample=<normal-win|normal-loss|hardcore-win|hardcore-loss>&lang=en&reduced=1` shows one layout as a whole page on the real device.
+  - Sample data in `src/components/design-lab/result/samples.ts`, shaped like what step 19 will build (the room view plus the guesses and the reveal); GS and outcome come from the game's scoring. The wins show all five tiers and both failures; Hardcore's win is exactly the requirement (250). Entrance timings are lab-only (as in the chest and boss labs); the chosen layout's go into `GAME_CONFIG` in step 19.
+  - Tests: `samples.test.ts` (outcomes match `bossOutcome`, GS adds up, statuses, 3 + 3 reveals, share text). The production check covers `/design-lab/result` as a 404.
 
 ### Step 19 — Build the result screen, reveal, share and answer reports
 
