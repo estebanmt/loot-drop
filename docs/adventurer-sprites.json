@@ -1,0 +1,429 @@
+{
+ "note": "Source of truth for the adventurer redesign. Copy the strings exactly. One character = one sprite pixel, '.' = transparent.",
+ "box": {
+  "width": 13,
+  "height": 21,
+  "note": "The adventurer's nominal box (the idle frame). Each frame is drawn with its top-left at (boxX + dx, boxY + dy). Every frame satisfies dy + rows.length == 21, so the feet are on the floor."
+ },
+ "palette": {
+  "o": "#14101f",
+  "h": "#6b3f1d",
+  "i": "#96592a",
+  "j": "#482612",
+  "s": "#f1c27d",
+  "S": "#de9655",
+  "e": "#1b1b2f",
+  "c": "#b23a48",
+  "C": "#d64e62",
+  "d": "#7e1e2e",
+  "t": "#2f9e8f",
+  "T": "#22756a",
+  "b": "#7a4a1e",
+  "y": "#f6d04d",
+  "p": "#3d3a5c",
+  "P": "#25243c",
+  "k": "#4a2c17",
+  "K": "#30180c",
+  "q": "#6b3f1d"
+ },
+ "slotLetters": {
+  "note": "Letters recoloured by worn loot. 'default' is the palette letter whose colour they take when the slot is empty; 'tier' is the TIER_COLORS key they take when the slot is filled.",
+  "helm": {
+   "H": {
+    "default": "h",
+    "tier": "base"
+   },
+   "I": {
+    "default": "i",
+    "tier": "light"
+   },
+   "J": {
+    "default": "j",
+    "tier": "dark"
+   }
+  },
+  "chestArmour": {
+   "t": {
+    "default": "t",
+    "tier": "base"
+   },
+   "T": {
+    "default": "T",
+    "tier": "dark"
+   }
+  },
+  "gloves": {
+   "g": {
+    "default": "s",
+    "tier": "light"
+   },
+   "G": {
+    "default": "S",
+    "tier": "base"
+   }
+  },
+  "boots": {
+   "k": {
+    "default": "k",
+    "tier": "base"
+   },
+   "K": {
+    "default": "K",
+    "tier": "dark"
+   },
+   "q": {
+    "default": "q",
+    "tier": "light"
+   }
+  },
+  "trinket": {
+   "a": {
+    "default": "C",
+    "tier": "gem"
+   }
+  }
+ },
+ "frames": {
+  "idle": {
+   "dx": 0,
+   "dy": 0,
+   "width": 13,
+   "height": 21,
+   "rows": [
+    ".....ooooo...",
+    "...ooJHHIHo..",
+    "..oJHHHHHIHHo",
+    "..oHHIHHIHIo.",
+    ".ojjhhjjhjhjo",
+    ".ojjhjssjsjjo",
+    "..osjsesseso.",
+    "..ojSsssssso.",
+    "...ooSsssso..",
+    "..occCoooco..",
+    "..oTccCaCdo..",
+    ".oTttTdddcto.",
+    ".ottTtttccto.",
+    "oTtoTttttToto",
+    "oggobbbbybogo",
+    "oggoTtttPtogo",
+    ".oooPPPppPoo.",
+    "...oppPoPpo..",
+    "..oPppooPpo..",
+    "..oKkK.oKkK..",
+    "..KkkK.oKkkK."
+   ]
+  },
+  "walk": {
+   "dx": -1,
+   "dy": 0,
+   "width": 16,
+   "height": 21,
+   "rows": [
+    "......ooooo.....",
+    "....ooJHHIHo....",
+    "...oJHHHHHIHHo..",
+    "...oHHIHHIHIo...",
+    "..ojjhhjjhjhjo..",
+    "..ojjhjssjsjjo..",
+    "...osjsesseso...",
+    "...ojSsssssso...",
+    "....ooSsssso....",
+    "...occCoooco....",
+    "..oTtccCaCdo....",
+    ".oTttttdddcTo...",
+    ".ottoTtttccoToo.",
+    "ogtooTttttToTggo",
+    "oggoobbbbybooGgo",
+    ".oo.oTtttPoo.oo.",
+    "....oooppppo....",
+    "...oPPPoPpppo...",
+    "..oPPPo..oPkko..",
+    "..okko...okkqqo.",
+    "..oKkqo..oKkkqo."
+   ]
+  },
+  "reach": {
+   "dx": -1,
+   "dy": 2,
+   "width": 18,
+   "height": 19,
+   "rows": [
+    "......ooooo.......",
+    "....ooJHHIHo......",
+    "...oJHHHHHIHHo....",
+    "...oHHIHHIHIo.....",
+    "..ojjhhjjhjhjo....",
+    "..ojjhjssjsjjo....",
+    "...osjsesseso.....",
+    "...ojSsssssso.....",
+    "....ooSsssso...oo.",
+    "...ocaCooooogTTGgo",
+    "...oTttttttgggoGGo",
+    "...oTTtttttGggooo.",
+    "..oTTToooooooo....",
+    "..oTTtTTTooo......",
+    "..obbbbybPppo.....",
+    "..oTTttoPPPpo.....",
+    ".oooPPooooPpo.....",
+    "okkPppP..okko.....",
+    "okooPPo..okqqo...."
+   ]
+  },
+  "strike": {
+   "dx": -3,
+   "dy": 0,
+   "width": 21,
+   "height": 21,
+   "rows": [
+    "........ooooo........",
+    "......ooJHHIHo.......",
+    ".....oJHHHHHIHHo.....",
+    ".....oHHIHHIHIo......",
+    "....ojjhhjjhjhjo.....",
+    "....ojjhjssjsjjo.....",
+    ".....osjsesseso......",
+    ".....ojSsssssso......",
+    "......ooSssssooooooo.",
+    "...ooTccCooocTTttgggo",
+    "..oTTtTccCaCdTTTTGggo",
+    "..ottootTdddTooooooo.",
+    "..otoggottccTo.......",
+    "..oTGggotttTo........",
+    "...oooobbybbo........",
+    "....oTTttttppo.......",
+    "...oPPppPPPpppo......",
+    "..oPppppooPPPpo......",
+    "..oPPpoo...oPPo......",
+    ".okkko.....okko......",
+    "okqqo......okqqo....."
+   ]
+  },
+  "crouch": {
+   "dx": -1,
+   "dy": 3,
+   "width": 14,
+   "height": 18,
+   "rows": [
+    "......ooo.....",
+    "....ooHHIo....",
+    "...oJHHHHIHo..",
+    "...oHIHHIHo...",
+    "..ojjhjjhjho..",
+    "..ojjjssjsjo..",
+    "...oSsesseo...",
+    "...ojssssso...",
+    "..oTccssso....",
+    ".ottTcaCdTooo.",
+    "otTotTddcTTggo",
+    "oTggottcooTGgo",
+    ".oGGobybo.ooo.",
+    "..ooTtttpo....",
+    "..oPPooPppo...",
+    ".oPpo..oPpo...",
+    "oKko...oKko...",
+    "okko...oKkko.."
+   ]
+  },
+  "kneel": {
+   "dx": 0,
+   "dy": 4,
+   "width": 13,
+   "height": 17,
+   "rows": [
+    "......oooo...",
+    ".....oJHHHo..",
+    "....oJHIHHHo.",
+    "...oJJHHHHIHo",
+    "...ojjhjhiho.",
+    "...ojsjsjhjho",
+    "....oSseseojo",
+    "...odcssssoo.",
+    "..oTtcasso...",
+    "..oTtTccdTo..",
+    "..oTtoTcoTo..",
+    "..oTtoTToTo..",
+    "..oGgoyPpoGo.",
+    ".ooGgoPPPpGo.",
+    ".oKoopooPpo..",
+    "okKPppooKko..",
+    "okoooo.oKkko."
+   ]
+  },
+  "fallen": {
+   "dx": -3,
+   "dy": 12,
+   "width": 18,
+   "height": 9,
+   "rows": [
+    "..o...............",
+    ".oHojoo.........oo",
+    "oHIHsssoooooooooko",
+    "oHHJsssSCctytPPPKo",
+    "oHHJessSattbtpoook",
+    "oHIHjsSCcTTbooppkk",
+    "oJHJjSjcTtttggoPKK",
+    ".oJJjjooTTTTGgoooo",
+    "..oooo..oooooo...."
+   ]
+  },
+  "victory": {
+   "dx": 0,
+   "dy": 0,
+   "width": 16,
+   "height": 21,
+   "rows": [
+    ".....ooooo...oo.",
+    "...ooJHHIHo.oggo",
+    "..oJHHHHHIHHoGgo",
+    "..oHHIHHIHIooTto",
+    ".ojjhhjjhjhjoTto",
+    ".ojjhjssjsjjoTto",
+    "..osjsessesooTto",
+    "..ojSssssssoTtto",
+    "...ooSssssoTtto.",
+    "..occCooocTtto..",
+    "..oTccCaCdtTto..",
+    ".oTttTdddctto...",
+    ".ottTtttccto....",
+    "oTtoTttttTo.....",
+    "oggobbbbybo.....",
+    "oggoTtttPto.....",
+    ".oooPPPppPoo....",
+    "...oppPoPpo.....",
+    "..oPppooPpo.....",
+    "..oKkK.oKkK.....",
+    "..KkkK.oKkkK...."
+   ]
+  }
+ },
+ "gear": {
+  "note": "Letters: l = tier light, m = tier base, d = tier dark, g = tier gem, r = grip #6b3f1d, o = outline #14101f.",
+  "swordUp": [
+   "...o...",
+   "..olo..",
+   ".olmdo.",
+   ".olmdo.",
+   ".olmdo.",
+   "oolmdoo",
+   "olmgmmo",
+   ".ommmo.",
+   "..oro..",
+   "..oro..",
+   "..omo..",
+   "...o..."
+  ],
+  "swordRight": [
+   ".....oo.....",
+   "....oloooo..",
+   ".ooommllllo.",
+   "omrrmgmmmmlo",
+   ".ooommddddo.",
+   "....omoooo..",
+   ".....oo....."
+  ],
+  "shield": [
+   "oooooooo",
+   "ollmmddo",
+   "olmmmmdo",
+   "olmggmdo",
+   "olmggmdo",
+   "olmmmmdo",
+   ".olmmdo.",
+   "..omdo..",
+   "...oo..."
+  ]
+ },
+ "gearAt": {
+  "note": "Top-left of each gear sprite relative to the box's top-left (not the frame's). sword = [x, y, which sprite]. null = no gear drawn in that pose.",
+  "idle": {
+   "sword": [
+    10,
+    6,
+    "up"
+   ],
+   "shield": [
+    -4,
+    9
+   ]
+  },
+  "walk": {
+   "sword": [
+    10,
+    6,
+    "up"
+   ],
+   "shield": [
+    -4,
+    9
+   ]
+  },
+  "kneel": {
+   "sword": [
+    10,
+    8,
+    "up"
+   ],
+   "shield": [
+    -4,
+    11
+   ]
+  },
+  "strike": {
+   "sword": [
+    13,
+    6,
+    "right"
+   ],
+   "shield": [
+    -5,
+    9
+   ]
+  },
+  "crouch": {
+   "sword": [
+    9,
+    10,
+    "right"
+   ],
+   "shield": [
+    -4,
+    11
+   ]
+  },
+  "victory": {
+   "sword": [
+    11,
+    -10,
+    "up"
+   ],
+   "shield": [
+    -4,
+    9
+   ]
+  },
+  "fallen": {
+   "sword": [
+    15,
+    14,
+    "right"
+   ],
+   "shield": [
+    -10,
+    12
+   ]
+  },
+  "reach": {
+   "sword": null,
+   "shield": null
+  }
+ },
+ "swordTip": {
+  "up": "[x + sx + 3, y + sy]",
+  "right": "[x + sx + 11, y + sy + 3]"
+ },
+ "layerOrder": [
+  "body",
+  "shield",
+  "sword"
+ ]
+}

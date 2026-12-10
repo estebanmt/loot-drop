@@ -2,7 +2,7 @@ import { GAME_CONFIG } from "@/config/game";
 import { SLOTS, slotLabel, tierLabel } from "@/lib/items/names";
 import { TIERS, type Tier } from "@/lib/rarity/tiers";
 
-import { Adventurer, AdventurerSprite } from "@/components/scene/adventurer";
+import { Adventurer, ADVENTURER_SIZE, AdventurerSprite } from "@/components/scene/adventurer";
 import { Banner, BannerSprite } from "@/components/scene/banner";
 import { BossPortrait } from "@/components/scene/boss";
 import { Chest, ChestSprite } from "@/components/scene/chest";
@@ -10,6 +10,7 @@ import { TIER_COLORS } from "@/components/scene/colors";
 import { Door, DoorSprite } from "@/components/scene/door";
 import { ItemIcon, ItemSprite } from "@/components/scene/item-icon";
 import { FLOOR_Y, RoomBackground, RoomBackgroundSprite, SCENE } from "@/components/scene/room-background";
+import { DOOR, SCENE_X } from "@/components/scene/room-layout";
 import { GlowFilter, PixelSvg } from "@/components/scene/sprite";
 
 /** The pixel-art kit (PLAN.md step 11, DECISIONS L1): every asset, every tier and slot, and a scale check. */
@@ -60,14 +61,14 @@ function SampleScene({ id, tier, chest, pose, banner, door }: {
     >
       <RoomBackgroundSprite ambient={tier ? TIER_COLORS[tier].base : undefined} ambientId={`${id}-ambient`} />
       <BannerSprite text={banner} x={16} y={2} />
-      <DoorSprite open={door} x={94} y={FLOOR_Y - 22} />
+      <DoorSprite open={door} x={DOOR.x} y={DOOR.y} />
       <ChestSprite state={chest} tier={tier} x={chestX} y={chestY} glowId={chest === "open" && tier ? `${glow}-chest` : undefined} />
       {chest === "open" && tier && (
         <g className="scene-float">
           <ItemSprite slot="trinket" tier={tier} x={chestX + 3} y={chestY - 14} glowId={glow} />
         </g>
       )}
-      <AdventurerSprite pose={pose} x={pose === "reach" ? 35 : 28} y={FLOOR_Y - 14} />
+      <AdventurerSprite pose={pose} x={pose === "reach" ? SCENE_X.chest : SCENE_X.idle} y={FLOOR_Y - ADVENTURER_SIZE.height} />
     </PixelSvg>
   );
 }

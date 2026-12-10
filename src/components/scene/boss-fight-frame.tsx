@@ -9,8 +9,9 @@ import { Boss, bossBox, type BossLook } from "./boss";
 import { healthAt, type BossFightPlan, type Loadout } from "./boss-fight";
 import type { BossDesignId } from "./bosses";
 import { TIER_COLORS } from "./colors";
-import { Fighter, FIGHTER_Y, type FighterPose } from "./fighter";
-import { ItemSprite } from "./item-icon";
+import { ADVENTURER_SIZE } from "./adventurer";
+import { Fighter, FIGHTER_Y, swordTip, type FighterPose } from "./fighter";
+import { ITEM_SIZE, ItemSprite } from "./item-icon";
 import { SCENE } from "./room-background";
 import { GlowFilter } from "./sprite";
 
@@ -23,6 +24,14 @@ import { GlowFilter } from "./sprite";
 
 const B = GAME_CONFIG.boss;
 export const STAND_X = 22;
+/** At rest in the strike pose, the sword's tip stops this many pixels before the boss's box (it lunges 3 px further). */
+export const TIP_GAP = 8;
+/** Where the adventurer's box stands to strike a boss whose box starts at `bossX`. */
+export const strikeX = (bossX: number) => bossX - TIP_GAP - swordTip("strike", 0)[0];
+/** How far the boss lunges at the adventurer when it wins: its box's left edge reaches his sword's crossguard. */
+const BOSS_LUNGE = 16;
+/** How far the boss's blow knocks the adventurer back before he falls. */
+export const KNOCKBACK = 16;
 const BOSS_RED = { base: "#ff3b3b", light: "#ffb0b0", dark: "#8f1f2f" };
 const NO_LOOT = "#a1a1aa";
 
@@ -79,7 +88,7 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
   shake: FightShake | null;
 } {
   const box = bossBox(design);
-  const near = box.x - 24;
+  const near = strikeX(box.x);
   const best = bestTier(loadout);
   const auraColor = best ? TIER_COLORS[best].base : NO_LOOT;
   const hp = healthAt(plan, t);
@@ -155,11 +164,11 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
     advX = near;
     if (t >= plan.counterAt) {
       const lunge = t < plan.hitAt ? easeIn(prog(t, plan.counterAt, plan.hitAt)) : 1 - easeOut(prog(t, plan.hitAt, plan.hitAt + 250));
-      bossX = box.x - Math.round(14 * lunge);
+      bossX = box.x - Math.round(BOSS_LUNGE * lunge);
     }
     if (t >= plan.hitAt) {
       const since = t - plan.hitAt;
-      advX = near - Math.round(16 * easeOut(prog(t, plan.hitAt, plan.hitAt + 220)));
+      advX = near - Math.round(KNOCKBACK * easeOut(prog(t, plan.hitAt, plan.hitAt + 220)));
       pose = since > 200 ? "fallen" : "idle";
       look = since > 300 ? "laugh" : "idle";
       bossBob = since > 300 ? bobAt(t, 120) : 0;
@@ -171,7 +180,7 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
   if (current && t < (plan.won ? plan.hitAt : Infinity)) {
     pop = (
       <g opacity={1 - prog(t, current.at + 120, current.at + B.strikeEveryMs)} filter={current.tier ? `url(#${uid}-item)` : undefined}>
-        <ItemSprite slot={current.slot} tier={current.tier} x={Math.round(advX) + 1} y={FIGHTER_Y - 13 - Math.round(3 * easeOut(prog(t, current.at, current.at + 150)))} animated={false} />
+        <ItemSprite slot={current.slot} tier={current.tier} x={Math.round(advX) + Math.round((ADVENTURER_SIZE.width - ITEM_SIZE) / 2)} y={FIGHTER_Y - ITEM_SIZE - 3 - Math.round(3 * easeOut(prog(t, current.at, current.at + 150)))} animated={false} />
       </g>
     );
   }

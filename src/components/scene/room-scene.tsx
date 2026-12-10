@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Slot } from "@/lib/items/names";
 import { pixelScale, type StageFit } from "@/lib/viewport/geometry";
 
-import { AdventurerSprite, type AdventurerPose } from "./adventurer";
+import { ADVENTURER_SIZE, AdventurerSprite, type AdventurerPose } from "./adventurer";
 import { Boss, BossRoom } from "./boss";
 import type { BossFightPlan, Loadout } from "./boss-fight";
 import { BossFightLayer } from "./boss-fight-frame";
@@ -215,7 +215,7 @@ export function RoomScene({
                 )}
                 <g clipPath={`url(#${uid}-scene)`}>
                   <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
-                    <AdventurerSprite pose={scene.pose} y={FLOOR_Y - 14} />
+                    <AdventurerSprite pose={scene.pose} y={FLOOR_Y - ADVENTURER_SIZE.height} />
                   </g>
                 </g>
                 {layers && (

@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 
-import { AdventurerSprite } from "@/components/scene/adventurer";
+import { ADVENTURER_SIZE, AdventurerSprite } from "@/components/scene/adventurer";
 import { TIER_COLORS } from "@/components/scene/colors";
 import { DoorSprite } from "@/components/scene/door";
 import { ItemSprite } from "@/components/scene/item-icon";
@@ -18,7 +18,7 @@ import {
   Sparks,
 } from "@/components/scene/reveal";
 import { FLOOR_Y, RoomBackgroundSprite, SCENE } from "@/components/scene/room-background";
-import { SCENE_X } from "@/components/scene/room-layout";
+import { DOOR, SCENE_X } from "@/components/scene/room-layout";
 import { GlowFilter, svgId } from "@/components/scene/sprite";
 import { itemName, SLOTS, type Slot } from "@/lib/items/names";
 import type { Tier } from "@/lib/rarity/tiers";
@@ -91,9 +91,9 @@ export function ChestStage({
         </defs>
         <g className={shakes ? s.shake : undefined} style={anim(t.openAt, 320)}>
           <RoomBackgroundSprite />
-          <DoorSprite x={94} y={FLOOR_Y - 22} />
+          <DoorSprite x={DOOR.x} y={DOOR.y} />
           <InventoryRow slotIndex={slotIndex} tier={tier} t={t} reduced={reduced} />
-          <AdventurerSprite pose="reach" x={SCENE_X.chest} y={FLOOR_Y - 14} />
+          <AdventurerSprite pose="reach" x={SCENE_X.chest} y={FLOOR_Y - ADVENTURER_SIZE.height} />
           {/* Behind the chest: beams and rays. */}
           {layers?.back}
           {effects?.back}

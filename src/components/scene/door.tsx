@@ -1,39 +1,43 @@
 import { ROOM_COLORS as R } from "./colors";
 import { PixelSvg, Sprite } from "./sprite";
 
-/** The door to the next room (14 × 22): closed, or open onto a lit doorway. */
+/** The door to the next room (20 × 26, a 16 × 24 opening the adventurer fits in): closed, or open onto a lit doorway. */
 
-export const DOOR_SIZE = { width: 14, height: 22 } as const;
+export const DOOR_SIZE = { width: 20, height: 26 } as const;
 
 const CLOSED = [
-  "..ffffffffff..",
-  ".ffffffffffff.",
-  "ffwwwwwwwwwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWgwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwWwwWwwWwwff",
-  "ffwwwwwwwwwwff",
+  "..ffffffffffffffff..",
+  ".ffffffffffffffffff.",
+  "ffwwwwwwwwwwwwwwwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWgwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwWwwWwwWwwWwwWwwff",
+  "ffwwwwwwwwwwwwwwwwff",
 ];
 
 const OPEN = CLOSED.map((row, i) => {
   if (i < 2) return row;
-  const inner = i < 5 ? "LLLLLLLLL" : i < 12 ? "lLLLLLLLL" : "llLLLLLLL";
-  return `ff${inner}wff`.slice(0, 14);
+  const inner = i < 6 ? "LLLLLLLLLLLLLLL" : i < 14 ? "lLLLLLLLLLLLLLL" : "llLLLLLLLLLLLLL";
+  return `ff${inner}wff`;
 });
 
 export const DOOR_ROWS = { closed: CLOSED, open: OPEN } as const;

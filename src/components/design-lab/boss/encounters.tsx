@@ -50,6 +50,8 @@ export interface Note {
 const ADV_Y = FLOOR_Y - ADVENTURER_SIZE.height;
 const SILHOUETTE = "#07050b";
 const STAND_X = 22;
+/** Where the duel's dash ends: past the boss, with the fallen pose's sword still inside the room. */
+const DUEL_END_X = 85;
 const BOSS_RED = { base: "#ff3b3b", light: "#ffb0b0", dark: "#8f1f2f" };
 const NO_LOOT = { base: "#a1a1aa", light: "#e4e4e7", dark: "#52525b", gem: "#d4d4d8" };
 
@@ -191,7 +193,8 @@ function charge({ f, t, uid, design }: FrameContext): Frame {
   const fill = Math.round(Math.min(1, f.gs / gaugeMax) * gaugeW * easeOut(prog(t, CHARGE.gaugeFrom, CHARGE.gaugeTo)));
   const mark = gaugeX + gaugeW / 2;
   const passed = gaugeX + fill >= mark;
-  const front = box.x - ADVENTURER_SIZE.width - 4;
+  // The dash ends with the sword's tip at the boss's box.
+  const front = box.x - swordTip("strike", 0)[0];
 
   let advX = STAND_X;
   let advY = ADV_Y;
@@ -245,7 +248,7 @@ function charge({ f, t, uid, design }: FrameContext): Frame {
         <Boss design={design} x={bossX} look={look} crumble={crumble} bob={bossBob} />
         {ghosts}
         <Fighter pose={pose} x={advX} y={advY} loadout={f.loadout} filter={!f.won && t >= CHARGE.freezeEnd ? undefined : `url(#${uid}-aura)`} />
-        {frozen && <ImpactStar x={front + 16} y={ADV_Y + 6} t={t - CHARGE.hitAt} won={f.won} color={c.light} />}
+        {frozen && <ImpactStar x={swordTip("strike", front)[0]} y={swordTip("strike", front)[1]} t={t - CHARGE.hitAt} won={f.won} color={c.light} />}
         {/* The gauge, with the boss's mark half way. */}
         <rect x={gaugeX - 1} y={4} width={gaugeW + 2} height={6} fill="#0b0812" />
         <rect x={gaugeX} y={5} width={fill} height={4} fill={c.base} />
@@ -281,7 +284,7 @@ function duel({ f, t, uid, design }: FrameContext): Frame {
   const dark = t < DUEL.hitAt ? easeOut(prog(t, 0, DUEL.darkEnd)) : 1 - prog(t, DUEL.hitAt, DUEL.colourEnd);
   const q = easeIn(prog(t, DUEL.dashAt, DUEL.dashEnd));
   const crossed = t >= DUEL.dashEnd;
-  const advX = lerp(STAND_X, 92, q);
+  const advX = lerp(STAND_X, DUEL_END_X, q);
   const bossX = lerp(box.x, 6, q);
   const near = f.closeness > 0.3;
 
@@ -307,6 +310,7 @@ function duel({ f, t, uid, design }: FrameContext): Frame {
   }
   const glint = t >= DUEL.glintAt && t < DUEL.glintAt + 180;
   const [gx, gy] = swordTip("idle", STAND_X);
+  const slashY = swordTip("strike", 0)[1];
   const slash = 1 - prog(t, DUEL.dashEnd - 20, DUEL.dashEnd + 260);
 
   const figures = (shadow?: string) => (
@@ -332,15 +336,15 @@ function duel({ f, t, uid, design }: FrameContext): Frame {
         {dark > 0 && <g opacity={dark}>{figures(SILHOUETTE)}</g>}
         {t >= DUEL.dashAt && !crossed && (
           <g opacity={0.7}>
-            {[0, 3, 6].map((dy) => (
-              <rect key={dy} x={Math.round(Math.min(STAND_X, advX))} y={ADV_Y + 2 + dy} width={Math.round(Math.abs(advX - STAND_X))} height={1} fill={c.light} />
+            {[0, 4, 8].map((dy) => (
+              <rect key={dy} x={Math.round(Math.min(STAND_X, advX))} y={ADV_Y + 3 + dy} width={Math.round(Math.abs(advX - STAND_X))} height={1} fill={c.light} />
             ))}
           </g>
         )}
         {crossed && slash > 0 && (
           <g opacity={slash}>
-            <rect x={8} y={ADV_Y + 6} width={SCENE.width - 16} height={1} fill="#ffffff" />
-            <rect x={20} y={ADV_Y + 5} width={SCENE.width - 40} height={3} fill="#ffffff" opacity={0.35} />
+            <rect x={8} y={slashY} width={SCENE.width - 16} height={1} fill="#ffffff" />
+            <rect x={20} y={slashY - 1} width={SCENE.width - 40} height={3} fill="#ffffff" opacity={0.35} />
           </g>
         )}
         {glint && (
@@ -355,7 +359,7 @@ function duel({ f, t, uid, design }: FrameContext): Frame {
       </>
     ),
     notes: [
-      { x: STAND_X + 6, y: FLOOR_Y + 9, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
+      { x: STAND_X + ADVENTURER_SIZE.width / 2, y: FLOOR_Y + 9, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
       { x: box.x + box.width / 2, y: FLOOR_Y + 9, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true, opacity: t < DUEL.dashAt ? prog(t, DUEL.numbersAt, DUEL.numbersAt + 200) : 0 },
     ],
   };
@@ -386,7 +390,7 @@ function reducedFrame(id: EncounterId, { f, t, uid, design }: FrameContext): Fra
     id === "strikes"
       ? [{ x: box.x + box.width / 2, y: box.y - 3, text: `${out > 0.5 ? left : f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true }]
       : [
-          { x: STAND_X + 6, y: ADV_Y - 6, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true },
+          { x: STAND_X + ADVENTURER_SIZE.width / 2, y: ADV_Y - 6, text: `GS ${f.gs}`, color: c.light, anchor: "bottom", small: true },
           { x: box.x + box.width / 2, y: box.y - 3, text: `${f.requirement}`, color: BOSS_RED.light, anchor: "bottom", small: true },
         ];
   return {

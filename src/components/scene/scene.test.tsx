@@ -6,15 +6,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SLOTS } from "@/lib/items/names";
 import { TIERS } from "@/lib/rarity/tiers";
 
-import { Adventurer, ADVENTURER_FRAMES, ADVENTURER_SIZE } from "./adventurer";
+import { Adventurer } from "./adventurer";
+import { ADVENTURER_FRAMES, ADVENTURER_SIZE, frameBounds, GEAR, GEAR_AT } from "./adventurer-frames";
 import { Banner, bannerLayout } from "./banner";
 import { bossBox, BossPortrait } from "./boss";
+import { loadoutFromRooms, type Loadout } from "./boss-fight";
+import { KNOCKBACK, STAND_X, strikeX } from "./boss-fight-frame";
 import { BOSS_DESIGN_IDS, BOSS_DESIGNS, bossSize } from "./bosses";
 import { Chest, CHEST_ROWS, CHEST_SIZE } from "./chest";
 import { Door, DOOR_ROWS, DOOR_SIZE } from "./door";
+import { gearPalette, wornPalette } from "./fighter";
 import { ITEM_ROWS, ITEM_SIZE, ItemIcon, itemPalette } from "./item-icon";
 import { revealLayers } from "./reveal";
-import { RoomBackground, SCENE } from "./room-background";
+import { FLOOR_Y, RoomBackground, SCENE } from "./room-background";
+import { CHEST, DOOR, SCENE_X } from "./room-layout";
 import { onAnswer, OPEN_ROOM, type AnswerEvent, type ChestPlay } from "./sequence";
 import { balancedTwoLines, wrapBanner } from "./text";
 
@@ -35,10 +40,45 @@ describe("sprite data", () => {
       for (const [i, row] of rows.entries()) assert.equal(row.length, width, `${name} row ${i}`);
     });
   for (const slot of SLOTS) sized(`item ${slot}`, ITEM_ROWS[slot], ITEM_SIZE, ITEM_SIZE);
-  for (const [pose, rows] of Object.entries(ADVENTURER_FRAMES)) sized(`adventurer ${pose}`, rows, ADVENTURER_SIZE.width, ADVENTURER_SIZE.height);
   for (const [state, rows] of Object.entries(CHEST_ROWS)) sized(`chest ${state}`, rows, CHEST_SIZE.width, CHEST_SIZE.height);
   for (const [state, rows] of Object.entries(DOOR_ROWS)) sized(`door ${state}`, rows, DOOR_SIZE.width, DOOR_SIZE.height);
   for (const id of BOSS_DESIGN_IDS) sized(`boss ${id}`, BOSS_DESIGNS[id].rows, bossSize(id).width, bossSize(id).height);
+
+  it("every adventurer frame is rectangular and stands on the floor of the 13 × 21 box", () => {
+    for (const [pose, { rows, dy }] of Object.entries(ADVENTURER_FRAMES)) {
+      const width = rows[0].length;
+      for (const [i, row] of rows.entries()) assert.equal(row.length, width, `adventurer ${pose} row ${i}`);
+      assert.equal(dy + rows.length, ADVENTURER_SIZE.height, `adventurer ${pose}: dy + height`);
+    }
+  });
+
+  it("every adventurer and gear letter has a colour with no loot and with a full loadout", () => {
+    const full = Object.fromEntries(SLOTS.map((slot) => [slot, "legendary"])) as Loadout;
+    for (const [name, loadout] of [["empty", loadoutFromRooms([])], ["full", full]] as const) {
+      const body = wornPalette(loadout);
+      for (const [pose, { rows }] of Object.entries(ADVENTURER_FRAMES)) {
+        for (const ch of new Set(rows.join(""))) if (ch !== ".") assert.ok(body[ch], `${pose}: "${ch}" (${name})`);
+      }
+    }
+    for (const tier of TIERS) {
+      const palette = gearPalette(tier);
+      for (const [sprite, rows] of Object.entries(GEAR)) {
+        for (const ch of new Set(rows.join(""))) if (ch !== ".") assert.ok(palette[ch], `${sprite}: "${ch}" (${tier})`);
+      }
+    }
+  });
+
+  it("the adventurer enters off screen and kneels just short of the chest", () => {
+    const right = frameBounds(Object.values(ADVENTURER_FRAMES)).x1;
+    assert.ok(SCENE_X.entry + right <= 0, "the widest frame starts off screen");
+    assert.ok(SCENE_X.entry + GEAR_AT.walk.sword![0] + GEAR[GEAR_AT.walk.sword![2] === "up" ? "swordUp" : "swordRight"][0].length <= 0, "so does the boss room's sword");
+    assert.equal(SCENE_X.chest + frameBounds([ADVENTURER_FRAMES.reach]).x1, CHEST.x - 1, "hands 1 px short of the chest");
+    // The door's frame is 2 px thick on every side but the floor.
+    const walk = frameBounds([ADVENTURER_FRAMES.idle, ADVENTURER_FRAMES.walk]);
+    assert.ok(SCENE_X.door + walk.x0 >= DOOR.x + 2 && SCENE_X.door + walk.x1 <= DOOR.x + DOOR_SIZE.width - 2, "walks inside the doorway's width");
+    assert.ok(FLOOR_Y - ADVENTURER_SIZE.height > DOOR.y + 2, "and under its top");
+    assert.ok(DOOR.x + DOOR_SIZE.width <= SCENE.width, "the door is inside the room");
+  });
 
   it("every boss letter has a colour, every boss has eyes and fits in the boss room", () => {
     for (const id of BOSS_DESIGN_IDS) {
@@ -47,9 +87,11 @@ describe("sprite data", () => {
       assert.ok(rows.join("").includes("e") && rows.join("").includes("E"), `${id}: eyes (e, E) flare when it wins`);
       const box = bossBox(id);
       assert.ok(box.x >= 0 && box.x + box.width < SCENE.width, `${id} inside the room's width`);
-      // The health bar and its number sit 6–9 pixels above the boss; the adventurer steps up 24 pixels before it.
+      // The health bar and its number sit 6–9 pixels above the boss; the adventurer steps up to strike it, and its
+      // blow knocks him back with his shield still in the room.
       assert.ok(box.y - 9 >= 0, `${id}: room for the health bar above it`);
-      assert.ok(box.x - 24 > 22, `${id}: room to step up to it`);
+      assert.ok(strikeX(box.x) > STAND_X, `${id}: room to step up to it`);
+      assert.ok(strikeX(box.x) - KNOCKBACK + GEAR_AT.fallen.shield![0] >= 0, `${id}: room to fall`);
       assert.ok(box.width < 64, `${id}: narrower than 64 (the crumble's pixel index)`);
     }
   });
