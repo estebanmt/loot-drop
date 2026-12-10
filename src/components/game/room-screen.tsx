@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { bossEnterPlan, bossFightPlan, loadoutFromRooms } from "@/components/scene/boss-fight";
 import { STAND_X } from "@/components/scene/boss-fight-frame";
@@ -539,6 +539,16 @@ export function RoomScreen({
     style: { "--at": `${bossLabel.at}ms` } as React.CSSProperties,
   };
 
+  // Desktop: at most 1440 × 900 (config), centred on whole pixels so the pixel font stays sharp.
+  const frameHeight = Math.min(box.height, GAME_CONFIG.ui.maxScreenHeightPx);
+  const wideFrame: CSSProperties = {
+    maxWidth: GAME_CONFIG.ui.maxScreenWidthPx,
+    height: frameHeight,
+    marginTop: Math.floor((box.height - frameHeight) / 2),
+    // Not `mx-auto`: on an odd free width it lands half a pixel off.
+    marginLeft: `round(down, calc((100% - min(100%, ${GAME_CONFIG.ui.maxScreenWidthPx}px)) / 2), 1px)`,
+  };
+
   const exit = (
     <a href={homeHref} className="text-xs text-white/60 hover:text-white" aria-label={dict.run.backHome}>
       ✕ {dict.run.exit}
@@ -559,7 +569,7 @@ export function RoomScreen({
     >
       <FlyToSlot flight={flight} />
       {wide ? (
-        <div className="mx-auto flex h-full w-full" style={{ maxWidth: GAME_CONFIG.ui.maxScreenWidthPx }}>
+        <div className="flex w-full" style={wideFrame}>
           <RoomScene
             className="flex-1"
             scene={scene}

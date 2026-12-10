@@ -40,6 +40,10 @@ export const esCL = {
     seeResult: "Ver resultado",
     /** The play button: "Entrar: Normal". */
     ctaMode: "{cta}: {mode}",
+    /** The look arrows by the adventurer, and the adventurer itself (step 28 names the looks in English too). */
+    character: "Personaje: {name}",
+    prevLook: "Personaje anterior",
+    nextLook: "Siguiente personaje",
   },
   run: {
     room: "Sala {room} de {total}",

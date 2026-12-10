@@ -295,6 +295,8 @@ export const GAME_CONFIG = {
     timerDangerSeconds: 5,
     /** Desktop (layout C): the scene and the side panel together never get wider than this, centred. */
     maxScreenWidthPx: 1440,
+    /** …and never taller than this: on a taller visible area it sits in the middle, on a whole pixel. */
+    maxScreenHeightPx: 900,
   },
 
   popularity: {

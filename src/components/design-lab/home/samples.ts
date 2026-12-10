@@ -1,11 +1,12 @@
 import { bossOfPuzzle, type BossDesignId } from "@/components/scene/bosses";
-import { EXTRA_LOOK_IDS, type ExtraLookId } from "@/components/scene/looks";
 import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
 import type { ModeDay } from "@/lib/plays/mode-day";
 import { puzzleNumber } from "@/lib/puzzles/day";
 import type { Tier } from "@/lib/rarity/tiers";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { totalGs } from "@/lib/scoring/gs";
+
+export { isLookId, LOOK_IDS, type LookId } from "@/components/scene/looks";
 
 /**
  * Sample days for the home-screen lab (PLAN.md step 20): what the home knows about each mode today, in the shape the
@@ -67,8 +68,3 @@ export function homeSample(id: SampleId, date: string = SAMPLE_DATE): HomeSample
           : { normal: playing(NORMAL_PLAYING), hardcore: { status: "fresh" } };
   return { id, date, puzzleNumber: number, boss: bossOfPuzzle(number), modes };
 }
-
-/** The adventurer a home draws: the regular one or one of step 28's looks (`?look=` in the lab's full-page view). */
-export type LookId = "adventurer" | ExtraLookId;
-export const LOOK_IDS: readonly LookId[] = ["adventurer", ...EXTRA_LOOK_IDS];
-export const isLookId = (v: unknown): v is LookId => LOOK_IDS.includes(v as LookId);

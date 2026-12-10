@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { StatsModal } from "@/components/game/stats-modal";
-import type { LOOK_DATA } from "@/components/scene/look-data";
-import { EXTRA_LOOKS, REGULAR_LOOK, type Look } from "@/components/scene/looks";
+import { EXTRA_LOOKS, REGULAR_LOOK, stepLook } from "@/components/scene/looks";
+import { useLook } from "@/components/scene/use-look";
 import type { GameMode } from "@/config/game";
 import { dictionary } from "@/i18n";
 import { LOCALES, type Locale } from "@/lib/site";
 
 import { DesktopFrame, PHONES, PhoneFrame } from "../room-layout/frames";
 import { HOMES, type HomeId } from "./layouts";
-import { homeSample, LOOK_IDS, SAMPLE_DATE, SAMPLE_IDS, SAMPLE_LABELS, type LookId, type SampleId } from "./samples";
+import { homeSample, SAMPLE_DATE, SAMPLE_IDS, SAMPLE_LABELS, type LookId, type SampleId } from "./samples";
 import { HomeActionsProvider, type HomeActions } from "./shared";
 
 /** Design lab: the home screen and mode select (PLAN.md step 20, spec §2, §3, §9). */
@@ -35,15 +35,6 @@ function Toggle<T extends string>({ value, options, onChange, testId }: { value:
       ))}
     </div>
   );
-}
-
-/** The look to draw: its art loads on demand, as the dev option's does (`useDevLook`). */
-function useLabLook(id: LookId): Look {
-  const [data, setData] = useState<typeof LOOK_DATA | null>(null);
-  useEffect(() => {
-    if (id !== "adventurer" && !data) void import("@/components/scene/look-data").then((m) => setData(m.LOOK_DATA));
-  }, [id, data]);
-  return id === "adventurer" ? REGULAR_LOOK : (data?.[id] ?? REGULAR_LOOK);
 }
 
 type Overlay = { kind: "stats" } | { kind: "play"; mode: GameMode } | null;
@@ -95,9 +86,9 @@ export function HomeLab({ live }: { live: LiveOptions | null }) {
   const [phoneId, setPhoneId] = useState(PHONES[0].id);
   const [replay, setReplay] = useState(0);
   const s = useMemo(() => homeSample(sampleId), [sampleId]);
-  const look = useLabLook(lookId);
+  const look = useLook(lookId);
   const phone = PHONES.find((p) => p.id === phoneId) ?? PHONES[0];
-  const cycleLook = useMemo(() => (step: 1 | -1 = 1) => setLookId((id) => LOOK_IDS[(LOOK_IDS.indexOf(id) + step + LOOK_IDS.length) % LOOK_IDS.length]), []);
+  const cycleLook = useMemo(() => (step: 1 | -1 = 1) => setLookId((id) => stepLook(id, step)), []);
 
   if (live) {
     const home = HOMES.find((h) => h.id === live.home)!;

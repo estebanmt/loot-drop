@@ -37,7 +37,7 @@ export default async function HomeLabPage(props: PageProps<"/design-lab/home">) 
           (the game&rsquo;s modal, with this browser&rsquo;s history), the language switch and the IGDB credit. A and D–H have a place for
           step 28&rsquo;s character picker: &ldquo;change&rdquo; under the adventurer cycles the looks here. Buttons stay in the lab (a
           mode&rsquo;s button says where it would go). Each frame scrolls like the phone would. <strong>H was chosen (DECISIONS L7)</strong>{" "}
-          and is the game&rsquo;s own home since step 21, drawing the sample; the look arrows are the lab&rsquo;s until step 28.
+          and is the game&rsquo;s own home since step 21, drawing the sample, look arrows included.
         </p>
       </header>
       <HomeLab live={null} />

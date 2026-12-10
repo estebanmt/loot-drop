@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useLocaleChoice } from "@/components/game/locale-switch";
 import { SiteFooter } from "@/components/game/site-footer";
 import { StatsModal } from "@/components/game/stats-modal";
+import { stepLook, type LookId } from "@/components/scene/looks";
+import { preloadLooks, useLook } from "@/components/scene/use-look";
 import { GAME_MODES, type GameMode } from "@/config/game";
 import type { Dictionary } from "@/i18n";
-import { useDevLook } from "@/lib/dev/dev-look";
+import { useDevLookId } from "@/lib/dev/dev-look";
 import { loadModeDays } from "@/lib/plays/mode-day";
 import { browserStore, runKey, STORAGE_EVENT } from "@/lib/plays/storage";
 import type { Locale } from "@/lib/site";
@@ -17,8 +19,9 @@ import { HOME_PAGE_BG, HomeScreen } from "./home-screen";
 
 /**
  * The game's home (PLAN.md step 21, DECISIONS L7): today's state of each mode from this browser's run cache, the
- * stats modal, the language switch (the cookie) and each mode's play route. Players get the regular adventurer;
- * under `npm run dev` the dev bar's "Character" draws another look. Step 28 adds the picker (the lab's arrows).
+ * stats modal, the language switch (the cookie) and each mode's play route. The adventurer starts as the regular
+ * one (under `npm run dev`, the dev bar's "Character"); the arrows by it, or tapping it, turn to the other looks.
+ * The choice lives only on this page for now: step 28 keeps it and takes it into the runs.
  *
  * Nothing that depends on the browser (the run cache, the screen's size) exists on the server, so until the page
  * has hydrated it shows only the header-less frame, the heading and the footer; the scene then fades in.
@@ -45,7 +48,18 @@ export function Home({ date, puzzleNumber, query, locale, dict }: { date: string
   // `raw` only says when to read again; `loadModeDays` validates the entries.
   const modes = useMemo(() => (raw === null ? null : loadModeDays(browserStore(), date)), [raw, date]);
   const reduced = useReducedMotion();
-  const look = useDevLook();
+  const devLook = useDevLookId();
+  // The arrows' choice, until the dev option changes (then the dev option's look shows again).
+  const [picked, setPicked] = useState<{ id: LookId; over: LookId | null } | null>(null);
+  const lookId: LookId = picked && picked.over === devLook ? picked.id : (devLook ?? "adventurer");
+  const look = useLook(lookId);
+  const changeLook = useCallback(
+    (step: 1 | -1) => {
+      void preloadLooks();
+      setPicked({ id: stepLook(lookId, step), over: devLook });
+    },
+    [lookId, devLook],
+  );
   const { choose, pending } = useLocaleChoice();
   const [stats, setStats] = useState<GameMode | null>(null);
 
@@ -71,6 +85,8 @@ export function Home({ date, puzzleNumber, query, locale, dict }: { date: string
         onStats={setStats}
         onLocale={choose}
         localePending={pending}
+        onLook={changeLook}
+        onLookIntent={preloadLooks}
       />
       <StatsModal open={stats !== null} onClose={() => setStats(null)} today={date} locale={locale} dict={dict} initialMode={stats ?? "normal"} />
     </>

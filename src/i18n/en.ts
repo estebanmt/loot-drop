@@ -34,6 +34,9 @@ export const en: Dictionary = {
     continue: "Continue",
     seeResult: "See result",
     ctaMode: "{cta}: {mode}",
+    character: "Character: {name}",
+    prevLook: "Previous character",
+    nextLook: "Next character",
   },
   run: {
     room: "Room {room} of {total}",

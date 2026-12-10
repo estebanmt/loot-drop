@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 
 import { SiteFooter } from "@/components/game/site-footer";
 import { LOCALE_LABELS } from "@/components/game/locale-switch";
@@ -15,6 +15,7 @@ import { useViewportBox } from "@/lib/viewport/use-viewport-box";
 
 import styles from "./home.module.css";
 import { ModePicker } from "./mode-picker";
+import { LookControls } from "./look-controls";
 import { HOME_SCENE } from "./scene-style";
 import { Signpost } from "./signpost";
 
@@ -124,11 +125,13 @@ export interface HomeScreenProps {
   onStats: (mode: GameMode) => void;
   onLocale: (locale: Locale) => void;
   localePending?: boolean;
-  /** HTML laid over the scene at `p` CSS pixels per scene pixel (the lab's look arrows, step 28). */
-  sceneOverlay?: (p: number) => ReactNode;
+  /** Turns to the next (1) or previous (-1) look: the arrows by the adventurer, and tapping it. */
+  onLook: (step: 1 | -1) => void;
+  /** A pointer or focus reached the look controls (the home starts loading the looks' art). */
+  onLookIntent?: () => void;
 }
 
-export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, sceneOverlay }: HomeScreenProps) {
+export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, onLook, onLookIntent }: HomeScreenProps) {
   const box = useViewportBox();
   const wide = box.width >= GAME_CONFIG.ui.wideLayoutFromPx;
   const [picked, setPicked] = useState<GameMode | null>(null);
@@ -168,7 +171,7 @@ export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, p
               <LogoSprite pixel={p} />
             </h1>
             <Signpost p={p} puzzle={format(dict.home.puzzleNumber, { number: puzzleNumber })} next={dict.home.signNext} />
-            {sceneOverlay?.(p)}
+            <LookControls p={p} look={look} dict={dict} onLook={onLook} onIntent={onLookIntent} />
           </CampScene>
         </div>
         <div className={`${wide ? "mt-4" : "mt-2"} ${pickerIn.className}`} style={{ ...pickerIn.style, ...column }}>

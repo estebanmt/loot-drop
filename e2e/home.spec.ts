@@ -50,6 +50,23 @@ test("the home shows today's state, opens each mode, and has the stats and the l
     await expect(page.getByTestId("site-footer").getByRole("link", { name: "IGDB" })).toBeVisible();
   });
 
+  await test.step("the arrows by the adventurer, and tapping it, change the look", async () => {
+    const hero = page.getByTestId("home-change-look");
+    await expect(hero).toHaveAttribute("data-look", "adventurer");
+    for (const id of ["home-look-prev", "home-look-next", "home-change-look"]) {
+      const box = await page.getByTestId(id).boundingBox();
+      expect(Math.min(box!.width, box!.height), id).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByTestId("home-look-next").click();
+    await expect(hero).toHaveAttribute("data-look", "rogue");
+    await page.getByTestId("home-look-prev").click();
+    await page.getByTestId("home-look-prev").click();
+    await expect(hero).toHaveAttribute("data-look", "bard");
+    await hero.click();
+    await expect(hero).toHaveAttribute("data-look", "adventurer");
+    await expect(hero).toHaveAccessibleName("Personaje: Aventurero: Siguiente personaje");
+  });
+
   await test.step("choosing Hardcore lights the castle red and its button opens Hardcore", async () => {
     await page.getByTestId("home-mode-hardcore").click();
     await expect(page.getByTestId("home-chosen-mode")).toHaveAttribute("data-mode", "hardcore");

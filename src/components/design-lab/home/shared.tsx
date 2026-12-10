@@ -26,7 +26,7 @@ export { SlotRow } from "@/components/home/slot-row";
 export { fitPixel, statusText, ctaText };
 export { styles };
 
-/** The lab's words: the game's home words (`dict.home`) and the lab's own (A–G, the look controls). */
+/** The lab's words: the game's home words (`dict.home`) and the lab's own (A–G). */
 export type Copy = Dictionary["home"] & (typeof COPY)["es-CL"];
 
 /** What every home gets: the day's sample, the language, whether motion is reduced and the adventurer to draw. */
