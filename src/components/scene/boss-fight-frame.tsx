@@ -1,5 +1,7 @@
 "use client";
 
+import { useDevLook } from "@/lib/dev/dev-look";
+import type { Look } from "./looks";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { GAME_CONFIG } from "@/config/game";
@@ -83,7 +85,7 @@ const shakeAt = (t: number, from: number, ms: number, amplitude: number): FightS
 };
 
 /** The fight at time `t`: the boss, the adventurer, the strikes' items and numbers, the health bar and flashes. */
-export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFightPlan; t: number; design: BossDesignId; loadout: Loadout; uid: string }): {
+export function bossFightFrame({ plan, t, design, loadout, uid, character }: { plan: BossFightPlan; t: number; design: BossDesignId; loadout: Loadout; uid: string; character?: Look }): {
   svg: ReactNode;
   shake: FightShake | null;
 } {
@@ -111,11 +113,11 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
     // Fades only: the standoff, then the outcome.
     const out = prog(t, plan.hitAt, plan.hitAt + 150);
     const ending = plan.won ? (
-      <Fighter pose="victory" x={STAND_X} loadout={loadout} filter={`url(#${uid}-aura)`} />
+      <Fighter pose="victory" x={STAND_X} loadout={loadout} look={character} filter={`url(#${uid}-aura)`} />
     ) : (
       <>
         <Boss design={design} look="laugh" />
-        <Fighter pose="fallen" x={STAND_X - 4} loadout={loadout} />
+        <Fighter pose="fallen" x={STAND_X - 4} loadout={loadout} look={character} />
       </>
     );
     return {
@@ -126,7 +128,7 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
           </defs>
           <g opacity={1 - out}>
             <Boss design={design} />
-            <Fighter pose="idle" x={STAND_X} loadout={loadout} filter={`url(#${uid}-aura)`} />
+            <Fighter pose="idle" x={STAND_X} loadout={loadout} look={character} filter={`url(#${uid}-aura)`} />
           </g>
           <g opacity={out}>{ending}</g>
           <HealthBar x={barX} y={barY} width={barW} left={out < 0.5 ? plan.health : plan.strikes.at(-1)!.left} health={plan.health} opacity={plan.won ? 1 - out : 1} />
@@ -210,7 +212,7 @@ export function bossFightFrame({ plan, t, design, loadout, uid }: { plan: BossFi
           {current?.tier && <GlowFilter id={`${uid}-item`} color={TIER_COLORS[current.tier].base} strength={1.2} />}
         </defs>
         <Boss design={design} x={bossX} look={look} crumble={crumble} bob={bossBob} />
-        <Fighter pose={pose} x={advX} loadout={loadout} filter={!plan.won && t >= plan.hitAt ? undefined : `url(#${uid}-aura)`} animated={pose === "walk"} />
+        <Fighter pose={pose} x={advX} loadout={loadout} look={character} filter={!plan.won && t >= plan.hitAt ? undefined : `url(#${uid}-aura)`} animated={pose === "walk"} />
         {pop}
         <HealthBar x={barX} y={barY} width={barW} left={crumble > 0 ? 0 : hp} health={plan.health} opacity={1 - crumble} />
         {numbers}
@@ -237,6 +239,7 @@ function HealthBar({ x, y, width, left, health, opacity }: { x: number; y: numbe
 /** The fight playing in real time from when it mounts (requestAnimationFrame), until `plan.total`. */
 export function BossFightLayer({ plan, design, loadout, uid }: { plan: BossFightPlan; design: BossDesignId; loadout: Loadout; uid: string }) {
   const [t, setT] = useState(0);
+  const character = useDevLook();
   useEffect(() => {
     const start = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
@@ -246,7 +249,7 @@ export function BossFightLayer({ plan, design, loadout, uid }: { plan: BossFight
     });
     return () => cancelAnimationFrame(frame);
   }, [plan]);
-  const { svg, shake } = bossFightFrame({ plan, t, design, loadout, uid });
+  const { svg, shake } = bossFightFrame({ plan, t, design, loadout, uid, character });
   return (
     <g transform={shake ? `translate(${shake.dx} ${shake.dy})` : undefined} data-testid="boss-fight" data-won={plan.won} data-ms={plan.total} data-boss={design}>
       {svg}

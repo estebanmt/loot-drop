@@ -1,0 +1,23 @@
+{
+  "id": "monk", "name": "Monje",
+  "description": "Bald and wearing a robe; the helm letters on the scalp",
+  "cells": "../../../docs/adventurers/source/cells/monk-poses.json",
+  "palette": {
+    "o": "#14101f", "s": "#fecc85", "S": "#e59a59",
+    "t": "#cf9a2a", "T": "#a87418",
+    "b": "#6d3e19", "B": "#4a2810",
+    "r": "#d32a2a",
+    "k": "#5e4228"
+  },
+  "defaults": { "H": "s", "I": "s", "J": "S", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "S", "q": "s", "a": "r" },
+  "rules": [
+    ["#171322", "o"],
+    ["#fecc85", "H", "hair"], ["#fecc85", "s", "face hands none torso scarf belt"], ["#fecc85", "q", "feet legs"],
+    ["#e59a59", "J", "hair"], ["#e59a59", "S", "face hands none torso scarf belt"], ["#e59a59", "K", "feet legs"],
+    ["#f5b375", "q", "feet"], ["#d1863c", "K", "feet"],
+    ["#e09c23", "t"], ["#ca881f", "t"], ["#b27511", "T"], ["#90580f", "T"], ["#9e640e", "T"],
+    ["#6d3e19", "b", "belt torso scarf legs hands"], ["#6d3e19", "k", "feet"],
+    ["#552f13", "B", "belt torso scarf legs hands"], ["#552f13", "k", "feet"], ["#77451e", "b"],
+    ["#d31d1e", "a"]
+  ]
+}

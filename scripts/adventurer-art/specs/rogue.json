@@ -1,0 +1,28 @@
+{
+  "id": "rogue",
+  "name": "Pícara",
+  "description": "Hooded rogue, hood up over short dark hair, a short cape and soft leather boots",
+  "cells": "../../../docs/adventurers/source/cells/rogue-poses.json",
+  "palette": {
+    "o": "#14101f",
+    "r": "#6e1430", "w": "#a8264e", "x": "#440a1c",
+    "h": "#4d2a19", "j": "#3a1f14",
+    "s": "#f6c278", "S": "#e09453", "e": "#1b1b2f",
+    "t": "#6e1430", "T": "#3a1f14",
+    "p": "#3b3654", "P": "#262339",
+    "q": "#ca863b", "k": "#876a3a", "K": "#5e4020",
+    "y": "#f2c230"
+  },
+  "defaults": { "H": "r", "I": "w", "J": "x", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "q", "a": "y" },
+  "rules": [
+    ["#161322", "o"],
+    ["#771227", "H", "hair face none"], ["#771227", "t", "scarf torso belt legs hands feet"],
+    ["#490c19", "J", "hair face none"], ["#490c19", "t", "scarf torso belt legs hands feet"],
+    ["#3a1f14", "j", "hair face"], ["#3a1f14", "T", "scarf torso belt legs hands feet none"],
+    ["#4d2a19", "h", "hair face"], ["#4d2a19", "T", "scarf torso belt legs hands feet none"],
+    ["#f6c278", "s"], ["#e09453", "S"],
+    ["#262339", "P"], ["#3b3654", "p"],
+    ["#965f26", "k"], ["#ca863b", "q"], ["#76441c", "K"],
+    ["#fed029", "a"], ["#c09007", "a"]
+  ]
+}

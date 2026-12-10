@@ -1,4 +1,5 @@
 import { ADVENTURER_FRAMES, ADVENTURER_SIZE, frameBounds, PLAIN_PALETTE, type Frame } from "./adventurer-frames";
+import { lookPalette, REGULAR_LOOK, type Look } from "./looks";
 import { PixelSvg, Sprite, type Palette } from "./sprite";
 
 /**
@@ -26,25 +27,31 @@ export function FrameSprite({ frame, palette, x, y, className }: { frame: Frame;
 /** The SVG transform that mirrors a box at x around its centre (gear and wide frames mirror with it). */
 export const mirrorBox = (x: number) => `translate(${x * 2 + ADVENTURER_SIZE.width} 0) scale(-1 1)`;
 
-/** The adventurer as an SVG group with its box's top-left at (x, y). `animated` runs the idle bob or the walk cycle. */
-export function AdventurerSprite({ pose, x = 0, y = 0, animated = true, facing = "right" }: {
+/**
+ * The adventurer as an SVG group with its box's top-left at (x, y). `animated` runs the idle bob or the walk cycle.
+ * `look` draws another character (`looks.ts`; same frames and layout), the regular adventurer by default.
+ */
+export function AdventurerSprite({ pose, x = 0, y = 0, animated = true, facing = "right", look = REGULAR_LOOK }: {
   pose: AdventurerPose;
   x?: number;
   y?: number;
   animated?: boolean;
   facing?: "left" | "right";
+  look?: Look;
 }) {
   const flip = facing === "left" ? mirrorBox(x) : undefined;
+  const frames = look.frames;
+  const palette = look === REGULAR_LOOK ? PLAIN_PALETTE : lookPalette(look);
   let body;
   if (pose === "walk" && animated) {
     body = (
       <>
-        <FrameSprite frame={ADVENTURER_FRAMES.idle} palette={PLAIN_PALETTE} x={x} y={y} className="scene-frame-a" />
-        <FrameSprite frame={ADVENTURER_FRAMES.walk} palette={PLAIN_PALETTE} x={x} y={y} className="scene-frame-b" />
+        <FrameSprite frame={frames.idle} palette={palette} x={x} y={y} className="scene-frame-a" />
+        <FrameSprite frame={frames.walk} palette={palette} x={x} y={y} className="scene-frame-b" />
       </>
     );
   } else {
-    body = <FrameSprite frame={ADVENTURER_FRAMES[pose]} palette={PLAIN_PALETTE} x={x} y={y} className={pose === "idle" && animated ? "scene-bob" : undefined} />;
+    body = <FrameSprite frame={frames[pose]} palette={palette} x={x} y={y} className={pose === "idle" && animated ? "scene-bob" : undefined} />;
   }
   return <g transform={flip}>{body}</g>;
 }

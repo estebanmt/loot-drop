@@ -1,0 +1,277 @@
+{
+  "id": "rogue",
+  "name": "Pícara",
+  "description": "Hooded rogue, hood up over short dark hair, a short cape and soft leather boots",
+  "palette": {
+    "o": "#14101f",
+    "r": "#6e1430",
+    "w": "#a8264e",
+    "x": "#440a1c",
+    "h": "#4d2a19",
+    "j": "#3a1f14",
+    "s": "#f6c278",
+    "S": "#e09453",
+    "e": "#1b1b2f",
+    "t": "#6e1430",
+    "T": "#3a1f14",
+    "p": "#3b3654",
+    "P": "#262339",
+    "q": "#ca863b",
+    "k": "#876a3a",
+    "K": "#5e4020",
+    "y": "#f2c230"
+  },
+  "slotLetters": {
+    "helm": {
+      "H": {
+        "default": "r",
+        "tier": "base"
+      },
+      "I": {
+        "default": "w",
+        "tier": "light"
+      },
+      "J": {
+        "default": "x",
+        "tier": "dark"
+      }
+    },
+    "chestArmour": {
+      "t": {
+        "default": "t",
+        "tier": "base"
+      },
+      "T": {
+        "default": "T",
+        "tier": "dark"
+      }
+    },
+    "gloves": {
+      "g": {
+        "default": "s",
+        "tier": "light"
+      },
+      "G": {
+        "default": "S",
+        "tier": "base"
+      }
+    },
+    "boots": {
+      "k": {
+        "default": "k",
+        "tier": "base"
+      },
+      "K": {
+        "default": "K",
+        "tier": "dark"
+      },
+      "q": {
+        "default": "q",
+        "tier": "light"
+      }
+    },
+    "trinket": {
+      "a": {
+        "default": "y",
+        "tier": "gem"
+      }
+    }
+  },
+  "frames": {
+    "idle": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        ".....ooooo...",
+        "...ooHHHHHo..",
+        "..oJHHHHHHHo.",
+        "..oHHHjjjjHo.",
+        ".oJHHjhhjhjHo",
+        ".oJHjhSjSShHo",
+        ".oJHjsossosJo",
+        ".oJJjssssssJo",
+        "..oJHjSsssJo.",
+        "...ottoooto..",
+        "..ottttattto.",
+        ".otttttTttto.",
+        ".otttTTTTTto.",
+        "oTToTTTTTToTo",
+        "oggoTTTTTTogo",
+        "oggoTTTPTTogo",
+        ".oooPPPppPoo.",
+        "...oppPoPpo..",
+        "..oPppooPpo..",
+        "..okqk.okqk..",
+        "..kqqk.okqqk."
+      ]
+    },
+    "walk": {
+      "dx": -1,
+      "dy": 0,
+      "rows": [
+        "......ooooo.....",
+        "....ooHHHHHo....",
+        "...oJHHHHHHHo...",
+        "...oHHHjjjjHo...",
+        "..oJHHjhhjhjHo..",
+        "..oJHjhSjSShHo..",
+        "..oJHjsossosJo..",
+        "..oJJjssssssJo..",
+        "...oJHjSsssJo...",
+        "...otttoooto....",
+        "..otttttattt....",
+        ".oTtttttTttto...",
+        ".oTToTTTTTToToo.",
+        "ogTooTTTTTToTggo",
+        "oggooTTTTTTooGgo",
+        ".oo.oTTTTPoo.oo.",
+        "....oooppppo....",
+        "...oPPPoPpppo...",
+        "..oPPPo..oPkko..",
+        "..oqqo...okkqqo.",
+        "..okqqo..oKkkqo."
+      ]
+    },
+    "reach": {
+      "dx": -1,
+      "dy": 2,
+      "rows": [
+        "......ooooo.......",
+        "....ooHHHHHo......",
+        "...oJHHHHHHHo.....",
+        "...oHHHjjjjHo.....",
+        "..oJHHjhhjhjHo....",
+        "..oJHjhSjSShHo....",
+        "..oJHjsossosJo....",
+        "..oJJjssssssJo....",
+        "....JHjsssso...oo.",
+        "...otatooooogTTGgo",
+        "...oTTTTTTTgggoGGo",
+        "...oTTTTTTTGggooo.",
+        "..oTTToooooooo....",
+        "..oTTTTTTooo......",
+        "..oTTTTTTPppo.....",
+        "..oTTTToPPPpo.....",
+        ".oooPPooooPpo.....",
+        "okkPppo..okko.....",
+        "okooPPo..okqqo...."
+      ]
+    },
+    "strike": {
+      "dx": -3,
+      "dy": 0,
+      "rows": [
+        "........ooooo........",
+        "......ooHHHHHo.......",
+        ".....oJHHHHHHHo......",
+        ".....oHHHjjjjHo......",
+        "....oJHHjhhjhjHo.....",
+        "....oJHjhSjSShHo.....",
+        "....oJHjsossosJo.....",
+        "....oJJjssssssJo.....",
+        ".....oJHjSsssJoooooo.",
+        "...ooTtttooottTTTgggo",
+        "..oTTTTtttattTTTTGggo",
+        "..oTTooTTtttTooooooo.",
+        "..oToggoTTTTTo.......",
+        "..oTGggoTTTTo........",
+        "...ooooTTTTTo........",
+        "....oTTTTTPppo.......",
+        "...oPPppPPPpppo......",
+        "..oPppppooPPPpo......",
+        "..oPPpoo...oPPo......",
+        ".okkko.....okko......",
+        "pkqqo......okqqo....."
+      ]
+    },
+    "crouch": {
+      "dx": -1,
+      "dy": 3,
+      "rows": [
+        "......ooo.....",
+        "....ooHHHo....",
+        "...oJHHHHHo...",
+        "...oHHHHHHo...",
+        "..oJHHjhjjHo..",
+        "..oJHjSjSSjo..",
+        "...JHsPssPo...",
+        "...oJssssso...",
+        "..oTttssso....",
+        ".oTTTtattTooo.",
+        "oTToTTtttTTggo",
+        "oTggoTTtooTGgo",
+        ".oGGoTTTo.ooo.",
+        "..ooTTPTpo....",
+        "..oPPooPppo...",
+        ".oPpo..oPpo...",
+        "okqo...okqo...",
+        "oqqo...okqqo.."
+      ]
+    },
+    "victory": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        ".....ooooo...oo.",
+        "...ooHHHHHo.oggo",
+        "..oJHHHHHHHooGgo",
+        "..oHHHjjjjHooTTo",
+        ".oJHHjhhjhjHoTTo",
+        ".oJHjhSjSShHoTTo",
+        ".oJHjsossosJoTTo",
+        ".oJJjssssssJTTTo",
+        "..oJHjSsssJoTTo.",
+        "...ottooottTTo..",
+        "..ottttatttTTo..",
+        ".otttttTttTTo...",
+        ".otttTTTTTTo....",
+        "oTToTTTTTTo.....",
+        "oggoTTTTTTo.....",
+        "oggoTTTPTTo.....",
+        ".oooPPPppPo.....",
+        "...oppPoPpo.....",
+        "..oPppooPpo.....",
+        "..okqk.okqk.....",
+        "..kqqk.okqqk...."
+      ]
+    },
+    "kneel": {
+      "dx": 0,
+      "dy": 4,
+      "rows": [
+        "......oooo...",
+        ".....oJHHHo..",
+        "....oJHHHHHo.",
+        "...oJHHHHHHHo",
+        "...oJHHhhjHHo",
+        "...oJHjShhjHo",
+        "....oHsosoojo",
+        "...ottssssoo.",
+        "..oTTtasso...",
+        "..oTTTtttTo..",
+        "..oTToTtoTo..",
+        "..oTToTToTo..",
+        "..oGgoTPpoGo.",
+        ".ooGgoPPPpGo.",
+        ".okoopooPpo..",
+        "okkPppookqo..",
+        "okoooo.okqqo."
+      ]
+    },
+    "fallen": {
+      "dx": -3,
+      "dy": 12,
+      "rows": [
+        "..oo..............",
+        ".ohjooo.........oo",
+        "oHhKsssoooooooooqo",
+        "oHHhsssSttTTTPPPko",
+        "oHHjossSaTTTTpoooq",
+        "oHHHhsSttTTTooppqq",
+        "oJHHHJJtTTTTggoPkk",
+        ".oJJJJooTTTTGgoooo",
+        "..oooo..oooooo...."
+      ]
+    }
+  }
+}

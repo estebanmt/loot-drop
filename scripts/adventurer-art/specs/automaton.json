@@ -1,0 +1,122 @@
+{
+  "id": "automaton",
+  "name": "Autómata",
+  "description": "A steampunk humanoid made of brass",
+  "cells": "../../../docs/adventurers/source/cells/automaton-poses.json",
+  "palette": {
+    "o": "#14101f",
+    "h": "#d9a83a",
+    "i": "#f4e08a",
+    "j": "#a67115",
+    "m": "#d9a83a",
+    "n": "#a67115",
+    "u": "#5e2a16",
+    "e": "#3ef0d0",
+    "E": "#1b9d90",
+    "t": "#ca5339",
+    "k": "#2b2833",
+    "K": "#1d1b24"
+  },
+  "defaults": {
+    "H": "h",
+    "I": "i",
+    "J": "j",
+    "t": "t",
+    "T": "n",
+    "g": "m",
+    "G": "n",
+    "k": "k",
+    "K": "K",
+    "q": "k",
+    "a": "e"
+  },
+  "handShade": "nuT",
+  "rules": [
+    [
+      "#161221",
+      "o"
+    ],
+    [
+      "#e1a52a",
+      "H",
+      "hair"
+    ],
+    [
+      "#e1a52a",
+      "m",
+      "face torso scarf hands legs belt none feet"
+    ],
+    [
+      "#c1891d",
+      "H",
+      "hair"
+    ],
+    [
+      "#c1891d",
+      "m",
+      "face torso scarf hands legs belt none feet"
+    ],
+    [
+      "#a67115",
+      "J",
+      "hair"
+    ],
+    [
+      "#a67115",
+      "T",
+      "torso scarf belt"
+    ],
+    [
+      "#a67115",
+      "n",
+      "face hands legs none feet"
+    ],
+    [
+      "#8b5513",
+      "J",
+      "hair"
+    ],
+    [
+      "#8b5513",
+      "T",
+      "torso scarf belt"
+    ],
+    [
+      "#8b5513",
+      "n",
+      "face hands legs none feet"
+    ],
+    [
+      "#ca5339",
+      "t"
+    ],
+    [
+      "#93311d",
+      "t"
+    ],
+    [
+      "#5b2913",
+      "u"
+    ],
+    [
+      "#2b2833",
+      "k"
+    ],
+    [
+      "#413d4b",
+      "k"
+    ],
+    [
+      "#21f4d2",
+      "e"
+    ],
+    [
+      "#1b9d90",
+      "E"
+    ],
+    [
+      "#fe9e14",
+      "a"
+    ]
+  ]
+}

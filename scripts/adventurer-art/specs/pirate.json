@@ -1,0 +1,27 @@
+{
+  "id": "pirate", "name": "Corsaria",
+  "description": "Swashbuckler with a bandana over curly hair, a loose striped shirt and turned-down boots",
+  "cells": "../../../docs/adventurers/source/cells/pirate-poses.json",
+  "palette": {
+    "o": "#14101f", "h": "#dd233a", "i": "#f04858", "j": "#861040",
+    "n": "#2a2440",
+    "s": "#f8c187", "S": "#dc9260", "e": "#1a1e35",
+    "t": "#dd233a", "T": "#27263b",
+    "b": "#934720", "B": "#5e2b11",
+    "p": "#3a3748", "P": "#27263b",
+    "k": "#302c40", "K": "#1c1a28",
+    "y": "#f7c31a"
+  },
+  "defaults": { "H": "h", "I": "i", "J": "j", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "k", "a": "y" },
+  "rules": [
+    ["#171422", "o"], ["#2f1221", "o"],
+    ["#dd233a", "H", "hair face none"], ["#dd233a", "t", "torso scarf hands belt legs feet"],
+    ["#a91527", "J", "hair face none"], ["#a91527", "t", "torso scarf hands belt legs feet"], ["#911727", "t"],
+    ["#27263b", "T", "torso scarf hands belt"], ["#27263b", "P", "legs"], ["#27263b", "k", "feet"], ["#27263b", "n", "hair face none"],
+    ["#423f49", "p", "legs belt torso"], ["#423f49", "k", "feet"],
+    ["#1a1e35", "e", "face hair"], ["#1a1e35", "T", "torso scarf"],
+    ["#934720", "b"], ["#9e4d22", "b"], ["#5e2b11", "B"],
+    ["#f8c187", "s"], ["#dc9260", "S"],
+    ["#f7c31a", "a"]
+  ]
+}

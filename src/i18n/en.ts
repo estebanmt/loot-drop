@@ -117,5 +117,8 @@ export const en: Dictionary = {
     forceBoss: "Force boss",
     forceBossWin: "Win",
     forceBossLoss: "Loss",
+    look: "Character",
+    lookRegular: "Regular adventurer",
+    lookHint: "Draws another adventurer look (PLAN.md step 28). Only the art changes.",
   },
 };

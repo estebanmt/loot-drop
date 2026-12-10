@@ -1,0 +1,279 @@
+{
+  "id": "dwarf",
+  "name": "Enano",
+  "description": "Stocky bearded fighter, braided beard over the chest, bald head with a leather cap",
+  "palette": {
+    "o": "#14101f",
+    "h": "#5a2c12",
+    "i": "#8a6440",
+    "j": "#3a1c0b",
+    "s": "#f8b673",
+    "S": "#db8b4e",
+    "e": "#171c37",
+    "B": "#d65302",
+    "L": "#e97718",
+    "D": "#a22f08",
+    "t": "#2a3f6e",
+    "T": "#1f2c57",
+    "b": "#3f2210",
+    "y": "#f6cf36",
+    "p": "#442b25",
+    "P": "#2e1a13",
+    "k": "#4e250f",
+    "K": "#2e1a13",
+    "q": "#6a4a30"
+  },
+  "slotLetters": {
+    "helm": {
+      "H": {
+        "default": "h",
+        "tier": "base"
+      },
+      "I": {
+        "default": "i",
+        "tier": "light"
+      },
+      "J": {
+        "default": "j",
+        "tier": "dark"
+      }
+    },
+    "chestArmour": {
+      "t": {
+        "default": "t",
+        "tier": "base"
+      },
+      "T": {
+        "default": "T",
+        "tier": "dark"
+      }
+    },
+    "gloves": {
+      "g": {
+        "default": "s",
+        "tier": "light"
+      },
+      "G": {
+        "default": "S",
+        "tier": "base"
+      }
+    },
+    "boots": {
+      "k": {
+        "default": "k",
+        "tier": "base"
+      },
+      "K": {
+        "default": "K",
+        "tier": "dark"
+      },
+      "q": {
+        "default": "q",
+        "tier": "light"
+      }
+    },
+    "trinket": {
+      "a": {
+        "default": "y",
+        "tier": "gem"
+      }
+    }
+  },
+  "frames": {
+    "idle": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        "....ooooo....",
+        "...oHIIHIo...",
+        "..oHIIIIHIo..",
+        ".oHIIHHHHHIo.",
+        ".oHIHSssssHo.",
+        ".oHHSBBssBBo.",
+        ".osHSsesseSo.",
+        ".oSDSsssssBo.",
+        "..oDBBLBBLBo.",
+        "..oTDLLDBDBo.",
+        ".oTtTDBaDBTo.",
+        ".oTttTbLLTto.",
+        "oTtTtttDBtTto",
+        "oTToTTTDBToTo",
+        "oggobbbDLbogo",
+        "oggoTttTTtogo",
+        ".ooTtttPPtTo.",
+        "...oPPPoPPo..",
+        "..oPkPooPko..",
+        "..oKKo.oKKo..",
+        ".okkko.oKkkK."
+      ]
+    },
+    "walk": {
+      "dx": -1,
+      "dy": 0,
+      "rows": [
+        ".....ooooo......",
+        "....oHIIHIo.....",
+        "...oHIIIIHIo....",
+        "..oHIIHHHHHIo...",
+        "..oHIHSssssHo...",
+        "..oHHSBBssBBo...",
+        "..osHSsesseSo...",
+        "..oSDSsssssBo...",
+        "...oDBBLBBLBo...",
+        "...oTDBDLBBLo...",
+        "..oTtTDBaBLDo...",
+        ".oTttTTbBBBto...",
+        ".ottoTttTBToToo.",
+        "ogtooTTTTBBoTggo",
+        "oggoobbbbDbooGgo",
+        ".oo.oTtttTto.oo.",
+        "....oTTTPpto....",
+        "...oPPPoPpppo...",
+        "..oPPPo..oPkKo..",
+        "..okko...oKKqqo.",
+        "..oKkqo..oKkkko."
+      ]
+    },
+    "reach": {
+      "dx": -1,
+      "dy": 2,
+      "rows": [
+        ".....ooooo........",
+        "....oHIIHIo.......",
+        "...oHIIIIHIo......",
+        "..oHIIHHHHHIo.....",
+        "..oHIHSssssHo.....",
+        "..oHHSBBssBBo.....",
+        "..osHSsesseSo.....",
+        "..oSDSsssssBo.....",
+        "....DBBLBBLBo..oo.",
+        "...oTaTooooogTTGgo",
+        "...oTtttttTgggoGGo",
+        "...oTTttttTGggooo.",
+        "..oTTToooooooo....",
+        "..oTTtTTTBoo......",
+        "..obbbbybDppo.....",
+        "..oTTttoPPPpo.....",
+        ".oooPPooooPpo.....",
+        "okkPppP..okko.....",
+        "okooPPo..okqqo...."
+      ]
+    },
+    "strike": {
+      "dx": -3,
+      "dy": 0,
+      "rows": [
+        ".......ooooo.........",
+        "......oHIIHIo........",
+        ".....oHIIIIHIo.......",
+        "....oHIIHHHHHIo......",
+        "....oHIHSssssHo......",
+        "....oHHSBBssBBo......",
+        "....osHSsesseSo......",
+        "....oSDSsssssBo......",
+        ".....oDBBLBBLBoooooo.",
+        "...ooTTDBDLBBLTtTgggo",
+        "..oTTtTTDBaBBDTTTGggo",
+        "..ottootTbBBBooooooo.",
+        "..otoggottTBTo.......",
+        "..oTGggoTTTBB........",
+        "...oooobbybDo........",
+        "....oTTttttDpo.......",
+        "...oPPppPPPpppo......",
+        "..oPppppooPPPpo......",
+        "..oPPpoo...oPPo......",
+        ".okkko.....okko......",
+        "okqqo......okqqo....."
+      ]
+    },
+    "crouch": {
+      "dx": -1,
+      "dy": 3,
+      "rows": [
+        ".....oooo.....",
+        "....oIIHIo....",
+        "...oHIIIHIo...",
+        "..oHIHHHHHo...",
+        "..oHHSsssso...",
+        "..oHHBBssBo...",
+        "..oSHsesseo...",
+        "...oBssssso...",
+        "..oTDBLBBLo...",
+        ".ottTBaBLDooo.",
+        "otTotTDLDTTggo",
+        "oTggottBooTGgo",
+        ".oGGobyBo.ooo.",
+        "..ooTttbpo....",
+        "..oPPooPppo...",
+        ".oPpo..oPpo...",
+        "oKKo...oKKo...",
+        "okko...oKkko.."
+      ]
+    },
+    "victory": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        "....ooooo....oo.",
+        "...oHIIHIo..oggo",
+        "..oHIIIIHIo.oGgo",
+        ".oHIIHHHHHIooTTo",
+        ".oHIHSssssHooTto",
+        ".oHHSBBssBBooTto",
+        ".osHSsesseSooTto",
+        ".oSDSsssssBoTtto",
+        "..oDBBLBBLBTtto.",
+        "..oDBLDsSBBTto..",
+        "..oTTBBaBBTtTo..",
+        ".oTttTDBLTtTo...",
+        ".ottTttBDtTo....",
+        "oTToTTTDBTo.....",
+        "oggobbbDLbo.....",
+        "oggoTttTTto.....",
+        ".ooTtttPPtTo....",
+        "...oPPPoPPo.....",
+        "..oPkPooPko.....",
+        "..oKKK.oKKo.....",
+        "..KkkK.oKkkK...."
+      ]
+    },
+    "kneel": {
+      "dx": 0,
+      "dy": 4,
+      "rows": [
+        "......oooo...",
+        ".....oHIHIo..",
+        "....oHIIIHIo.",
+        "...oHHIIIHIo.",
+        "...oHHHHHHIo.",
+        "...oSHBBssHo.",
+        "....oBsesBBo.",
+        "...oTBsssBo..",
+        "..oTtBLBBLo..",
+        "..oTtTBLLBo..",
+        "..oTtoDBBTo..",
+        "..oTToTaoTo..",
+        "..oGgoyDpoGo.",
+        ".ooGgoPPPpGo.",
+        ".oKoopooPpo..",
+        "okKPppooKKo..",
+        "okoooo.oKkko."
+      ]
+    },
+    "fallen": {
+      "dx": -3,
+      "dy": 12,
+      "rows": [
+        "..................",
+        ".ooooooooo......oo",
+        "oIHsBsBLBBooooooko",
+        "oHHsBsBBBDTytPPPKo",
+        "oIHsssSBaTtbtpoook",
+        "oIIHSBBBDTTbooppkk",
+        "oHIIHSBDTtttggoPKK",
+        ".oHHHHooTTTTGgoooo",
+        "..oooo..oooooo...."
+      ]
+    }
+  }
+}

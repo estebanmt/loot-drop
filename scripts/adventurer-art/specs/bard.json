@@ -1,0 +1,31 @@
+{
+  "id": "bard", "name": "Juglar",
+  "description": "Traveling minstrel with a feathered beret, a puffed-sleeve doublet and pointed shoes",
+  "cells": "../../../docs/adventurers/source/cells/bard-poses.json",
+  "palette": {
+    "o": "#14101f", "h": "#872b5d", "i": "#a43e76", "j": "#5c1c40",
+    "w": "#ece6d2", "W": "#c8b99a",
+    "n": "#4a2511", "N": "#704020",
+    "s": "#f4c080", "S": "#e49756",
+    "t": "#c89a28", "T": "#6e2450",
+    "b": "#a36f12",
+    "p": "#3a2b46", "P": "#261e36",
+    "k": "#593621", "K": "#3e2010", "q": "#806040",
+    "y": "#fed102"
+  },
+  "defaults": { "H": "h", "I": "i", "J": "j", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "q", "a": "y" },
+  "rules": [
+    ["#171322", "o"], ["#40122e", "o"],
+    ["#872b5d", "H", "hair face none"], ["#872b5d", "T", "torso scarf hands belt legs"],
+    ["#5c1c40", "J", "hair face none"], ["#5c1c40", "T", "torso scarf hands belt legs"],
+    ["#a43e76", "I", "hair face none"], ["#a43e76", "T", "torso scarf hands"], ["#933265", "H"],
+    ["#ece6d2", "w"], ["#c8b99a", "W"],
+    ["#d4991f", "t"], ["#bd841a", "t"], ["#a36f12", "t", "torso scarf"], ["#a36f12", "b", "belt legs"],
+    ["#4a2511", "n", "hair face none"], ["#4a2511", "K", "feet legs"],
+    ["#704020", "N", "hair face none"], ["#704020", "q", "feet legs"],
+    ["#593621", "k"],
+    ["#261e36", "P", "legs torso belt feet"], ["#261e36", "o", "face hair"], ["#3a2b46", "p"],
+    ["#fed102", "a"],
+    ["#f4c080", "s"], ["#e49756", "S"]
+  ]
+}

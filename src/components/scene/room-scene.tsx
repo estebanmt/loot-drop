@@ -1,5 +1,6 @@
 "use client";
 
+import { useDevLook } from "@/lib/dev/dev-look";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { Slot } from "@/lib/items/names";
@@ -128,6 +129,7 @@ export function RoomScene({
   label?: string;
 }) {
   const [box, size] = useBoxSize();
+  const look = useDevLook();
   const uid = svgId(useId(), "room");
   const room = { width: size.width, height: Math.max(0, size.height - reserveBottom) };
   const scale = pixelScale(room, SCENE, fit, min);
@@ -193,7 +195,7 @@ export function RoomScene({
                   <>
                     <Boss design={scene.boss.design} />
                     <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
-                      <Fighter pose={scene.pose === "walk" ? "walk" : "idle"} x={0} loadout={scene.boss.loadout} animated />
+                      <Fighter pose={scene.pose === "walk" ? "walk" : "idle"} x={0} loadout={scene.boss.loadout} animated look={look} />
                     </g>
                   </>
                 )}
@@ -215,7 +217,7 @@ export function RoomScene({
                 )}
                 <g clipPath={`url(#${uid}-scene)`}>
                   <g style={{ transform: `translateX(${scene.adventurerX}px)`, transition: `transform ${scene.moveMs}ms linear` }}>
-                    <AdventurerSprite pose={scene.pose} y={FLOOR_Y - ADVENTURER_SIZE.height} />
+                    <AdventurerSprite pose={scene.pose} y={FLOOR_Y - ADVENTURER_SIZE.height} look={look} />
                   </g>
                 </g>
                 {layers && (

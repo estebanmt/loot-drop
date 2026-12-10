@@ -1,0 +1,272 @@
+{
+  "id": "automaton",
+  "name": "Autómata",
+  "description": "A steampunk humanoid made of brass",
+  "palette": {
+    "o": "#14101f",
+    "h": "#d9a83a",
+    "i": "#f4e08a",
+    "j": "#a67115",
+    "m": "#d9a83a",
+    "n": "#a67115",
+    "u": "#5e2a16",
+    "e": "#3ef0d0",
+    "E": "#1b9d90",
+    "t": "#ca5339",
+    "k": "#2b2833",
+    "K": "#1d1b24"
+  },
+  "slotLetters": {
+    "helm": {
+      "H": {
+        "default": "h",
+        "tier": "base"
+      },
+      "I": {
+        "default": "i",
+        "tier": "light"
+      },
+      "J": {
+        "default": "j",
+        "tier": "dark"
+      }
+    },
+    "chestArmour": {
+      "t": {
+        "default": "t",
+        "tier": "base"
+      },
+      "T": {
+        "default": "n",
+        "tier": "dark"
+      }
+    },
+    "gloves": {
+      "g": {
+        "default": "m",
+        "tier": "light"
+      },
+      "G": {
+        "default": "n",
+        "tier": "base"
+      }
+    },
+    "boots": {
+      "k": {
+        "default": "k",
+        "tier": "base"
+      },
+      "K": {
+        "default": "K",
+        "tier": "dark"
+      },
+      "q": {
+        "default": "k",
+        "tier": "light"
+      }
+    },
+    "trinket": {
+      "a": {
+        "default": "e",
+        "tier": "gem"
+      }
+    }
+  },
+  "frames": {
+    "idle": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        "....ooooo....",
+        "...oHHHHHo...",
+        "..oJHHHHHHo..",
+        ".oJJHHHHHJHo.",
+        ".oJJJHHHHJHo.",
+        ".oHJJJJJJJJo.",
+        ".oJJHHeHHeHo.",
+        "..oJJHHHHHJo.",
+        "...oJJHHHJo..",
+        "..ooooooooo..",
+        ".oTmttootumo.",
+        ".omTttttttTo.",
+        "oTuutttattumo",
+        "omTtttttttTmo",
+        "oGGoottttouGo",
+        "ogGoTTmmnoTgo",
+        ".ooonunnunoo.",
+        "...ounoonuo..",
+        "..onmo.ouno..",
+        "..okko.okkoo.",
+        "..kkko.okkko."
+      ]
+    },
+    "walk": {
+      "dx": -1,
+      "dy": 0,
+      "rows": [
+        ".....ooooo......",
+        "....oHHHHHo.....",
+        "...oJHHHHHHo....",
+        "..oJJHHHHHJHo...",
+        "..oJJJHHHHJHo...",
+        "..oHJJJJJJJJo...",
+        "..oJJHHeHHeHo...",
+        "...oJJHHHHHJo...",
+        "....oJJHHHJo....",
+        "...outoooooo....",
+        "..ommtttttumo...",
+        ".omTTttttttTo...",
+        ".omuttttattumoo.",
+        "oguouttttttouGgo",
+        "ogGooouuuuoooGgo",
+        ".oo.oTTmmnoo.oo.",
+        "....oTunnuno....",
+        "...ounnoonuuo...",
+        "..onmuo..onmko..",
+        "..okko...onkkko.",
+        "..okkko..okkkko."
+      ]
+    },
+    "reach": {
+      "dx": -1,
+      "dy": 2,
+      "rows": [
+        ".....ooooo........",
+        "....oHHHHHo.......",
+        "...oJHHHHHHo......",
+        "..oJJHHHHHJHo.....",
+        "..oJJJHHHHJHo.....",
+        "..oHJJJJJJJJo.....",
+        "..oJJHHeHHeHo.....",
+        "...oJJHHHHHJo.....",
+        "....oaJHHHJo...oo.",
+        "...oooooooooGouggo",
+        "...ommmmummgggoGGo",
+        "...oTuTTTTTGGGooo.",
+        "..otuuoooooooo....",
+        "..ottttttooo......",
+        "..ottttttmmuo.....",
+        "..ouuTTTnnumo.....",
+        ".ooonmoooonmo.....",
+        "oknnnmo..onko.....",
+        "okkkkko..okkko...."
+      ]
+    },
+    "strike": {
+      "dx": -3,
+      "dy": 0,
+      "rows": [
+        ".......ooooo.........",
+        "......oHHHHHo........",
+        ".....oJHHHHHHo.......",
+        "....oJJHHHHHJHo......",
+        "....oJJJHHHHJHo......",
+        "....oHJJJJJJJJo......",
+        "....oJJHHeHHeHo......",
+        ".....oJJHHHHHJo......",
+        "......ooJJHHHooooooo.",
+        "...ooTTtoooooTmmmGggo",
+        "..oTmmTuttattTuTTGgGo",
+        "..ommoottttttooooooo.",
+        "..ommggottmtto.......",
+        "..oTGGGotttto........",
+        "...oooouutuuo........",
+        "....oTTTmmmnno.......",
+        "...onnmmnnnnnmo......",
+        "..onunmnooonnuo......",
+        "..onmmoo...onmo......",
+        ".okkmo.....onko......",
+        "okkko......okkko....."
+      ]
+    },
+    "crouch": {
+      "dx": -1,
+      "dy": 3,
+      "rows": [
+        ".....oooo.....",
+        "....oHHHHo....",
+        "...oJHHHHHo...",
+        "...oJHHHHJHo..",
+        "..oJJHJHHJHo..",
+        "..oHJJJJJJJo..",
+        "...oJHeHHeo...",
+        "...oJHHHHHo...",
+        "..oooTaHHo....",
+        ".oTTtoooomooo.",
+        "ouuotttttuuGgo",
+        "omggotmtoouGGo",
+        ".oGGottto.ooo.",
+        "..ooTmmuno....",
+        "..onnoonmuo...",
+        ".onuo..onmo...",
+        "okko...onko...",
+        "okko...okkko.."
+      ]
+    },
+    "victory": {
+      "dx": 0,
+      "dy": 0,
+      "rows": [
+        "....ooooo....oo.",
+        "...oHHHHHo..oggo",
+        "..oJHHHHHHo.HGgo",
+        ".oJJHHHHHJHooTTo",
+        ".oJJJHHHHJHoomTo",
+        ".oHJJJJJJJJoomTo",
+        ".oJJHHeHHeHoomTo",
+        "..oJJHHHHHJoTmTo",
+        "...oJJHHHJoTmTo.",
+        "..ooooooooTmmo..",
+        ".oTmttootumuTo..",
+        ".omTttttttTTo...",
+        "oTuutttattoo....",
+        "omTttttttto.....",
+        "oGGoottttoo.....",
+        "ogGoTTmmnoo.....",
+        ".ooonunnuno.....",
+        "...ounoonuo.....",
+        "..onmo.ouno.....",
+        "..okko.okkoo....",
+        "..kkko.okkko...."
+      ]
+    },
+    "kneel": {
+      "dx": 0,
+      "dy": 4,
+      "rows": [
+        "......oooo...",
+        ".....oJHHJo..",
+        "....oJHHHHHo.",
+        "...oJJHJHHJo.",
+        "...oHJJJHHJo.",
+        "...oHJHJHHHo.",
+        "....oJHEHHHo.",
+        "...otTHHHHo..",
+        "..ommtaHHo...",
+        "..oTTtttuTo..",
+        "..oTmottoTo..",
+        "..oTmottoTo..",
+        "..oGgomnmuGo.",
+        ".ooGGounumGo.",
+        ".okoomoonmo..",
+        "okknnmookko..",
+        "okoooo.okkko."
+      ]
+    },
+    "fallen": {
+      "dx": -3,
+      "dy": 12,
+      "rows": [
+        "..o...............",
+        ".oHoooo.........oo",
+        "oHJJEHHoooooooooko",
+        "oHHJHHHotatmunnnko",
+        "oHHJEHHttttmuuoook",
+        "oHHJHHJttttTooumkk",
+        "oHJJJJJtmummggonok",
+        ".oJHHJooTuTTGGoooo",
+        "..oooo..oooooo...."
+      ]
+    }
+  }
+}

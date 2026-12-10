@@ -118,6 +118,9 @@ export const esCL = {
     forceBoss: "Forzar jefe",
     forceBossWin: "Victoria",
     forceBossLoss: "Derrota",
+    look: "Personaje",
+    lookRegular: "Aventurero normal",
+    lookHint: "Dibuja otro aspecto del aventurero (PLAN.md paso 28). Solo cambia el arte.",
   },
 };
 

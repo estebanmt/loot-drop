@@ -1,0 +1,25 @@
+{
+  "id": "adventuress", "name": "Aventurera",
+  "description": "Female adventurer with a ponytail",
+  "cells": "../../../docs/adventurers/source/cells/adventuress-poses.json",
+  "palette": {
+    "o": "#14101f", "h": "#c0503a", "i": "#e8865c", "j": "#5e1e1a",
+    "s": "#f7be85", "S": "#d79560",
+    "t": "#c8303c", "T": "#e2cba0",
+    "b": "#76411f",
+    "p": "#31345a", "P": "#22233d",
+    "k": "#5a3820", "K": "#3a1e0e", "q": "#866040",
+    "z": "#18c4dc"
+  },
+  "defaults": { "H": "h", "I": "i", "J": "j", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "q", "a": "z" },
+  "rules": [
+    ["#181424", "o"],
+    ["#ba4921", "H", "hair face none"], ["#842a13", "J", "hair face none"], ["#d79560", "I", "hair none"],
+    ["#c83528", "t", "torso scarf legs belt hands"], ["#9a201d", "t", "torso scarf legs belt hands"],
+    ["#f5ebce", "T"], ["#d8c7a2", "T"],
+    ["#62361a", "k", "feet legs"], ["#62361a", "b", "belt torso"], ["#76411f", "b", "belt torso"], ["#76411f", "q", "feet"], ["#472411", "K"],
+    ["#22233d", "P"], ["#31345a", "p"],
+    ["#f7be85", "s"], ["#d79560", "S", "face hands"],
+    ["#01c3e0", "a"]
+  ]
+}

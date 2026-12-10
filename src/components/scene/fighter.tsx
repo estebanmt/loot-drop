@@ -1,10 +1,11 @@
 import type { Tier } from "@/lib/rarity/tiers";
 
 import { FrameSprite, mirrorBox } from "./adventurer";
-import { ADVENTURER_FRAMES, ADVENTURER_PALETTE, ADVENTURER_SIZE, GEAR, GEAR_AT, SLOT_LETTERS, type FramePose, type SlotLetter, type WornSlot } from "./adventurer-frames";
+import { ADVENTURER_SIZE, GEAR, GEAR_AT, type FramePose } from "./adventurer-frames";
 import type { Loadout } from "./boss-fight";
 import { ROOM_COLORS, TIER_COLORS } from "./colors";
 import { FLOOR_Y } from "./room-background";
+import { lookPalette, REGULAR_LOOK, type Look } from "./looks";
 import { Sprite, type Palette } from "./sprite";
 
 /**
@@ -25,21 +26,17 @@ export const gearPalette = (tier: Tier): Palette => {
 };
 
 /** The adventurer's colours with the loot worn: each slot letter takes its tier colour, or its default when the slot is empty. */
-export function wornPalette(loadout: Loadout): Palette {
-  const p: Record<string, string> = { ...ADVENTURER_PALETTE };
-  for (const [slot, letters] of Object.entries(SLOT_LETTERS) as [WornSlot, Record<string, SlotLetter>][]) {
-    const tier = loadout[slot];
-    for (const [letter, { default: from, tier: shade }] of Object.entries(letters)) p[letter] = tier ? TIER_COLORS[tier][shade] : ADVENTURER_PALETTE[from];
-  }
-  return p;
-}
+export const wornPalette = (loadout: Loadout, look: Look = REGULAR_LOOK): Palette => lookPalette(look, loadout);
 
 /** Every letter of a palette in one colour (silhouettes, flashes, afterimages). */
 export const flat = (palette: Palette, color: string): Palette => Object.fromEntries(Object.keys(palette).map((k) => [k, color]));
 
 export const FIGHTER_Y = FLOOR_Y - ADVENTURER_SIZE.height;
 
-/** The adventurer with its 13 × 21 box's top-left at (x, y), wearing `loadout`. Frames and gear may reach outside the box. */
+/**
+ * The adventurer with its 13 × 21 box's top-left at (x, y), wearing `loadout`. Frames and gear may reach outside the
+ * box. `look` draws another character (`looks.ts`; same frames, anchors and slot letters), the regular one by default.
+ */
 export function Fighter({
   pose,
   x,
@@ -50,6 +47,7 @@ export function Fighter({
   filter,
   opacity = 1,
   animated = false,
+  look = REGULAR_LOOK,
 }: {
   pose: FighterPose;
   x: number;
@@ -62,9 +60,10 @@ export function Fighter({
   opacity?: number;
   /** A walk alternates its two frames (idle and walk). */
   animated?: boolean;
+  look?: Look;
 }) {
   const at = GEAR_AT[pose];
-  const worn = wornPalette(loadout);
+  const worn = wornPalette(loadout, look);
   const body = shadow ? flat(worn, shadow) : worn;
   const gear = (tier: Tier) => (shadow ? flat(gearPalette(tier), shadow) : gearPalette(tier));
   const rx = Math.round(x);
@@ -73,11 +72,11 @@ export function Fighter({
   const frames =
     pose === "walk" && animated ? (
       <>
-        <FrameSprite frame={ADVENTURER_FRAMES.idle} palette={body} x={rx} y={ry} className="scene-frame-a" />
-        <FrameSprite frame={ADVENTURER_FRAMES.walk} palette={body} x={rx} y={ry} className="scene-frame-b" />
+        <FrameSprite frame={look.frames.idle} palette={body} x={rx} y={ry} className="scene-frame-a" />
+        <FrameSprite frame={look.frames.walk} palette={body} x={rx} y={ry} className="scene-frame-b" />
       </>
     ) : (
-      <FrameSprite frame={ADVENTURER_FRAMES[pose]} palette={body} x={rx} y={ry} />
+      <FrameSprite frame={look.frames[pose]} palette={body} x={rx} y={ry} />
     );
   // Back to front: body, shield (held in front of him), sword.
   return (

@@ -13,7 +13,7 @@ import { devToolsEnabled } from "./guard";
  * - "Force boss" (step 17): the boss fight ends in this win or loss, whatever the GS.
  */
 
-function devChoice<T extends string>(key: string, values: readonly T[]) {
+export function devChoice<T extends string>(key: string, values: readonly T[]) {
   const read = (): T | null => {
     if (!devToolsEnabled()) return null;
     const value = window.sessionStorage.getItem(key);

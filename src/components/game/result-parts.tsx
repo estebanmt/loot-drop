@@ -1,5 +1,6 @@
 "use client";
 
+import { useDevLook } from "@/lib/dev/dev-look";
 import Link from "next/link";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 
@@ -94,6 +95,7 @@ export const itemLabel = (room: ResultRoom, locale: Locale, dict: Dictionary) =>
  */
 export function Doll({ r, locale, dict, pixel, pose, aura = true, className }: { r: ResultModel; locale: Locale; dict: Dictionary; pixel: number; pose?: FighterPose; aura?: boolean; className?: string }) {
   const uid = svgId(useId(), "doll");
+  const look = useDevLook();
   const best = bestTier(r);
   const p = pose ?? (r.won ? "victory" : "kneel");
   return (
@@ -105,7 +107,7 @@ export function Doll({ r, locale, dict, pixel, pose, aura = true, className }: {
       label={`${outcomeText(r.won, dict)}: ${r.rooms.map((x) => itemLabel(x, locale, dict)).join(", ")}`}
       defs={aura && best ? <GlowFilter id={uid} color={TIER_COLORS[best].base} strength={0.7} /> : undefined}
     >
-      <Fighter pose={p} x={6} y={11} loadout={r.loadout} filter={aura && best ? `url(#${uid})` : undefined} />
+      <Fighter pose={p} x={6} y={11} loadout={r.loadout} look={look} filter={aura && best ? `url(#${uid})` : undefined} />
     </PixelSvg>
   );
 }

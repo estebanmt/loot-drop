@@ -611,3 +611,23 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   - [ ] README: setup, scripts, environment, operations (approving puzzles, handling reports, rerunning the sync)
 - **Run:** `npm run build` locally, then push; checks run against the production URL.
 - **Done when:** every checklist item is ticked and puzzle #1 is live.
+
+### Step 28 — Character picker: choose your adventurer
+
+- **Goal:** players choose who goes into the dungeon: the regular adventurer or one of the 9 new looks in `docs/adventurers/` (Pícara, Enano, Aventurera, Autómata, Monje, Escudera, Explorador, Corsaria, Juglar).
+- **Already in place (2026-12-10):**
+  - The art: every look has the regular adventurer's frame sizes, offsets, hand pixels and slot letters, so gear, anchors and layout are shared (`docs/ADVENTURER_LOOKS_BRIEF.md`, `docs/adventurers/README.md`, checked by `scripts/adventurer-art/validate.ts`).
+  - The lab: `/design-lab/adventurers` shows every look in any loadout.
+  - The plumbing: `src/components/scene/looks.ts` (`Look`, `REGULAR_LOOK`, `EXTRA_LOOKS`, `lookPalette`) and `look-data.ts` (the art, loaded on demand). `AdventurerSprite` and `Fighter` take a `look` prop.
+  - A dev option: "Character" in the dev bar and on the room screen (`src/lib/dev/dev-look.ts`, `npm run dev` only, kept for the tab's session). The room scene, the boss fight and the result screen's doll draw it. Players still always get the regular adventurer.
+- **Touches:** a picker (on the home screen or before a run, as step 20's design allows), `src/lib/character/*` (the saved choice), `src/i18n` (names and descriptions), `looks.ts` / `look-data.ts`, the call sites that read `useDevLook` today.
+- **Work:**
+  - Decide where the picker lives and how it looks. If the home design doesn't settle it, make a short lab first (a row of portraits, a carousel, or a "change" button on the paper doll) and **STOP** for a choice.
+  - Save the choice on the device (localStorage, next to the anonymous player id). There are no accounts, so no server change, unless the choice should appear in the share text or the stats.
+  - Replace `useDevLook` with a `useCharacter` hook that reads the saved choice. Keep the dev option as an override.
+  - Names and one-line descriptions in both languages. The picker is keyboard- and screen-reader-friendly, and each portrait has an accessible name.
+  - Decide whether the art stays in `docs/adventurers/*.json` (imported, as now) or moves to `src/`. Either way `look-data.ts` stays an on-demand chunk, or the picker preloads only the chosen look.
+  - Optional: the chosen look in the Open Graph image (step 21).
+- **Run:** `npm run dev`; choose each look, play a run, check the rooms, the boss fight and the result screen; reload and check the choice is kept.
+- **Automated tests:** `looks.test.ts` (already there: frames, hands, slot letters, colours for every look); the saved choice survives a reload and falls back to the regular adventurer when the value is unknown; E2E: pick a look, start a run, and the room draws it (a `data-look` attribute on the scene).
+- **Done when:** a player can choose any of the 10 adventurers on a phone and on a desktop, in both languages, and the choice sticks between visits.

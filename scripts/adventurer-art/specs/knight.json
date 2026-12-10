@@ -1,0 +1,28 @@
+{
+  "id": "knight", "name": "Escudera",
+  "description": "Young squire in a padded tabard over a simple shirt, short bob haircut",
+  "cells": "../../../docs/adventurers/source/cells/squire-poses.json",
+  "palette": {
+    "o": "#14101f", "h": "#c89230", "i": "#f2c43a", "j": "#a06e1e",
+    "s": "#f9c383", "S": "#dc9553",
+    "t": "#e8b020", "T": "#64462e",
+    "r": "#ab1926", "R": "#740c17",
+    "b": "#4c2812",
+    "p": "#68391a", "P": "#4c2812",
+    "k": "#3a2416", "K": "#2a1509", "q": "#5a3a22",
+    "z": "#e91e24"
+  },
+  "defaults": { "H": "h", "I": "i", "J": "j", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "q", "a": "z" },
+  "rules": [
+    ["#161322", "o"],
+    ["#c89230", "H", "hair face none"], ["#d2953f", "H", "hair"], ["#b68029", "H", "hair"],
+    ["#99641a", "J", "hair face none"], ["#eab04a", "I", "hair face none"],
+    ["#f9c383", "s"], ["#dc9553", "S"],
+    ["#edb41d", "t"], ["#bb830b", "t"], ["#c68c0b", "t"],
+    ["#754321", "T", "torso scarf belt hands"], ["#754321", "p", "legs"],
+    ["#4c2812", "T", "torso scarf hands"], ["#4c2812", "P", "legs"], ["#4c2812", "b", "belt"], ["#4c2812", "k", "feet"],
+    ["#ab1926", "r"], ["#740c17", "R"], ["#900e14", "R"], ["#810d17", "R"],
+    ["#e91e24", "a"], ["#f24048", "a"],
+    ["#391e0e", "k", "feet"], ["#391e0e", "b", "belt legs"], ["#2a1509", "K"], ["#68391a", "p", "legs"], ["#68391a", "q", "feet"]
+  ]
+}

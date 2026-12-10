@@ -1,0 +1,26 @@
+{
+  "id": "dwarf", "name": "Enano",
+  "description": "Stocky bearded fighter, braided beard over the chest, bald head with a leather cap",
+  "cells": "../../../docs/adventurers/source/cells/dwarf-poses-2.json",
+  "palette": {
+    "o": "#14101f", "h": "#5a2c12", "i": "#8a6440", "j": "#3a1c0b",
+    "s": "#f8b673", "S": "#db8b4e", "e": "#171c37",
+    "B": "#d65302", "L": "#e97718", "D": "#a22f08",
+    "t": "#2a3f6e", "T": "#1f2c57",
+    "b": "#3f2210", "y": "#f6cf36",
+    "p": "#442b25", "P": "#2e1a13",
+    "k": "#4e250f", "K": "#2e1a13", "q": "#6a4a30"
+  },
+  "defaults": { "H": "h", "I": "i", "J": "j", "t": "t", "T": "T", "g": "s", "G": "S", "k": "k", "K": "K", "q": "q", "a": "y" },
+  "rules": [
+    ["#151120", "o"], ["#171c37", "e", "face"],
+    ["#4e250f", "H", "hair face none"], ["#4e250f", "k", "feet legs"], ["#4e250f", "b", "belt torso scarf hands"],
+    ["#7a3f19", "I", "hair face none"], ["#7a3f19", "q", "feet legs"], ["#7a3f19", "b", "belt torso scarf hands"],
+    ["#f8b673", "s"], ["#db8b4e", "S"],
+    ["#1f2c57", "T", "torso scarf belt hands legs none"], ["#2a3f6e", "t", "torso scarf belt hands legs none"],
+    ["#d65302", "B"], ["#a22f08", "D"], ["#e97718", "L"],
+    ["#2e1a13", "P", "legs belt torso"], ["#2e1a13", "K", "feet"], ["#442b25", "p", "legs belt torso"],
+    ["#623316", "q", "feet"],
+    ["#f6cf36", "y", "belt legs"], ["#f6cf36", "a", "scarf torso face"]
+  ]
+}
