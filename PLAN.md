@@ -27,7 +27,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 17. Build the boss encounter
 - [x] 18. 🎨 Design lab: result screen and character sheet — **STOP**
 - [x] 19. Build the result screen, reveal, share and answer reports
-- [ ] 20. 🎨 Design lab: home screen and mode select — **STOP**
+- [x] 20. 🎨 Design lab: home screen and mode select — **STOP**
 - [ ] 21. Build the home screen, stats modal, language switch and footer
 - [ ] 22. Puzzle generator: candidates for upcoming days
 - [ ] 23. Admin page: approve, reroll, rename, reports
@@ -511,6 +511,14 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Options:** 3–4 homes (e.g. dungeon entrance with two doors; a quest board; a title screen with a menu; a map with two paths), each showing the puzzle number, countdown, the finished-today state, the stats button and the language switch.
 - **Run:** `npm run dev` → `/design-lab/home`.
 - **Done when:** you pick one. Recorded in `DECISIONS.md`.
+- **Chosen (2026-12-10): H, camp by the castle, reworked (DECISIONS L7).** Step 21 builds it as the real home: Jersey 10 moves into `src/app/fonts.ts`, the lab's words in `copy.ts` move into `src/i18n`, its timings (the castle's red fade, the entrance) go into `GAME_CONFIG`, and the pieces it needs (the camp scene, logo, signpost, look arrows, mode picker) move out of the lab into `src/components/`. The site's shared header (Loot Drop + ES/EN) should not show on `/`, since the home draws its own. The look names exist only in Spanish until step 28.
+- **Built (2026-12-10):**
+  - `/design-lab/home` shows eight homes side by side, each in a phone frame (390 × 740, 360 × 640, 375 × 553) or a desktop frame, switching to its desktop arrangement at 768 px as the other labs do. **A** dungeon entrance with two doors (a finished mode's door shut with a seal or a cross). **B** quest board with today's boss on a Wanted poster. **C** title screen with a menu and a blinking cursor (↑/↓). **D** overworld map with two paths and the day's progress as stones. **E** gatehouse with today's boss as a shadow in the doorway. **F** and **G** follow your sketch (camp by the castle; F with mode tabs, G with the interface in the world and an RPG dialogue box). **H** combines G's scene with F's tabs, reworked after your review (L7).
+  - Every home shows the game's name, the puzzle number, the countdown, both modes with their one-line rules and today's state (not started, in progress with the room, or finished with GS and outcome), the stats button (a placeholder until step 21), the language switch and the IGDB footer. A and D–H have a place for step 28's picker; the lab's "Cambiar", arrows and adventurer cycle the ten looks.
+  - Switches: sample (fresh day, Normal won, both done with a win and a loss, Normal in progress), Spanish or English, phones or desktop, the phone size, the character, reduced motion (entrances become one fade, the red light switches at once), replay. `?live=<home>&sample=<fresh|one-done|both-done|playing>&lang=en&reduced=1&look=<id>` shows one home as a whole page on the real device. The lab's buttons don't leave the lab: a mode's button shows where it would go.
+  - H's pieces: `camp-mix.tsx` (header, signpost, look arrows, mode picker), `camp-scene.tsx` (the scene; H's road shape, moon, stars and sky are options, so F and G are unchanged), `logo.tsx` (the logo traced from Jersey 10's glyphs), `display-font.ts` (Jersey 10 through `next/font`, lab only for now, and the helpers that keep it on whole pixels). H centres its column on a whole pixel (`mx-auto` put it half a pixel off on odd widths, which blurred the pixel font), sizes the sign for the widest countdown, and marks whether the sign stands clear of the road. On a 1× Windows screen the sign's words at Jersey 10's native size are a touch soft (system text smoothing); at twice the size, and on 2× and 3× phones, they are sharp.
+  - Sample data in `src/components/design-lab/home/samples.ts`; GS and outcomes come from the game's scoring. Animation timings are lab-only, as in the other labs; the chosen home's go into `GAME_CONFIG` in step 21.
+  - Tests: `samples.test.ts` (states, puzzle number, the day's boss, GS and outcomes match the scoring). Layout checked with screenshots at 390 × 740, 375 × 553, 360 × 640 and desktop, in every sample and both languages: nothing scrolls sideways, and on phones both modes, the countdown and a play button are visible without scrolling. The production check covers `/design-lab/home` (and `/design-lab/adventurers`, which was missing) as a 404.
 
 ### Step 21 — Build the home screen, stats modal, language switch and footer
 

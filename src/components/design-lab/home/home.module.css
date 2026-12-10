@@ -1,0 +1,73 @@
+/*
+ * Home-screen lab (PLAN.md step 20): the homes' idle loops. Lab-only timings (as in the chest, boss and result
+ * labs); the chosen home's move into GAME_CONFIG in step 21. One-shot entrances use the result screen's classes
+ * (`anim()` in `src/components/game/result-parts.tsx`). With the lab's reduced motion none of these is applied.
+ */
+
+/* The room being played, in a mode's slot row: its outline breathes. */
+.pulse { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } 50% { box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.55); } }
+
+/* The title screen's cursor: on, off (a step at the start, so Chrome's rounding can't skip it). */
+.blink { animation: blink 1s steps(1, start) infinite; }
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+/* An open doorway's light, and the map's current stone. */
+.glow { animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* A quest notice swaying on its pin. */
+.sway { animation: sway 4s ease-in-out infinite; transform-origin: 50% 0; }
+@keyframes sway { 0%, 100% { rotate: var(--tilt, 0deg); } 50% { rotate: calc(var(--tilt, 0deg) * -0.4); } }
+
+/* A finished quest's rubber stamp: thumps down once and keeps its tilt. */
+.stamp { animation: stamp 320ms cubic-bezier(0.5, 0, 0.7, 1) var(--at, 0ms) both; }
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+  70% { opacity: 1; transform: scale(0.94) rotate(-9deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-9deg); }
+}
+.stamped { transform: rotate(-9deg); }
+
+/* The quest board's wood and its notices' paper. */
+.wood {
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 2px, transparent 2px 46px),
+    repeating-linear-gradient(0deg, #4a2f19 0 13px, #422a16 13px 14px);
+  box-shadow: inset 0 0 0 4px #2a1a0e, inset 0 0 0 6px #6b4a2b;
+}
+.paper {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.25), transparent 60%),
+    #e9d6a8;
+  color: #2a1a0e;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* The title screen's night sky; the stars keep to the margins, clear of the text. */
+.sky {
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(224, 176, 74, 0.16), transparent 55%),
+    radial-gradient(1px 1px at 6% 4%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 94% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 5% 31%, #ffffffaa 50%, transparent 51%),
+    radial-gradient(1px 1px at 96% 40%, #ffffffaa 50%, transparent 51%),
+    radial-gradient(1px 1px at 9% 58%, #ffffff88 50%, transparent 51%),
+    linear-gradient(#0b0814, #14101f 60%, #1d1630);
+}
+
+/* A logo with a hard pixel shadow. */
+.logo { text-shadow: 3px 3px 0 #7a2c16, 6px 6px 0 rgba(0, 0, 0, 0.6); }
+
+/* The camp homes (F, G): the castle's red light fades in and out with the chosen mode. */
+.fadeable { transition: opacity 600ms ease; }
+
+/* Home H: stepped pixel corners (one step of --step), for the boxes and buttons under the scene. */
+.stepped {
+  --s: var(--step, 3px);
+  clip-path: polygon(
+    var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--s), 100% var(--s),
+    100% calc(100% - var(--s)), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s)) 100%, var(--s) 100%,
+    var(--s) calc(100% - var(--s)), 0 calc(100% - var(--s)), 0 var(--s), var(--s) var(--s)
+  );
+}

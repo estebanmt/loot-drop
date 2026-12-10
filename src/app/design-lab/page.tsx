@@ -5,7 +5,8 @@ const LABS: { href: string; title: string; step?: number }[] = [
   { href: "/design-lab/room-layout", title: "Room layout and HUD (chosen: A on phones, C on desktop)", step: 12 },
   { href: "/design-lab/chest", title: "Chest opening and item reveal (chosen: E, rays, spin and sparks)", step: 14 },
   { href: "/design-lab/boss", title: "Boss encounter (chosen: B, strike exchange)", step: 16 },
-  { href: "/design-lab/result", title: "Result screen and character sheet", step: 18 },
+  { href: "/design-lab/result", title: "Result screen and character sheet (chosen: A, character sheet)", step: 18 },
+  { href: "/design-lab/home", title: "Home screen and mode select", step: 20 },
   { href: "/design-lab/adventurers", title: "Adventurer looks (characters to choose from; docs/ADVENTURER_LOOKS_BRIEF.md)" },
 ];
 
