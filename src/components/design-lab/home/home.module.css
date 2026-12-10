@@ -1,12 +1,9 @@
 /*
- * Home-screen lab (PLAN.md step 20): the homes' idle loops. Lab-only timings (as in the chest, boss and result
- * labs); the chosen home's move into GAME_CONFIG in step 21. One-shot entrances use the result screen's classes
- * (`anim()` in `src/components/game/result-parts.tsx`). With the lab's reduced motion none of these is applied.
+ * Home-screen lab (PLAN.md step 20): homes A–G's idle loops and looks. Lab-only timings (as in the chest, boss and
+ * result labs); H is the game's home since step 21 (`src/components/home/home.module.css`, timings in
+ * `GAME_CONFIG.home`). One-shot entrances use the result screen's classes (`anim()` in
+ * `src/components/game/result-parts.tsx`). With the lab's reduced motion none of these is applied.
  */
-
-/* The room being played, in a mode's slot row: its outline breathes. */
-.pulse { animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } 50% { box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.55); } }
 
 /* The title screen's cursor: on, off (a step at the start, so Chrome's rounding can't skip it). */
 .blink { animation: blink 1s steps(1, start) infinite; }
@@ -59,15 +56,3 @@
 /* A logo with a hard pixel shadow. */
 .logo { text-shadow: 3px 3px 0 #7a2c16, 6px 6px 0 rgba(0, 0, 0, 0.6); }
 
-/* The camp homes (F, G): the castle's red light fades in and out with the chosen mode. */
-.fadeable { transition: opacity 600ms ease; }
-
-/* Home H: stepped pixel corners (one step of --step), for the boxes and buttons under the scene. */
-.stepped {
-  --s: var(--step, 3px);
-  clip-path: polygon(
-    var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--s), 100% var(--s),
-    100% calc(100% - var(--s)), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s)) 100%, var(--s) 100%,
-    var(--s) calc(100% - var(--s)), 0 calc(100% - var(--s)), 0 var(--s), var(--s) var(--s)
-  );
-}

@@ -253,6 +253,35 @@ export const GAME_CONFIG = {
     copiedMs: 2000,
   },
 
+  /**
+   * The home screen (DECISIONS L7: the camp by the castle). Entrance times count from the moment it shows; with
+   * reduced motion the scene and the picker fade in together over `fadeMs` and the castle's light switches at once.
+   */
+  home: {
+    /** Choosing Hardcore lights the castle red: the light fades in (and out) over this long. */
+    castleFadeMs: 600,
+    /** The scene fades in, then the mode picker rises under it. */
+    sceneFadeAtMs: 0,
+    sceneFadeMs: 250,
+    pickerRiseAtMs: 200,
+    pickerRiseMs: 420,
+    /** Reduced motion. */
+    fadeMs: 250,
+    /** The room being played breathes in the mode's slot row, once per this long. */
+    currentRoomPulseMs: 1200,
+    /**
+     * The scene's size: the largest whole number of CSS pixels per scene pixel, within [min, max], that fits the
+     * visible width less `reserveWidthPx` and the visible height less `reserveHeightPx` (the header, the picker
+     * and the footer under it). Phones keep both modes, the countdown and the button on the first screen.
+     */
+    scenePixel: {
+      phone: { min: 2, max: 4, reserveWidthPx: 24, reserveHeightPx: 330 },
+      wide: { min: 2, max: 7, reserveWidthPx: 96, reserveHeightPx: 272 },
+    },
+    /** Tap targets inside the scene are at least this big (WCAG 2.5.5). */
+    minTapPx: 44,
+  },
+
   ui: {
     /** Layout C (side panel) from this visible width; layout A below it. */
     wideLayoutFromPx: 768,

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
+import { CAMP, CAMP_HERO_X, CampScene, GROUND } from "@/components/scene/camp";
 import { GAME_MODES, type GameMode } from "@/config/game";
 import { format } from "@/i18n";
+import { firstOpenMode, flagOf } from "@/lib/plays/mode-day";
 
-import { CAMP, CAMP_HERO_X, CampScene, GROUND, type CastleFlag } from "./camp-scene";
-import type { ModeDay } from "./samples";
 import { animated, BLOOD, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, PlayButton, SlotRow, StatsButton, statusColor, useHomeView, type HomeProps } from "./shared";
 
 /**
@@ -16,16 +16,10 @@ import { animated, BLOOD, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter,
  * big button. Select, then enter: it works the same on touch and with a mouse.
  */
 
-/** The mode shown first: the first one not finished today. */
-export const firstOpenMode = (modes: Record<GameMode, ModeDay>): GameMode => GAME_MODES.find((m) => modes[m].status !== "done") ?? "normal";
-
-/** The castle's flag for a mode's day: the banner, or gold or black once it's finished. */
-export const flagOf = (day: ModeDay): CastleFlag => (day.status === "done" ? (day.won ? "won" : "lost") : "banner");
-
 /**
  * F's mode picker: two tabs (each mode's name and today's state), then the chosen mode's rules, its seven slots and
  * one big button. `tagline` adds the game's one-line pitch above the tabs; `row` puts the tabs and the panel side by
- * side (H on desktop, under the wide scene). Shared with H.
+ * side.
  */
 export function ModePicker({ props, mode, onMode, tagline = false, row = false }: { props: HomeProps; mode: GameMode; onMode: (mode: GameMode) => void; tagline?: boolean; row?: boolean }) {
   const { s, locale, reduced } = props;

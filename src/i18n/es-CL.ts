@@ -5,6 +5,8 @@
 export const esCL = {
   meta: {
     description: "Trivia diaria de videojuegos: recorre 7 salas, abre cofres y derrota al jefe.",
+    /** The Open Graph image's alt text. */
+    imageAlt: "Loot Drop: un aventurero acampa junto al castillo del día",
   },
   common: {
     normal: "Normal",
@@ -19,12 +21,25 @@ export const esCL = {
     tagline: "Trivia diaria de videojuegos. 7 salas, 7 cofres, un jefe.",
     puzzleNumber: "Puzzle #{number}",
     nextPuzzle: "Próximo puzzle en {time}",
-    play: "Jugar {mode}",
     normalHint: "30 s por sala · categorías amplias · un reintento",
     hardcoreHint: "15 s por sala · dos categorías combinadas · sin reintentos",
-    todayResult: "Hoy: GS {gs} · {outcome}",
-    continueRun: "Continuar (sala {room} de 7)",
     stats: "Estadísticas",
+    /** The signpost (L7): "Puzzle #10", then this line, then the hourglass and the countdown. */
+    signNext: "Nuevo puzzle en",
+    campLabel: "El aventurero acampa cerca del castillo de hoy",
+    campLabelRed: "El castillo de hoy brilla en rojo: Hardcore",
+    modes: "Modos",
+    /** A mode's state today, in its tab. */
+    fresh: "Sin jugar hoy",
+    playing: "En curso · sala {room} de 7",
+    done: "GS {gs} · {outcome}",
+    /** "Botín de hoy 3/7", over the chosen mode's slots. */
+    loot: "Botín de hoy {n}/7",
+    enter: "Entrar",
+    continue: "Continuar",
+    seeResult: "Ver resultado",
+    /** The play button: "Entrar: Normal". */
+    ctaMode: "{cta}: {mode}",
   },
   run: {
     room: "Sala {room} de {total}",
@@ -92,7 +107,9 @@ export const esCL = {
     reportFailed: "No se pudo enviar. Intenta de nuevo",
   },
   stats: {
-    title: "Estadísticas · {mode}",
+    title: "Estadísticas",
+    modes: "Modo",
+    local: "Se guardan solo en este navegador.",
     played: "Partidas",
     wins: "Victorias",
     winRate: "% victorias",

@@ -3,10 +3,11 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 
 import { LocaleSwitch } from "@/components/game/locale-switch";
+import { SiteChrome } from "@/components/game/site-chrome";
 import { SiteFooter } from "@/components/game/site-footer";
 import { dictionary } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, siteUrl } from "@/lib/site";
 
 import { pixelFont } from "./fonts";
 import "./globals.css";
@@ -17,7 +18,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export async function generateMetadata(): Promise<Metadata> {
   const dict = dictionary(await getLocale());
-  return { title: SITE_NAME, description: dict.meta.description };
+  return { metadataBase: new URL(siteUrl()), title: SITE_NAME, description: dict.meta.description };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -26,14 +27,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} ${pixelFont.variable} dark h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="flex items-center justify-between px-4 py-3">
-          <Link href="/" className="font-semibold tracking-tight">
-            {SITE_NAME}
-          </Link>
-          <LocaleSwitch locale={locale} label={dict.common.language} />
-        </header>
+        <SiteChrome>
+          <header className="flex items-center justify-between px-4 py-3" data-testid="site-header">
+            <Link href="/" className="font-semibold tracking-tight">
+              {SITE_NAME}
+            </Link>
+            <LocaleSwitch locale={locale} label={dict.common.language} />
+          </header>
+        </SiteChrome>
         {children}
-        <SiteFooter dict={dict} />
+        <SiteChrome>
+          <SiteFooter dict={dict} />
+        </SiteChrome>
       </body>
     </html>
   );

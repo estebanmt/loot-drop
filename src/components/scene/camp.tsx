@@ -1,18 +1,18 @@
-"use client";
+import { useId, type CSSProperties, type ReactNode } from "react";
 
-import { useId, type ReactNode } from "react";
+import { GAME_CONFIG } from "@/config/game";
+import type { CastleFlag } from "@/lib/plays/mode-day";
 
-import { AdventurerSprite } from "@/components/scene/adventurer";
-import type { Look } from "@/components/scene/looks";
-import { Sprite, svgId } from "@/components/scene/sprite";
-
-import styles from "./home.module.css";
+import { AdventurerSprite } from "./adventurer";
+import type { Look } from "./looks";
+import { Sprite, svgId } from "./sprite";
 
 /**
- * The camp by the castle (homes F and G, from docs/screenshots/reference_main_menu.png): the adventurer has camped
- * near today's dungeon. A campfire on the left, the adventurer, and a road winding from their feet up to a castle far
- * back on the right, on the horizon. `hardcore` lights the castle red: a red halo, red windows and a red sky over it
- * (it fades in and out, at once with reduced motion). The castle's flag says how the chosen mode went today.
+ * The camp by the castle (the home, DECISIONS L7; also the home lab's F and G, from
+ * docs/screenshots/reference_main_menu.png): the adventurer has camped near today's dungeon. A campfire on the left,
+ * the adventurer, and a road from their feet up to a castle far back on the right, on the horizon. `hardcore` lights
+ * the castle red: a red halo, red windows and a red sky over it (it fades in and out over
+ * `GAME_CONFIG.home.castleFadeMs`, at once with reduced motion). The castle's flag says how the chosen mode went today.
  */
 
 export const CAMP = { width: 112, height: 68 } as const;
@@ -23,7 +23,7 @@ export const CAMP_HERO_X = 36;
 /** The castle's gate: where the road starts. */
 const GATE_X = 91;
 
-export type CastleFlag = "banner" | "won" | "lost";
+export type { CastleFlag };
 
 /**
  * The road, one row at a time: narrow at the castle's gate, wide at the adventurer's feet. "curve" (F, G) winds down
@@ -109,7 +109,7 @@ function Castle({ red, flag }: { red: boolean; flag: CastleFlag }) {
   );
 }
 
-export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, book = false, label, road = "curve", moon = [60, 12], stars = STARS, sky = SKY, children }: {
+export interface CampSceneProps {
   pixel: number;
   hardcore: boolean;
   flag?: CastleFlag;
@@ -123,17 +123,19 @@ export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, boo
   moon?: readonly [number, number];
   stars?: readonly (readonly [number, number])[];
   sky?: readonly string[];
-  /** HTML laid over the scene, positioned in CSS pixels (`pixel` per scene pixel). */
-  children?: ReactNode;
-}) {
-  const uid = svgId(useId(), "camp");
+}
+
+/**
+ * The scene's SVG alone, with no hooks, so it can also be drawn outside React's renderer (the Open Graph image,
+ * `src/app/opengraph-image.tsx`). `uid` keeps its gradients' ids apart from another scene's on the page.
+ */
+export function CampSceneSvg({ uid, pixel, hardcore, flag = "banner", reduced, look, book = false, label, road = "curve", moon = [60, 12], stars = STARS, sky = SKY }: CampSceneProps & { uid: string }) {
   const W = CAMP.width;
   const H = CAMP.height;
-  const fade = reduced ? undefined : styles.fadeable;
+  const fadeStyle: CSSProperties | undefined = reduced ? undefined : { transition: `opacity ${GAME_CONFIG.home.castleFadeMs}ms ease` };
   const ROAD = ROADS[road];
   return (
-    <div className="relative mx-auto" style={{ width: W * pixel, height: H * pixel }} data-castle={hardcore ? "red" : "calm"}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W * pixel} height={H * pixel} shapeRendering="crispEdges" role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W * pixel} height={H * pixel} shapeRendering="crispEdges" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
         <defs>
           <radialGradient id={`${uid}-halo`} cx={91 / W} cy={(HORIZON - 8) / H} r="0.42">
             <stop offset="0" stopColor="#ff2a2a" stopOpacity="0.75" />
@@ -160,7 +162,7 @@ export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, boo
         <Sprite rows={[".mm.", "mmMm", "mmmm", ".mm."]} palette={{ m: "#e7e2c8", M: "#fffbe6" }} x={moon[0]} y={moon[1]} />
 
         {/* Hardcore: the sky over the castle reddens and a halo rises behind it. */}
-        <g opacity={hardcore ? 1 : 0} className={fade}>
+        <g opacity={hardcore ? 1 : 0} style={fadeStyle}>
           <rect width={W} height={HORIZON} fill={`url(#${uid}-redsky)`} />
           <rect width={W} height={H} fill={`url(#${uid}-halo)`} />
         </g>
@@ -170,7 +172,7 @@ export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, boo
           <rect key={x} x={x} y={HORIZON - h} width={1} height={h} fill="#1a1530" />
         ))}
         <Castle red={false} flag={flag} />
-        <g opacity={hardcore ? 1 : 0} className={fade}>
+        <g opacity={hardcore ? 1 : 0} style={fadeStyle}>
           <Castle red flag={flag} />
         </g>
 
@@ -193,7 +195,7 @@ export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, boo
             {w > 3 && <rect x={x + w - 1} y={y} width={1} height={1} fill="#3a2e20" />}
           </g>
         ))}
-        <g opacity={hardcore ? 0.35 : 0} className={fade}>
+        <g opacity={hardcore ? 0.35 : 0} style={fadeStyle}>
           {ROAD.slice(0, 12).map(({ y, x, w }) => (
             <rect key={y} x={x} y={y} width={w} height={1} fill="#ff3b3b" />
           ))}
@@ -219,6 +221,15 @@ export function CampScene({ pixel, hardcore, flag = "banner", reduced, look, boo
 
         <AdventurerSprite pose="idle" x={CAMP_HERO_X} y={GROUND - 21} animated={!reduced} look={look} />
       </svg>
+  );
+}
+
+/** The scene at `pixel` CSS pixels per scene pixel, with HTML laid over it (`children`, positioned in CSS pixels). */
+export function CampScene({ children, ...props }: CampSceneProps & { children?: ReactNode }) {
+  const uid = svgId(useId(), "camp");
+  return (
+    <div className="relative mx-auto" style={{ width: CAMP.width * props.pixel, height: CAMP.height * props.pixel }} data-castle={props.hardcore ? "red" : "calm"}>
+      <CampSceneSvg uid={uid} {...props} />
       {children}
     </div>
   );

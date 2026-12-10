@@ -90,10 +90,10 @@ export const HOMES: { id: HomeId; letter: string; title: string; Component: Comp
   {
     id: "camp-mix",
     letter: "H",
-    title: "Camp by the castle, G's scene with F's tabs (your mix, reworked)",
+    title: "Camp by the castle, G's scene with F's tabs (chosen: the game's home since step 21)",
     Component: CampMixHome,
     summary:
-      "One rule: inside the scene is pixel art, outside it is clean modern UI. Inside: the logo in the sky on the scene's own grid (Jersey 10's letters, outline, highlight and drop); a signpost beside the road, snapped to the grid, with nails and a thick post, in a pixel font, centred: the puzzle number at the top, then \"Nuevo puzzle en\" and the countdown with a pixel hourglass; ◀ ▶ by the adventurer (tapping the adventurer changes the look too). Outside: Estadísticas and ES/EN in a header, the tagline, the tabs and the chosen mode's panel with stepped corners and \"Botín de hoy n/7\". Choosing Hardcore lights the castle red.",
+      "One rule: inside the scene is pixel art, outside it is clean modern UI. Inside: the logo in the sky on the scene's own grid (Jersey 10's letters, outline, highlight and drop); a signpost beside the road, snapped to the grid, with nails and a thick post, in a pixel font, centred: the puzzle number at the top, then \"Nuevo puzzle en\" and the countdown with a pixel hourglass; ◀ ▶ by the adventurer (tapping the adventurer changes the look too). Outside: Estadísticas and ES/EN in a header, the tagline, the tabs and the chosen mode's panel with stepped corners and \"Botín de hoy n/7\". Choosing Hardcore lights the castle red. Since step 21 this frame draws the game's own home (HomeScreen) with the sample; the look arrows are the lab's until step 28.",
     good: [
       "Everything in the scene shares one pixel grid; the controls outside look like controls",
       "The sign says what the countdown counts",

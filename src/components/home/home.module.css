@@ -1,0 +1,26 @@
+/*
+ * The home screen (DECISIONS L7). Durations come from `GAME_CONFIG.home`, set inline as custom properties.
+ */
+
+/* Stepped pixel corners (one step of --step) for the boxes and buttons under the scene, and the stats modal. */
+.stepped {
+  --s: var(--step, 3px);
+  clip-path: polygon(
+    var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--s), 100% var(--s),
+    100% calc(100% - var(--s)), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s)) 100%, var(--s) 100%,
+    var(--s) calc(100% - var(--s)), 0 calc(100% - var(--s)), 0 var(--s), var(--s) var(--s)
+  );
+}
+
+/* The room being played, in a mode's slot row: its outline breathes (not applied with reduced motion). */
+.pulse { animation: pulse var(--pulse, 1200ms) ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } 50% { box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.55); } }
+
+/* The stats modal: the page behind it dims. */
+.dialog::backdrop { background: rgba(5, 3, 12, 0.72); }
+
+/* The entrance (GAME_CONFIG.home): the scene fades in, the picker rises; reduced motion fades both at once. */
+.fade { animation: fade var(--dur) linear var(--at, 0ms) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.rise { animation: rise var(--dur) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at, 0ms) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

@@ -1,22 +1,20 @@
 import { bossOfPuzzle, type BossDesignId } from "@/components/scene/bosses";
 import { EXTRA_LOOK_IDS, type ExtraLookId } from "@/components/scene/looks";
 import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
+import type { ModeDay } from "@/lib/plays/mode-day";
 import { puzzleNumber } from "@/lib/puzzles/day";
 import type { Tier } from "@/lib/rarity/tiers";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { totalGs } from "@/lib/scoring/gs";
 
 /**
- * Sample days for the home-screen lab (PLAN.md step 20): what the home knows about each mode today, as step 21
- * will read it from the browser's run cache (`loadCachedRun`): not started, in progress (rooms resolved so far and
- * the room being played) or finished (the seven tiers, GS and the boss's outcome). GS and outcomes come from the
- * game's own scoring, so a sample can't disagree with the rules.
+ * Sample days for the home-screen lab (PLAN.md step 20): what the home knows about each mode today, in the shape the
+ * game reads from the browser's run cache (`ModeDay`, `src/lib/plays/mode-day.ts`): not started, in progress (rooms
+ * resolved so far and the room being played) or finished (the seven tiers, GS and the boss's outcome). GS and
+ * outcomes come from the game's own scoring, so a sample can't disagree with the rules.
  */
 
-export type ModeDay =
-  | { status: "fresh" }
-  | { status: "playing"; /** The room being played (1–7). */ room: number; /** Rooms resolved so far (null: empty slot). */ tiers: (Tier | null)[]; gs: number }
-  | { status: "done"; tiers: (Tier | null)[]; gs: number; requirement: number; won: boolean };
+export { slotStates, type ModeDay, type SlotState } from "@/lib/plays/mode-day";
 
 export const SAMPLE_IDS = ["fresh", "one-done", "both-done", "playing"] as const;
 export type SampleId = (typeof SAMPLE_IDS)[number];
@@ -68,18 +66,6 @@ export function homeSample(id: SampleId, date: string = SAMPLE_DATE): HomeSample
           ? { normal: done("normal", NORMAL_WIN), hardcore: done("hardcore", HARDCORE_LOSS) }
           : { normal: playing(NORMAL_PLAYING), hardcore: { status: "fresh" } };
   return { id, date, puzzleNumber: number, boss: bossOfPuzzle(number), modes };
-}
-
-/** The seven rooms' tiers as the home draws them: resolved, the current room, or not reached yet. */
-export type SlotState = { kind: "tier"; tier: Tier | null } | { kind: "current" } | { kind: "pending" };
-
-export function slotStates(day: ModeDay): SlotState[] {
-  return Array.from({ length: GAME_CONFIG.rooms }, (_, i): SlotState => {
-    if (day.status === "fresh") return { kind: "pending" };
-    if (i < day.tiers.length) return { kind: "tier", tier: day.tiers[i] };
-    if (day.status === "playing" && i === day.room - 1) return { kind: "current" };
-    return { kind: "pending" };
-  });
 }
 
 /** The adventurer a home draws: the regular one or one of step 28's looks (`?look=` in the lab's full-page view). */

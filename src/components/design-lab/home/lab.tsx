@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { StatsModal } from "@/components/game/stats-modal";
 import type { LOOK_DATA } from "@/components/scene/look-data";
 import { EXTRA_LOOKS, REGULAR_LOOK, type Look } from "@/components/scene/looks";
 import type { GameMode } from "@/config/game";
@@ -10,9 +11,8 @@ import { dictionary } from "@/i18n";
 import { LOCALES, type Locale } from "@/lib/site";
 
 import { DesktopFrame, PHONES, PhoneFrame } from "../room-layout/frames";
-import { COPY } from "./copy";
 import { HOMES, type HomeId } from "./layouts";
-import { homeSample, LOOK_IDS, SAMPLE_IDS, SAMPLE_LABELS, type LookId, type SampleId } from "./samples";
+import { homeSample, LOOK_IDS, SAMPLE_DATE, SAMPLE_IDS, SAMPLE_LABELS, type LookId, type SampleId } from "./samples";
 import { HomeActionsProvider, type HomeActions } from "./shared";
 
 /** Design lab: the home screen and mode select (PLAN.md step 20, spec §2, §3, §9). */
@@ -49,8 +49,9 @@ function useLabLook(id: LookId): Look {
 type Overlay = { kind: "stats" } | { kind: "play"; mode: GameMode } | null;
 
 /**
- * One home with its buttons wired to the lab: a mode's button says where it would go, the stats button shows the
- * placeholder, "change" cycles the adventurer looks, the language switch changes the lab's language.
+ * One home with its buttons wired to the lab: a mode's button says where it would go, the stats button opens the
+ * game's stats modal (this browser's history), "change" cycles the adventurer looks, the language switch changes the
+ * lab's language.
  */
 function HomeStage({ children, locale, setLocale, cycleLook, fixed = false }: { children: ReactNode; locale: Locale; setLocale: (l: Locale) => void; cycleLook: (step?: 1 | -1) => void; fixed?: boolean }) {
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -67,17 +68,7 @@ function HomeStage({ children, locale, setLocale, cycleLook, fixed = false }: { 
   return (
     <HomeActionsProvider value={actions}>
       {children}
-      {overlay?.kind === "stats" && (
-        <div className={`${fixed ? "fixed" : "absolute"} inset-0 z-20 flex items-center justify-center bg-black/65 p-6`} onClick={() => setOverlay(null)} data-testid="home-stats-placeholder">
-          <div role="dialog" aria-label={dict.home.stats} className="max-w-xs rounded-md border border-white/20 bg-[#14101f] p-4 text-sm text-white">
-            <p className="font-pixel-art mb-2 text-xs">{dict.home.stats}</p>
-            <p className="text-white/75">{COPY[locale].statsSoon}</p>
-            <button type="button" className="mt-3 rounded-sm border border-white/30 px-2 py-1 text-xs" onClick={() => setOverlay(null)}>
-              {dict.common.close}
-            </button>
-          </div>
-        </div>
-      )}
+      <StatsModal open={overlay?.kind === "stats"} onClose={() => setOverlay(null)} today={SAMPLE_DATE} locale={locale} dict={dict} />
       {overlay?.kind === "play" && (
         <div className={`${fixed ? "fixed" : "absolute"} inset-x-0 bottom-3 z-20 flex justify-center`} data-testid="home-play-toast">
           <span className="rounded-md bg-black/85 px-3 py-1.5 text-xs text-white">lab: would open /play/{overlay.mode}</span>

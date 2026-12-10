@@ -18,3 +18,13 @@ export const IGDB_CREDIT = {
 export function dataCreditText(prefix: string): string {
   return `${prefix} ${IGDB_CREDIT.label}`;
 }
+
+/**
+ * The site's address, for absolute URLs in metadata (Open Graph): `NEXT_PUBLIC_SITE_URL` if set, otherwise the
+ * production address Vercel provides, otherwise the local dev server.
+ */
+export function siteUrl(env: Partial<Record<string, string>> = process.env): string {
+  if (env.NEXT_PUBLIC_SITE_URL) return env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  if (env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return `http://localhost:${env.PORT ?? 3000}`;
+}

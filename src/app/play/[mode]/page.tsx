@@ -46,7 +46,7 @@ export default async function PlayPage(props: PageProps<"/play/[mode]">) {
             {dict.common[mode]}
             {puzzle && <> · {format(dict.home.puzzleNumber, { number: puzzle.number })}</>}
           </h1>
-          <StatsButton today={today} locale={locale} dict={dict} initialMode={mode} />
+          <StatsButton today={date} locale={locale} dict={dict} initialMode={mode} />
         </div>
         {puzzle ? (
           <RunFlow

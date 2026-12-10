@@ -1,7 +1,7 @@
 import { Sprite } from "@/components/scene/sprite";
 
 /**
- * Home H's logo: "Loot Drop" as pixel art, drawn on the scene's own grid (one logo pixel = one scene pixel). The
+ * The home's logo (DECISIONS L7): "Loot Drop" as pixel art, drawn on the camp scene's grid (one logo pixel = one scene pixel). The
  * letters are Jersey 10's glyphs (SIL Open Font License), traced from the font's outlines and set tighter than the
  * font sets them. Each letter gets a light top edge, gold fading to orange, a
  * brown drop one pixel down and right, and a dark outline around the lot.

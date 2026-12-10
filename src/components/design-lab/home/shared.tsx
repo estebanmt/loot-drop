@@ -3,25 +3,31 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 
 import { Countdown } from "@/components/game/countdown";
-import { BLOOD, EMPTY_HEX, GOLD, outcomeText } from "@/components/game/result-parts";
+import { BLOOD, EMPTY_HEX, GOLD } from "@/components/game/result-parts";
+import { fitPixel } from "@/components/home/home-screen";
+import { ctaText, statusText } from "@/components/home/words";
 import { BOSS_DESIGNS } from "@/components/scene/bosses";
-import { TIER_COLORS } from "@/components/scene/colors";
-import { ItemIcon } from "@/components/scene/item-icon";
 import type { Look } from "@/components/scene/looks";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { dictionary, format, type Dictionary } from "@/i18n";
-import { slotForRoom, slotLabel, tierLabel } from "@/lib/items/names";
+import type { ModeDay } from "@/lib/plays/mode-day";
 import { IGDB_CREDIT, LOCALES, type Locale } from "@/lib/site";
 import { useViewportBox } from "@/lib/viewport/use-viewport-box";
 
-import { COPY, type Copy } from "./copy";
+import { COPY } from "./copy";
 import styles from "./home.module.css";
-import { slotStates, type HomeSample, type ModeDay } from "./samples";
+import type { HomeSample } from "./samples";
 
 /** What the home lab's homes share (PLAN.md step 20). */
 
 export { anim, animated, BLOOD, GOLD, stoneClass, TIER_HEX } from "@/components/game/result-parts";
+/** The seven slots of a mode today: the game's own (`src/components/home/slot-row.tsx`). */
+export { SlotRow } from "@/components/home/slot-row";
+export { fitPixel, statusText, ctaText };
 export { styles };
+
+/** The lab's words: the game's home words (`dict.home`) and the lab's own (A–G, the look controls). */
+export type Copy = Dictionary["home"] & (typeof COPY)["es-CL"];
 
 /** What every home gets: the day's sample, the language, whether motion is reduced and the adventurer to draw. */
 export interface HomeProps {
@@ -48,7 +54,7 @@ export const useHomeActions = () => useContext(Actions);
 export function useHomeView({ s, locale }: HomeProps) {
   const box = useViewportBox();
   const dict: Dictionary = dictionary(locale);
-  const copy: Copy = COPY[locale];
+  const copy: Copy = { ...dict.home, ...COPY[locale] };
   return {
     dict,
     copy,
@@ -57,20 +63,10 @@ export function useHomeView({ s, locale }: HomeProps) {
     wide: box.width >= GAME_CONFIG.ui.wideLayoutFromPx,
     bossName: BOSS_DESIGNS[s.boss].name[locale],
     hint: (mode: GameMode) => (mode === "normal" ? dict.home.normalHint : dict.home.hardcoreHint),
-    status: (mode: GameMode) => statusText(s.modes[mode], dict, copy),
-    cta: (mode: GameMode) => ctaText(s.modes[mode], copy),
+    status: (mode: GameMode) => statusText(s.modes[mode], dict),
+    cta: (mode: GameMode) => ctaText(s.modes[mode], dict),
   };
 }
-
-/** A mode's state today in words: not started, the room being played, or the GS and the outcome. */
-export function statusText(day: ModeDay, dict: Dictionary, copy: Copy): string {
-  if (day.status === "fresh") return copy.fresh;
-  if (day.status === "playing") return format(copy.playing, { room: day.room });
-  return format(copy.done, { gs: day.gs, outcome: outcomeText(day.won, dict) });
-}
-
-/** What a mode's button says: enter, continue, or see the result. */
-export const ctaText = (day: ModeDay, copy: Copy) => (day.status === "fresh" ? copy.enter : day.status === "playing" ? copy.continue : copy.seeResult);
 
 /** The colour of a mode's state: gold for a win, red for a loss, white while playing, muted before. */
 export const statusColor = (day: ModeDay) => (day.status === "done" ? (day.won ? GOLD : BLOOD) : day.status === "playing" ? "#ffffff" : "#a1a1aa");
@@ -149,45 +145,6 @@ export function ChangeLook({ look, copy, className = "", style }: { look: Look; 
       <span aria-hidden>⇄</span> {copy.change}
     </button>
   );
-}
-
-/**
- * The seven rooms of a mode today, one icon per slot: dashed and faint before they're reached, the current room
- * outlined, then each item in its tier's colour (or the empty slot). The share row, drawn with the inventory's icons.
- */
-export function SlotRow({ day, locale, dict, pixel = 2, reduced, gap = 4, className = "", bright = false }: { day: ModeDay; locale: Locale; dict: Dictionary; pixel?: number; reduced: boolean; gap?: number; className?: string; /** H: rooms still to come and empty slots drawn brighter. */ bright?: boolean }) {
-  const faint = bright ? "#7a7296" : "#3b3452";
-  const size = 10 * pixel + 4;
-  return (
-    <ol className={`flex ${className}`} style={{ gap }} aria-label={statusText(day, dict, COPY[locale])}>
-      {slotStates(day).map((st, i) => {
-        const slot = slotForRoom(i + 1);
-        const name = slotLabel(slot, locale);
-        const tier = st.kind === "tier" ? st.tier : null;
-        const border = st.kind === "tier" ? (tier ? TIER_COLORS[tier].base : faint) : st.kind === "current" ? "#ffffff" : faint;
-        return (
-          <li
-            key={slot}
-            className={`flex shrink-0 items-center justify-center rounded-[3px] ${st.kind === "current" && !reduced ? styles.pulse : ""}`}
-            style={{
-              width: size,
-              height: size,
-              border: `1px ${st.kind === "pending" ? "dashed" : "solid"} ${border}`,
-              background: tier ? `${TIER_COLORS[tier].dark}55` : bright ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.25)",
-            }}
-            title={st.kind === "tier" ? `${name}: ${tier ? tierLabel(tier, locale) : dict.run.empty}` : name}
-          >
-            <ItemIcon slot={slot} tier={tier} pixel={pixel} animated={!reduced} label={name} className={st.kind === "pending" ? (bright ? "opacity-75" : "opacity-40") : st.kind === "tier" && !tier ? (bright ? "opacity-90" : "opacity-60") : ""} />
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** The largest whole-number pixel at which a `w` × `h` picture fits in `availW` × `availH`, within [min, max]. */
-export function fitPixel(w: number, h: number, availW: number, availH: number, min = 1, max = 8) {
-  return Math.max(min, Math.min(max, Math.floor(Math.min(availW / w, availH / h))));
 }
 
 /** A button that plays (or continues, or shows the result of) a mode. */

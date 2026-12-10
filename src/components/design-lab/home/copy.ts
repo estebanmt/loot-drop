@@ -1,24 +1,17 @@
 import type { Locale } from "@/lib/site";
 
 /**
- * The home lab's own words (PLAN.md step 20). The existing home words (`home.*`: tagline, puzzle number, countdown,
- * the modes' one-line explanations) come from the game's dictionary; step 21 moves the chosen home's new words from
- * here into `src/i18n`.
+ * The home lab's own words (PLAN.md step 20): those of homes A–G and of step 28's look controls. The home's words
+ * (`home.*`: H's, moved into `src/i18n` in step 21, and the tagline, puzzle number, countdown and rules) come from
+ * the game's dictionary; `useHomeView` puts both in `copy`.
  */
 export const COPY = {
   "es-CL": {
-    fresh: "Sin jugar hoy",
-    playing: "En curso · sala {room} de 7",
-    done: "GS {gs} · {outcome}",
-    enter: "Entrar",
-    continue: "Continuar",
-    seeResult: "Ver resultado",
     change: "Cambiar",
     character: "Personaje: {name}",
     todaysBoss: "Jefe de hoy",
     bossNeeds: "Normal pide {normal} GS · Hardcore {hardcore} GS",
     needs: "El jefe pide {gs} GS",
-    statsSoon: "El modal de estadísticas se diseña y construye en el paso 21. Aquí solo va el botón.",
     // A · entrance
     chooseDoor: "Elige una puerta",
     // B · quest board
@@ -39,31 +32,18 @@ export const COPY = {
     // E · gatehouse
     gsSoFar: "{gs} GS hasta ahora",
     // F, G · camp by the castle
-    campLabel: "El aventurero acampa cerca del castillo de hoy",
-    campLabelRed: "El castillo de hoy brilla en rojo: Hardcore",
-    modes: "Modos",
-    ctaMode: "{cta}: {mode}",
     whichWay: "¿Qué camino tomamos hoy?",
     newIn: "Nuevo en {time}",
     // H · camp by the castle, G's scene with F's tabs
-    signNext: "Nuevo puzzle en",
-    loot: "Botín de hoy {n}/7",
     prevLook: "Personaje anterior",
     nextLook: "Siguiente personaje",
   },
   en: {
-    fresh: "Not played today",
-    playing: "In progress · room {room} of 7",
-    done: "GS {gs} · {outcome}",
-    enter: "Enter",
-    continue: "Continue",
-    seeResult: "See result",
     change: "Change",
     character: "Character: {name}",
     todaysBoss: "Today's boss",
     bossNeeds: "Normal needs {normal} GS · Hardcore {hardcore} GS",
     needs: "The boss needs {gs} GS",
-    statsSoon: "The stats modal is designed and built in step 21. Only the button is here.",
     chooseDoor: "Choose a door",
     board: "Quest board",
     newQuests: "New quests in {time}",
@@ -78,14 +58,8 @@ export const COPY = {
     choosePath: "Choose your path",
     camp: "Camp",
     gsSoFar: "{gs} GS so far",
-    campLabel: "The adventurer camps near today's castle",
-    campLabelRed: "Today's castle glows red: Hardcore",
-    modes: "Modes",
-    ctaMode: "{cta}: {mode}",
     whichWay: "Which way today?",
     newIn: "New in {time}",
-    signNext: "New puzzle in",
-    loot: "Today's loot {n}/7",
     prevLook: "Previous character",
     nextLook: "Next character",
   },

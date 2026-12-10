@@ -89,6 +89,14 @@ Every decision that changes or settles something in [`docs/LOOT_DROP_SPEC.md`](d
 | D46 | **Answer reports** ("Creo que era correcta"). Any guess judged wrong can be reported, including Normal's first guess before a retry (also in a room answered right on the second try). A late answer can't be reported: it was a timeout, not judged. Each wrong guess has its own button, named when the room has two. Reports are accepted only once the run is over, for a guess that run made in that room. There's one per run, room and game (sending it again changes nothing), and they're limited to 10 a minute per player. They go to `loot_drop.answer_reports` (pending, approved or rejected, migration `0007`); the admin page (step 23) handles them. After a reload the button still says it was sent. | §7 |
 | D47 | **The result screen in the game** (L6, layout A). The result is fetched as soon as the run ends, while the boss fight plays, so "Ver resultado" opens it at once. The play page is now up to 1024 px wide (it was 576), so the desktop arrangement fits; the lobby keeps its narrow column. The inventory bar no longer sits above the result (the sheet shows the same items). On phones the outcome uses a 12 px pixel font (13 px in the lab) and splits into two balanced lines when it still doesn't fit, because the page's padding left "💀" alone on a line at 375 px. The lab's layout A is now the game's `ResultScreen` drawing a sample, so the lab and the game can't drift apart. | §8, L6 |
 
+## Step 21 — home screen and stats (2026-12-10)
+
+| # | Decision | Spec |
+|---|---|---|
+| D48 | **A mode's state on the home comes from this browser's run cache.** A run that was created but never entered (the lobby opened, "Comenzar" not pressed) counts as not started: "Sin jugar hoy" and "Entrar", not "En curso · sala 1". The first unfinished mode is selected at the start (Normal when both are open or both done). | §2, §3 |
+| D49 | **Stats count "today" as the page's date**, so they follow `?date=` in development; days before launch are left out. The site's shared header and footer are hidden on `/`, which draws its own header and the IGDB footer. | §9, §12 |
+| D50 | **The Open Graph image is built once**: the camp scene and logo with the Spanish tagline, no puzzle number or countdown. Every page inherits it. | §10 |
+
 ## Design labs
 
 | # | Lab | Choice | Why | Step |

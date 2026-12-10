@@ -28,7 +28,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 18. 🎨 Design lab: result screen and character sheet — **STOP**
 - [x] 19. Build the result screen, reveal, share and answer reports
 - [x] 20. 🎨 Design lab: home screen and mode select — **STOP**
-- [ ] 21. Build the home screen, stats modal, language switch and footer
+- [x] 21. Build the home screen, stats modal, language switch and footer
 - [ ] 22. Puzzle generator: candidates for upcoming days
 - [ ] 23. Admin page: approve, reroll, rename, reports
 - [ ] 24. Player data: answer log, blended popularity, day lock, cron
@@ -527,6 +527,12 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev`.
 - **Automated tests:** E2E: start from home, pick each mode, see the finished state after a run, open stats, switch language.
 - **Done when:** home and stats match the chosen design on mobile and desktop.
+- **Built (2026-12-10):**
+  - **Home (L7, H):** `/` renders `src/components/home/home.tsx`, which reads today's state of each mode from the run cache (`src/lib/plays/mode-day.ts`: not started, in progress with the room, finished with GS and outcome) and draws `home-screen.tsx`: the header (Estadísticas, icon only on phones, and ES/EN, which writes the locale cookie), the camp scene with the logo and the signpost (real puzzle number and countdown, three centred lines), the mode picker (tagline, two tabs, the chosen mode's rules, "Botín de hoy n/7", slots and one button: "Entrar", "Continuar" or "Ver resultado" to `/play/<mode>`) and the IGDB footer. The first unfinished mode is selected at the start; Hardcore lights the castle red; the flag shows the chosen mode's result. No look arrows on the home until step 28; the dev bar's "Personaje" changes the adventurer. The site's shared header and footer are hidden on `/` (`site-chrome.tsx`). D48–D50.
+  - **Stats modal (§9):** `stats-modal.tsx` rebuilt in H's style (stepped corners, Jersey 10 tabs per mode): played, wins, win rate, current and best streak, best GS, a bar per tier plus empty slots, and a note that stats stay in this browser. Native dialog with a focus trap, Escape, a close button and focus returned to the opener; it snaps to whole pixels. Numbers from `loadStats` in `storage.ts`. The play page uses the same modal.
+  - **Moved out of the lab:** Jersey 10 and its whole-pixel helpers into `src/app/fonts.ts`; the words into `src/i18n` (`home.*`, `stats.*`, `meta.imageAlt`); the castle fade, entrance, slot pulse, scene sizing and 44 px tap size into `GAME_CONFIG.home`; the scene and logo into `src/components/scene/`, the signpost, picker and slot row into `src/components/home/`. Lab H renders the game's `HomeScreen` with sample data (its look arrows are a lab-only overlay for step 28); A–G use the game's slot row and words; the lab's stats button opens the real modal.
+  - **Metadata:** the home's title, description, canonical, Open Graph and Twitter tags; `metadataBase` from `siteUrl()` (optional `NEXT_PUBLIC_SITE_URL`, else Vercel's production address). `src/app/opengraph-image.tsx` draws the camp scene and logo (serialised by `svg-markup.ts`) with the Spanish tagline, built once (D50).
+  - **Tests:** `mode-day.test.ts` (each mode's state from the cache, first open mode, loot count, flag, slots), `storage.test.ts` (`loadStats`: numbers, tiers, streaks, pre-launch days left out), `svg-markup.test.tsx`, `site.test.ts` (`siteUrl`). Browser: the new `e2e/home.spec.ts` (fresh day, each mode's button, finished state after a run, stats and its keyboard, English kept after a reload); the production check looks for the new home and the Open Graph image. Layout checked at 390 × 740, 375 × 553, 360 × 640, 768 × 1024, 1024 × 700 and 1440 × 900 in all four states and both languages: nothing scrolls sideways; on phones both modes, the countdown and the button fit on the first screen (with the dev bar hidden).
 
 ### Step 22 — Puzzle generator: candidates for upcoming days
 

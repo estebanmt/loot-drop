@@ -4,6 +4,7 @@ import type { Dictionary } from "./es-CL";
 export const en: Dictionary = {
   meta: {
     description: "A daily video game trivia run: clear 7 rooms, open chests and beat the boss.",
+    imageAlt: "Loot Drop: an adventurer camps by the day's castle",
   },
   common: {
     normal: "Normal",
@@ -18,12 +19,21 @@ export const en: Dictionary = {
     tagline: "Daily video game trivia. 7 rooms, 7 chests, one boss.",
     puzzleNumber: "Puzzle #{number}",
     nextPuzzle: "Next puzzle in {time}",
-    play: "Play {mode}",
     normalHint: "30 s per room · broad categories · one retry",
     hardcoreHint: "15 s per room · two categories combined · no retries",
-    todayResult: "Today: GS {gs} · {outcome}",
-    continueRun: "Continue (room {room} of 7)",
     stats: "Stats",
+    signNext: "New puzzle in",
+    campLabel: "The adventurer camps near today's castle",
+    campLabelRed: "Today's castle glows red: Hardcore",
+    modes: "Modes",
+    fresh: "Not played today",
+    playing: "In progress · room {room} of 7",
+    done: "GS {gs} · {outcome}",
+    loot: "Today's loot {n}/7",
+    enter: "Enter",
+    continue: "Continue",
+    seeResult: "See result",
+    ctaMode: "{cta}: {mode}",
   },
   run: {
     room: "Room {room} of {total}",
@@ -91,7 +101,9 @@ export const en: Dictionary = {
     reportFailed: "Couldn't send it. Try again",
   },
   stats: {
-    title: "Stats · {mode}",
+    title: "Stats",
+    modes: "Mode",
+    local: "Kept in this browser only.",
     played: "Played",
     wins: "Wins",
     winRate: "Win %",

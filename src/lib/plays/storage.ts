@@ -1,6 +1,6 @@
-import type { GameMode } from "@/config/game";
+import { GAME_MODES, type GameMode } from "@/config/game";
 import type { RunView } from "@/lib/runs/views";
-import type { HistoryEntry } from "@/lib/stats/stats";
+import { computeStats, type HistoryEntry, type ModeStats } from "@/lib/stats/stats";
 
 /**
  * Browser storage (spec §7, §9): the anonymous player id, a cache of each day's run so the home page can show
@@ -12,7 +12,8 @@ import type { HistoryEntry } from "@/lib/stats/stats";
 export type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const PLAYER_KEY = "loot-drop:player-id";
-const runKey = (date: string, mode: GameMode) => `loot-drop:run:${date}:${mode}`;
+/** The run cache's key for a day and mode. */
+export const runKey = (date: string, mode: GameMode) => `loot-drop:run:${date}:${mode}`;
 const historyKey = (mode: GameMode) => `loot-drop:history:${mode}`;
 
 /** Fired on `window` when a run or the history changes, so other widgets (home, stats) can refresh. */
@@ -112,3 +113,7 @@ export function browserStore(): KeyValueStore {
 
 /** Tells listening widgets that storage changed. */
 export const notifyStorage = () => window.dispatchEvent(new Event(STORAGE_EVENT));
+
+/** Both modes' stats (spec §9) from their histories, as the stats modal shows them. */
+export const loadStats = (store: KeyValueStore, today: string): Record<GameMode, ModeStats> =>
+  Object.fromEntries(GAME_MODES.map((m) => [m, computeStats(loadHistory(store, m), today)])) as Record<GameMode, ModeStats>;

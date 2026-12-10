@@ -27,6 +27,17 @@ test("the date override is refused in production", async ({ request }) => {
 test("the game itself is served", async ({ page }) => {
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
-  await expect(page.getByTestId("play-normal")).toBeVisible();
+  await expect(page.getByTestId("home-play-normal")).toBeVisible();
+  await expect(page.getByTestId("home-sign")).toBeVisible();
+  await expect(page.getByTestId("site-header")).toHaveCount(0);
   await expect(page.getByTestId("dev-bar")).toHaveCount(0);
+});
+
+test("the home has its Open Graph image", async ({ page, request }) => {
+  await page.goto("/");
+  const url = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect(url).toMatch(/\/opengraph-image/);
+  const image = await request.get(new URL(url!).pathname + new URL(url!).search);
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/png");
 });
