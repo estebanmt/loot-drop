@@ -216,6 +216,43 @@ export const GAME_CONFIG = {
   },
 
   /** Room screen layout (DECISIONS L2). */
+  /**
+   * The result screen (spec §8, DECISIONS L6: the character sheet). Entrance times count from the moment it
+   * shows; with reduced motion every piece fades in at once over `fadeMs`.
+   */
+  result: {
+    /** Each room's reveal lists this many of the most common valid answers, and this many of the rarest. */
+    revealCommon: 3,
+    revealRarest: 3,
+    /**
+     * A room's reveal switches from the frozen popularity order to real answers once this many players have
+     * answered it correctly (spec §8).
+     */
+    realAnswersMin: 100,
+    /** The GS bar's scale: the larger of the requirement and the GS, times these, so the mark and the fill fit. */
+    meterScaleOverRequirement: 1.5,
+    meterScaleOverGs: 1.1,
+    /** The outcome banner drops in. */
+    bannerAtMs: 0,
+    bannerMs: 480,
+    /** The GS counts up. */
+    meterAtMs: 300,
+    meterCountMs: 900,
+    /** The slots pop in, in room order, this far apart. */
+    slotsAtMs: 500,
+    slotEveryMs: 110,
+    slotPopMs: 360,
+    /** The room rows rise, in order, this far apart; then the share block. */
+    rowsAtMs: 1360,
+    rowEveryMs: 60,
+    shareAtMs: 1800,
+    riseMs: 420,
+    /** Reduced motion. */
+    fadeMs: 250,
+    /** "Copiado" shows this long after copying the share text. */
+    copiedMs: 2000,
+  },
+
   ui: {
     /** Layout C (side panel) from this visible width; layout A below it. */
     wideLayoutFromPx: 768,
@@ -280,6 +317,8 @@ export const GAME_CONFIG = {
     runs: { limit: 20, windowSeconds: 60 },
     rooms: { limit: 60, windowSeconds: 60 },
     answers: { limit: 40, windowSeconds: 60 },
+    /** Answer reports ("Creo que era correcta"), per player; a run can report each wrong guess once anyway. */
+    reports: { limit: 10, windowSeconds: 60 },
   },
 
   puzzles: {

@@ -1,18 +1,18 @@
-import { loadoutFromRooms, type Loadout } from "@/components/scene/boss-fight";
-import { bossOfPuzzle, type BossDesignId } from "@/components/scene/bosses";
+import { resultModel, type ResultModel } from "@/components/game/result-model";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
-import { itemName, slotForRoom, type Slot } from "@/lib/items/names";
+import { itemName, slotForRoom } from "@/lib/items/names";
 import type { Tier } from "@/lib/rarity/tiers";
+import type { ResultRoom, RevealGame, RoomReveal, RunResult } from "@/lib/runs/result";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier, totalGs } from "@/lib/scoring/gs";
 import { buildShareText } from "@/lib/share/share-text";
 import type { Locale } from "@/lib/site";
 
 /**
- * Sample results for the result-screen lab (PLAN.md step 18): a win and a loss in each mode. Made up but plausible;
- * step 19 builds the same shape from a finished run (`RunView`) plus each room's reveal (spec §8). Every sample
- * mixes tiers with a wrong answer and a timeout, and the GS and outcome are computed by the game's own scoring, so
- * a sample can't disagree with the rules.
+ * Sample results for the result-screen lab (PLAN.md step 18): a win and a loss in each mode. Made up but plausible,
+ * in the shape the game's result endpoint returns (`RunResult`, step 19), so layout A in the lab is the game's own
+ * result screen. Every sample mixes tiers with a wrong answer and a timeout, and the GS and outcome are computed by
+ * the game's own scoring, so a sample can't disagree with the rules.
  */
 
 export type Outcome = "win" | "loss";
@@ -21,57 +21,28 @@ export type SampleId = (typeof SAMPLE_IDS)[number];
 export const sampleId = (mode: GameMode, outcome: Outcome) => `${mode}-${outcome}` as SampleId;
 export const isSampleId = (v: unknown): v is SampleId => SAMPLE_IDS.includes(v as SampleId);
 
-/** One game in a room's reveal, with the tier it earned that day. */
-export interface RevealGame {
-  name: string;
-  tier: Tier;
-}
+export type { ResultRoom, RevealGame };
+export type ResultData = ResultModel;
 
-export interface RoomReveal {
-  /** The 3 most common valid answers (frozen popularity order before launch, real answers after). */
-  common: RevealGame[];
-  /** 3 of the rarest valid answers. */
-  rarest: RevealGame[];
-}
+/** Made-up game ids: one per name, so the player's answer matches its entry in the reveal. */
+const IDS = new Map<string, number>();
+const gid = (name: string) => {
+  if (!IDS.has(name)) IDS.set(name, 1000 + IDS.size);
+  return IDS.get(name)!;
+};
+const game = (name: string) => ({ gameId: gid(name), name });
 
-/** A room as the result screen will get it: the room view's fields plus the guess and the reveal. */
-export interface ResultRoom {
-  room: number;
-  slot: Slot;
-  category: Record<Locale, string>;
-  status: "correct" | "wrong" | "timeout";
-  /** Correct: the game named. Wrong: the guesses, last one last (Normal may have two). Timeout: none. */
-  guesses: string[];
-  tier: Tier | null;
-  gs: number;
-  itemName: Record<Locale, string> | null;
-  reveal: RoomReveal;
-}
-
-export interface ResultData {
-  id: SampleId;
-  mode: GameMode;
-  date: string;
-  puzzleNumber: number;
-  boss: BossDesignId;
-  gs: number;
-  requirement: number;
-  won: boolean;
-  margin: number;
-  loadout: Loadout;
-  rooms: ResultRoom[];
-}
-
-type Answer = { tier: Tier; game: string } | { wrong: string[] } | "timeout";
+/** A correct answer (Normal may have a wrong guess before it), the wrong guesses, or the timer running out. */
+type Answer = { tier: Tier; game: string; retry?: string } | { wrong: string[] } | "timeout";
 
 interface Category {
   name: Record<Locale, string>;
-  reveal: RoomReveal;
+  reveal: Omit<RoomReveal, "source">;
 }
 
-const c = (name: string): RevealGame => ({ name, tier: "common" });
-const l = (name: string): RevealGame => ({ name, tier: "legendary" });
-const e = (name: string): RevealGame => ({ name, tier: "epic" });
+const c = (name: string): RevealGame => ({ ...game(name), tier: "common" });
+const l = (name: string): RevealGame => ({ ...game(name), tier: "legendary" });
+const e = (name: string): RevealGame => ({ ...game(name), tier: "epic" });
 
 /** Normal's sample day: one broad facet per room (D39, D40). */
 const NORMAL_DAY: Category[] = [
@@ -139,11 +110,11 @@ const HARDCORE_DAY: Category[] = [
 
 /** Each sample's seven answers. All five tiers and both failures appear in the wins; the losses are mostly misses. */
 const ANSWERS: Record<SampleId, Answer[]> = {
-  // 45 + 70 + 10 + 0 + 25 + 100 + 0 = 250 vs 150.
+  // 45 + 70 + 10 + 0 + 25 + 100 + 0 = 250 vs 150. Room 3 is right after Normal's retry.
   "normal-win": [
     { tier: "rare", game: "Banjo-Kazooie" },
     { tier: "epic", game: "Fatal Frame II: Crimson Butterfly" },
-    { tier: "common", game: "Dark Souls" },
+    { tier: "common", game: "Dark Souls", retry: "Nioh" },
     { wrong: ["Shadow of the Colossus"] },
     { tier: "uncommon", game: "Ōkami" },
     { tier: "legendary", game: "Trip World" },
@@ -187,13 +158,15 @@ export const SAMPLE_PUZZLE = 9;
 
 function room(i: number, category: Category, answer: Answer): ResultRoom {
   const slot = slotForRoom(i + 1);
-  const base = { room: i + 1, slot, category: category.name, reveal: category.reveal };
-  if (answer === "timeout") return { ...base, status: "timeout", guesses: [], tier: null, gs: 0, itemName: null };
-  if ("wrong" in answer) return { ...base, status: "wrong", guesses: answer.wrong, tier: null, gs: 0, itemName: null };
+  const base = { room: i + 1, slot, category: category.name, reveal: { ...category.reveal, source: "popularity" as const } };
+  const miss = (name: string) => ({ ...game(name), reported: false });
+  if (answer === "timeout") return { ...base, status: "timeout", answer: null, misses: [], tier: null, gs: 0, itemName: null };
+  if ("wrong" in answer) return { ...base, status: "wrong", answer: null, misses: answer.wrong.map(miss), tier: null, gs: 0, itemName: null };
   return {
     ...base,
     status: "correct",
-    guesses: [answer.game],
+    answer: game(answer.game),
+    misses: answer.retry ? [miss(answer.retry)] : [],
     tier: answer.tier,
     gs: gsForTier(answer.tier),
     itemName: { "es-CL": itemName(answer.tier, slot, answer.game, "es-CL"), en: itemName(answer.tier, slot, answer.game, "en") },
@@ -206,20 +179,8 @@ export function sample(id: SampleId): ResultData {
   const rooms = ANSWERS[id].map((a, i) => room(i, day[i], a));
   if (rooms.length !== GAME_CONFIG.rooms) throw new Error(`Sample ${id} needs ${GAME_CONFIG.rooms} rooms`);
   const gs = totalGs(rooms.map((r) => r.tier));
-  const o = bossOutcome(gs, mode);
-  return {
-    id,
-    mode,
-    date: SAMPLE_DATE,
-    puzzleNumber: SAMPLE_PUZZLE,
-    boss: bossOfPuzzle(SAMPLE_PUZZLE),
-    gs,
-    requirement: o.requirement,
-    won: o.won,
-    margin: o.margin,
-    loadout: loadoutFromRooms(rooms),
-    rooms,
-  };
+  const result: RunResult = { runId: `sample-${id}`, date: SAMPLE_DATE, mode, puzzleNumber: SAMPLE_PUZZLE, totalGs: gs, boss: bossOutcome(gs, mode), rooms };
+  return resultModel(result);
 }
 
 /** The address the share text ends with in the lab (the game uses the page's own host). */

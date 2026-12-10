@@ -8,14 +8,16 @@ import { api } from "@/lib/plays/api";
 import { browserStore, getPlayerId, notifyStorage, recordResult, saveCachedRun } from "@/lib/plays/storage";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
 import type { Locale } from "@/lib/site";
+import { useReducedMotion } from "@/lib/viewport/use-reduced-motion";
 
 import { InventoryBar } from "./inventory-bar";
-import { ResultPlain } from "./result-plain";
+import { resultModel, type ResultModel } from "./result-model";
+import { ResultScreen } from "./result-screen";
 import { RoomScreen } from "./room-screen";
 
 /**
  * A run (PLAN.md steps 9 and 13): a short lobby (start, or continue after a reload), the room screen through the
- * 7 rooms, then the result. The server decides everything (step 8); a reload resumes where the run was, inside an
+ * 7 rooms, then the result screen (step 19, DECISIONS L6). The server decides everything (step 8); a reload resumes where the run was, inside an
  * open room with its timer still running.
  */
 export function RunFlow({
@@ -44,7 +46,10 @@ export function RunFlow({
   const [playing, setPlaying] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [error, setError] = useState("");
+  const [result, setResult] = useState<ResultModel | null>(null);
+  const [resultError, setResultError] = useState(false);
   const requested = useRef(false);
+  const reduced = useReducedMotion();
 
   /** Stores a fresh run state from the server: clock offset, browser cache, history when finished. */
   const accept = useCallback(
@@ -90,16 +95,35 @@ export function RunFlow({
     return fresh;
   }, [run, playerId, accept]);
 
+  // The result (with each room's reveal) is fetched as soon as the run is over, while the boss fight plays.
+  const finishedRunId = run?.finished ? run.runId : null;
+  useEffect(() => {
+    if (!finishedRunId || !playerId) return;
+    let cancelled = false;
+    api
+      .getResult(finishedRunId, playerId)
+      .then((r) => !cancelled && setResult(resultModel(r)))
+      .catch(() => !cancelled && setResultError(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [finishedRunId, playerId]);
+
+  const report = useCallback(
+    async (room: number, gameId: number) => {
+      if (!run) return;
+      await api.report({ runId: run.runId, playerId, room, gameId });
+    },
+    [run, playerId],
+  );
+
   if (error) return <p className="text-red-400">{error}</p>;
   if (!run) return <p className="text-muted-foreground">{dict.common.loading}</p>;
 
   if (showResult && run.finished) {
-    return (
-      <div className="space-y-6">
-        <InventoryBar rooms={run.rooms} currentRoom={null} locale={locale} dict={dict} />
-        <ResultPlain run={run} locale={locale} dict={dict} otherModeHref={otherModeHref} />
-      </div>
-    );
+    if (resultError) return <p className="text-red-400">{dict.common.error}</p>;
+    if (!result) return <p className="text-muted-foreground" data-testid="result-loading">{dict.common.loading}</p>;
+    return <ResultScreen r={result} locale={locale} dict={dict} reduced={reduced} otherModeHref={otherModeHref} onReport={report} />;
   }
 
   if (playing) {
@@ -124,7 +148,7 @@ export function RunFlow({
 
   const current = run.currentRoom;
   return (
-    <div className="space-y-6" data-testid="lobby">
+    <div className="max-w-xl space-y-6" data-testid="lobby">
       <InventoryBar rooms={run.rooms} currentRoom={current} locale={locale} dict={dict} />
       {run.finished ? (
         <button type="button" onClick={() => setShowResult(true)} className="rounded-md bg-foreground px-4 py-2 text-background" data-testid="to-result">

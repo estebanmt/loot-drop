@@ -26,7 +26,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 16. 🎨 Design lab: boss encounter — **STOP**
 - [x] 17. Build the boss encounter
 - [x] 18. 🎨 Design lab: result screen and character sheet — **STOP**
-- [ ] 19. Build the result screen, reveal, share and answer reports
+- [x] 19. Build the result screen, reveal, share and answer reports
 - [ ] 20. 🎨 Design lab: home screen and mode select — **STOP**
 - [ ] 21. Build the home screen, stats modal, language switch and footer
 - [ ] 22. Puzzle generator: candidates for upcoming days
@@ -497,6 +497,12 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev`; finish a run; try share on a phone and on desktop; report a wrong answer.
 - **Automated tests:** reveal selection (common vs rarest, with and without real data), the result endpoint refuses unfinished runs, report validation. E2E checks the result screen and copies the share text.
 - **Done when:** everything in §8 works in both languages, and reports reach the database.
+- **Built (2026-12-10):**
+  - **Server:** `GET /api/runs/:runId/result?playerId=` returns the finished run's `RunResult` (`src/lib/runs/result.ts`): each room's category, answer, wrong guesses (and whether this run reported them), tier, GS, item name and reveal. An unfinished run answers 409 `run_not_finished`, another player's 404. The reveal comes from the frozen popularity order until `GAME_CONFIG.result.realAnswersMin` players have answered the room correctly, then from their answers (D45). `POST /api/reports { runId, playerId, room, gameId }` files a report for a guess the finished run had judged wrong; it's idempotent and rate-limited (`rateLimits.reports`, D46). Migration `0007_answer_reports`.
+  - **Screen (L6):** `result-screen.tsx` (banner, GS meter, sheet, rows, share block; one column on phones, two from 768 px), `character-sheet.tsx` (the paper doll and the seven slots), `room-reveal.tsx` (rows, answer line, reveal lists), `report-answer.tsx`, `result-parts.tsx` (pieces shared with the lab), `result-model.ts` (the day's boss, the loadout and the boss check from the result), `share-button.tsx` (now styleable; Web Share on phones, the clipboard elsewhere), `result.module.css`. Entrance timings, reveal counts, the real-answers threshold and the meter's scale are in `GAME_CONFIG.result`. The new words are in `src/i18n` (`result.*`). `result-plain.tsx` is gone.
+  - **Flow:** `run-flow.tsx` fetches the result as the run ends and shows the screen after the fight (or straight away after a reload). The play page is wider so the desktop arrangement fits (D47).
+  - **Lab:** layout A in `/design-lab/result` is now the game's `ResultScreen`; the samples have the endpoint's shape (`RunResult`), and Normal's win now has a correct answer after a retry. Layouts B–D use the game's pieces.
+  - **Tests:** `src/lib/runs/result.test.ts` covers the reveal (common vs rarest, ties, small rooms, real answers and their top-up, the threshold), building the result (misses, late answers, reported flags, GS, boss), the report rules and the report body's validation. Samples are re-checked in `samples.test.ts`. Browser: the smoke test checks the sheet's slots, room 1's reveal (our answer marked among the most common), both wrong guesses in room 7 with a report that reaches the database (and is remembered after a reload), and copying the share text. The new `e2e/result.spec.ts` checks the refusals: an unfinished run's result and reports, another player's result, malformed reports.
 
 ### Step 20 — 🎨 Design lab: home screen and mode select — **STOP**
 

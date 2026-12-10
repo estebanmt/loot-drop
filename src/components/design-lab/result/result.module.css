@@ -1,28 +1,11 @@
 /*
- * Result-screen lab (PLAN.md step 18): entrance animations. Each piece plays once from its own delay (--at) for its
- * own duration (--dur), set inline by `anim()`. Reduced motion uses `.fade` only, all at once (spec §10.1).
+ * Result-screen lab (PLAN.md step 18): the entrance animations and paper of the layouts not chosen (B–D). Fade, rise,
+ * pop, drop and the stone panel are the game's (`src/components/game/result.module.css`, DECISIONS L6). Each piece
+ * plays once from its own delay (--at) for its own duration (--dur), set inline by `anim()`.
  */
-
-.fade { animation: fade var(--dur, 250ms) linear var(--at, 0ms) both; }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-
-.rise { animation: rise var(--dur, 420ms) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at, 0ms) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .slide { animation: slide var(--dur, 380ms) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at, 0ms) both; }
 @keyframes slide { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
-
-/* A slot filling: pops past its size and settles, a flash of its tier colour (--tier) around it. */
-.pop { animation: pop var(--dur, 360ms) cubic-bezier(0.2, 0.9, 0.3, 1.4) var(--at, 0ms) both; }
-@keyframes pop {
-  0% { opacity: 0; transform: scale(0.4); box-shadow: 0 0 0 0 transparent; }
-  60% { opacity: 1; transform: scale(1.08); box-shadow: 0 0 14px 2px var(--tier, transparent); }
-  100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; }
-}
-
-/* The outcome banner drops in and lands with a small bounce. */
-.drop { animation: drop var(--dur, 480ms) cubic-bezier(0.3, 1.4, 0.5, 1) var(--at, 0ms) both; }
-@keyframes drop { from { opacity: 0; transform: translateY(-18px); } 50% { opacity: 1; } to { opacity: 1; transform: none; } }
 
 /* The receipt printing: uncovered from the top down, in steps like a printer's feed. */
 .print { animation: print var(--dur, 1400ms) steps(14) var(--at, 0ms) both; }
@@ -50,13 +33,5 @@
 
 /* The dotted leader between a receipt line's name and its GS. */
 .leader { flex: 1; min-width: 12px; border-bottom: 2px dotted rgba(20, 16, 31, 0.35); transform: translateY(-4px); }
-
-/* Stone panel behind the paper doll. */
-.stone {
-  background:
-    radial-gradient(ellipse at 50% 85%, rgba(224, 176, 74, 0.12), transparent 60%),
-    repeating-linear-gradient(0deg, #2b2340 0 11px, #241d36 11px 12px),
-    #2b2340;
-}
 
 .dashed { background-image: repeating-linear-gradient(90deg, rgba(20, 16, 31, 0.4) 0 6px, transparent 6px 10px); height: 2px; }

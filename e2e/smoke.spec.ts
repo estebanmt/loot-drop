@@ -1,19 +1,22 @@
 import { expect, test } from "@playwright/test";
 
 import { roomToRoomLimitMs } from "../src/components/scene/transition";
+import { GAME_CONFIG } from "../src/config/game";
+import { slotForRoom } from "../src/lib/items/names";
 import { puzzleNumber } from "../src/lib/puzzles/day";
 import type { Tier } from "../src/lib/rarity/tiers";
 import { bossOutcome } from "../src/lib/scoring/boss";
 import { gsForTier } from "../src/lib/scoring/gs";
 import { buildShareText } from "../src/lib/share/share-text";
 
-import { cleanUp, E2E_DATE, expectBossFight, gameNames, lastTransitionMs, lockedRooms, pick, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lastTransitionMs, lockedRooms, pick, sql, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
 
 /**
  * Plays one full Normal run on the reserved E2E date (D18) through the browser, on desktop (layout C), then resets
  * it. The test reads the frozen valid sets from the database only to choose its answers; the page never sees them.
  *
- * Rooms 1–6: the most popular valid game. Room 7: two wrong games (the retry, then the empty slot). Every
+ * Rooms 1–6: the most popular valid game. Room 7: two wrong games (the retry, then the empty slot). The result
+ * screen (step 19) shows the character sheet and each room's reveal; one wrong guess is reported. Every
  * room-to-room sequence must stay within the configured limit plus the previous room's extra hold for Epic and
  * Legendary loot (steps 13 and 15). Needs `npm run seed:sample -- --date 2000-01-01`.
  */
@@ -72,9 +75,41 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
 
   const site = new URL(page.url()).host;
   const number = puzzleNumber(E2E_DATE);
-  await expect(page.getByTestId("share-text")).toHaveText(
-    buildShareText({ puzzleNumber: number, mode: MODE, rooms: expected, locale: "es-CL", site }),
-  );
+  const shareEs = buildShareText({ puzzleNumber: number, mode: MODE, rooms: expected, locale: "es-CL", site });
+  await expect(page.getByTestId("share-text")).toHaveText(shareEs);
+
+  // The character sheet (L6): every slot shows its tier, room 7's (the boots) is empty.
+  for (const [i, tier] of expected.entries()) {
+    await expect(page.locator(`[data-testid="sheet-slot"][data-slot="${slotForRoom(i + 1)}"]`)).toHaveAttribute("data-tier", tier ?? "empty");
+  }
+
+  // Room 1's reveal: our answer, found among the most common answers; 3 most common and 3 of the rarest.
+  const room1 = page.locator('[data-testid="result-room"][data-room="1"]');
+  await room1.locator("summary").click();
+  await expect(room1.getByTestId("result-answer")).toContainText(names.get(top[0].id)!);
+  await expect(room1.locator('[data-testid="reveal-common"] li')).toHaveCount(GAME_CONFIG.result.revealCommon);
+  await expect(room1.locator('[data-testid="reveal-rarest"] li')).toHaveCount(GAME_CONFIG.result.revealRarest);
+  await expect(room1.locator(`[data-testid="reveal-common"] li[data-game-id="${top[0].id}"]`)).toHaveAttribute("data-mine", "true");
+
+  // Room 7: both wrong guesses struck through, each with its own report button; one report reaches the database.
+  const room7 = page.locator('[data-testid="result-room"][data-room="7"]');
+  await room7.locator("summary").click();
+  await expect(room7.getByTestId("result-answer")).toContainText(names.get(wrong[0])!);
+  await expect(room7.getByTestId("result-answer")).toContainText(names.get(wrong[1])!);
+  await expect(room7.getByTestId("report-answer")).toHaveCount(2);
+  const report = room7.locator(`[data-testid="report-answer"][data-game-id="${wrong[1]}"]`);
+  await report.click();
+  await expect(report).toHaveAttribute("data-state", "sent");
+  const reports = await sql`
+    select a.room, a.game_id as "gameId", a.status from loot_drop.answer_reports a join loot_drop.runs r on r.id = a.run_id
+    where r.player_id = ${playerId} and r.date = ${E2E_DATE} and r.mode = ${MODE}`;
+  expect(reports).toEqual([{ room: 7, gameId: wrong[1], status: "pending" }]);
+
+  // Share: on desktop the text goes to the clipboard.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByTestId("share-button").click();
+  await expect(page.getByTestId("share-button")).toHaveAttribute("data-copied", "true");
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n")).toBe(shareEs);
 
   // English: the same result, in the other language.
   await page.getByTestId("locale-en").click();
@@ -83,7 +118,10 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
     buildShareText({ puzzleNumber: number, mode: MODE, rooms: expected, locale: "en", site }),
   );
 
-  // A reload goes straight back to the result.
+  // A reload goes straight back to the result, the report remembered.
   await page.reload();
   await expect(page.getByTestId("result-gs")).toContainText(String(gs));
+  await page.locator('[data-testid="result-room"][data-room="7"] summary').click();
+  await expect(page.locator(`[data-testid="report-answer"][data-game-id="${wrong[1]}"]`)).toHaveAttribute("data-state", "sent");
+  await expect(page.locator(`[data-testid="report-answer"][data-game-id="${wrong[0]}"]`)).toHaveAttribute("data-state", "idle");
 });

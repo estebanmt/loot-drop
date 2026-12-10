@@ -6,7 +6,7 @@ import { ItemIcon } from "@/components/scene/item-icon";
 import { slotLabel, tierLabel } from "@/lib/items/names";
 
 import styles from "./result.module.css";
-import { anim, animated, AnswerLine, Doll, marginText, NextLinks, outcomeText, ReportButton, RevealLists, ShareAction, useView, type LayoutProps } from "./shared";
+import { anim, animated, AnswerLine, Doll, marginText, NextLinks, outcomeText, ReportButton, RevealLists, ShareAction, stoneClass, useView, type LayoutProps } from "./shared";
 
 /**
  * Layout C, loot receipt (PLAN.md step 18): the run printed as a shop receipt on parchment. One line per room (slot,
@@ -46,7 +46,7 @@ export function ReceiptLayout(props: LayoutProps) {
                 vs
               </span>
               <span className="relative">
-                <BossPortrait design={r.boss} look={r.won ? "idle" : "laugh"} pixel={2} label={bossName} className={r.won ? "opacity-50" : ""} />
+                <BossPortrait design={r.design} look={r.won ? "idle" : "laugh"} pixel={2} label={bossName} className={r.won ? "opacity-50" : ""} />
                 {r.won && (
                   <span className="absolute inset-0 grid place-items-center font-pixel-art text-3xl" style={{ color: LOSS_INK }} aria-hidden>
                     ✕
@@ -75,7 +75,7 @@ export function ReceiptLayout(props: LayoutProps) {
               </p>
               {room.status !== "correct" && (
                 <p className="pl-[3.25rem] text-[11px] leading-snug">
-                  <AnswerLine room={room} copy={copy} onLight />
+                  <AnswerLine room={room} dict={dict} onLight />
                 </p>
               )}
               <details className="group pl-[3.25rem]">
@@ -84,8 +84,8 @@ export function ReceiptLayout(props: LayoutProps) {
                   <span className="hidden group-open:inline">▾ {copy.hideAnswers}</span>
                 </summary>
                 <div className="mt-1 space-y-1 font-sans">
-                  <RevealLists room={room} copy={copy} onLight />
-                  {room.status === "wrong" && <ReportButton copy={copy} onLight />}
+                  <RevealLists room={room} dict={dict} onLight />
+                  <ReportButton room={room} dict={dict} onLight />
                 </div>
               </details>
             </li>
@@ -104,7 +104,7 @@ export function ReceiptLayout(props: LayoutProps) {
             <span className="tabular-nums">{r.requirement}</span>
           </div>
           <p className="text-right text-xs" style={{ color: FADED }}>
-            {marginText(r, copy)}
+            {marginText(r, dict)}
           </p>
         </div>
         <div className="border-t-4 border-double" style={{ borderColor: INK }} />
@@ -139,11 +139,11 @@ export function ReceiptLayout(props: LayoutProps) {
     <div className="min-h-full bg-[#14101f] px-3 py-4 text-white" data-testid="result-layout-receipt">
       {wide ? (
         <div className="mx-auto flex max-w-4xl items-start justify-center gap-8">
-          <div {...animated(`sticky top-4 flex flex-col items-center gap-3 rounded-md p-4 ${styles.stone}`, "fade", 0, reduced)}>
+          <div {...animated(`sticky top-4 flex flex-col items-center gap-3 rounded-md p-4 ${stoneClass}`, "fade", 0, reduced)}>
             <Doll r={r} locale={locale} pixel={7} />
             <div className="flex items-center gap-2">
               <span className="relative">
-                <BossPortrait design={r.boss} look={r.won ? "idle" : "laugh"} pixel={2} label={bossName} className={r.won ? "opacity-40 grayscale" : ""} />
+                <BossPortrait design={r.design} look={r.won ? "idle" : "laugh"} pixel={2} label={bossName} className={r.won ? "opacity-40 grayscale" : ""} />
                 {r.won && (
                   <span className="absolute inset-0 grid place-items-center font-pixel-art text-3xl text-[#e0b04a]" aria-hidden>
                     ✕

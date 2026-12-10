@@ -1,9 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+
+import { GAME_CONFIG } from "@/config/game";
 
 /** Shares the result: the Web Share API on phones, the clipboard elsewhere (spec §8). */
-export function ShareButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
+export function ShareButton({
+  text,
+  label,
+  copiedLabel,
+  className = "rounded-md bg-foreground px-4 py-2 text-background",
+  children,
+}: {
+  text: string;
+  label: string;
+  copiedLabel: string;
+  className?: string;
+  children?: ReactNode;
+}) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const touch = typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;
@@ -18,13 +32,14 @@ export function ShareButton({ text, label, copiedLabel }: { text: string; label:
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), GAME_CONFIG.result.copiedMs);
     } catch {
       // Clipboard blocked: the text is on screen to copy by hand.
     }
   };
   return (
-    <button type="button" onClick={share} className="rounded-md bg-foreground px-4 py-2 text-background" data-testid="share-button">
+    <button type="button" onClick={share} className={className} data-testid="share-button" data-copied={copied}>
+      {children}
       {copied ? copiedLabel : label}
     </button>
   );

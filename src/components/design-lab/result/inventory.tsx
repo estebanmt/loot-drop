@@ -8,7 +8,6 @@ import { ItemIcon } from "@/components/scene/item-icon";
 import { format } from "@/i18n";
 import { slotLabel } from "@/lib/items/names";
 
-import styles from "./result.module.css";
 import {
   anim,
   animated,
@@ -30,6 +29,7 @@ import {
   TierTag,
   useView,
   type LayoutProps,
+  stoneClass,
 } from "./shared";
 
 /**
@@ -88,7 +88,7 @@ export function InventoryLayout(props: LayoutProps) {
           className={`relative grid aspect-square w-full place-items-center overflow-hidden rounded-md border-2 bg-[#2a1014] ${pick === "boss" ? "ring-2 ring-white ring-offset-2 ring-offset-[#14101f]" : ""} ${anim("pop", 350 + 7 * 120, reduced).className}`}
           style={{ ...anim("pop", 350 + 7 * 120, reduced).style, borderColor: r.won ? GOLD : BLOOD }}
         >
-          <BossPortrait design={r.boss} look={r.won ? "idle" : "laugh"} pixel={wide ? 2 : 1} label={bossName} className={r.won ? "opacity-40 grayscale" : ""} />
+          <BossPortrait design={r.design} look={r.won ? "idle" : "laugh"} pixel={wide ? 2 : 1} label={bossName} className={r.won ? "opacity-40 grayscale" : ""} />
           {r.won && (
             <span className="absolute inset-0 grid place-items-center font-pixel-art text-2xl" style={{ color: GOLD }} aria-hidden>
               ✕
@@ -119,10 +119,10 @@ export function InventoryLayout(props: LayoutProps) {
           </div>
           <p className="text-white/80">{room.category[locale]}</p>
           <p>
-            <AnswerLine room={room} copy={copy} />
+            <AnswerLine room={room} dict={dict} />
           </p>
-          <RevealLists room={room} copy={copy} />
-          {room.status === "wrong" && <ReportButton copy={copy} />}
+          <RevealLists room={room} dict={dict} />
+          <ReportButton room={room} dict={dict} />
         </>
       ) : (
         <BossDetails props={props} />
@@ -132,7 +132,7 @@ export function InventoryLayout(props: LayoutProps) {
 
   const top = (
     <div {...animated("flex items-center gap-3", "rise", 0, reduced)}>
-      <div className={`shrink-0 rounded-md border-2 border-white/15 p-1 ${styles.stone}`}>
+      <div className={`shrink-0 rounded-md border-2 border-white/15 p-1 ${stoneClass}`}>
         <Doll r={r} locale={locale} pixel={wide ? 4 : 3} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
@@ -194,12 +194,12 @@ function BossDetails({ props }: { props: LayoutProps }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <BossPortrait design={r.boss} pixel={2} label={bossName} />
+        <BossPortrait design={r.design} pixel={2} label={bossName} />
         <div>
           <p className="text-sm font-medium">{bossName}</p>
           <p style={{ color: r.won ? GOLD : BLOOD }}>{outcomeText(r.won, dict)}</p>
           <p className="text-white/60">
-            GS {r.gs} / {r.requirement} · {marginText(r, copy)}
+            GS {r.gs} / {r.requirement} · {marginText(r, dict)}
           </p>
         </div>
       </div>

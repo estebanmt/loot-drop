@@ -38,15 +38,23 @@ describe("result lab samples", () => {
       it("fills each room the way its status says", () => {
         for (const room of r.rooms) {
           if (room.status === "correct") {
-            assert.ok(room.tier && room.itemName && room.guesses.length === 1, `room ${room.room}`);
-            assert.ok(room.itemName["es-CL"].includes(room.guesses[0]) && room.itemName.en.includes(room.guesses[0]));
+            assert.ok(room.tier && room.itemName && room.answer, `room ${room.room}`);
+            assert.ok(room.itemName["es-CL"].includes(room.answer.name) && room.itemName.en.includes(room.answer.name));
           } else {
             assert.equal(room.tier, null);
             assert.equal(room.itemName, null);
-            assert.equal(room.guesses.length > 0, room.status === "wrong", `room ${room.room}`);
+            assert.equal(room.answer, null);
+            assert.equal(room.misses.length > 0, room.status === "wrong", `room ${room.room}`);
           }
         }
         assert.ok(r.rooms.some((x) => x.status === "wrong") && r.rooms.some((x) => x.status === "timeout"), "both failures appear");
+      });
+
+      it("uses one id per game, so the player's answer matches its entry in the reveal", () => {
+        for (const room of r.rooms) {
+          const listed = [...room.reveal.common, ...room.reveal.rarest].find((g) => g.name === room.answer?.name);
+          if (listed) assert.equal(listed.gameId, room.answer!.gameId);
+        }
       });
 
       it("reveals 3 most common and 3 rarest answers per room", () => {

@@ -51,7 +51,7 @@ export function CardsLayout(props: LayoutProps) {
           <p className="font-pixel-art text-[11px] leading-snug whitespace-nowrap" style={{ color: r.won ? GOLD : BLOOD }} data-testid="result-outcome" data-won={r.won}>
             {outcomeText(r.won, dict)}
           </p>
-          <p className="mt-0.5 text-[10px] text-white/70">{format(copy.boss, { name: bossName })}</p>
+          <p className="mt-0.5 text-[10px] text-white/70">{format(dict.result.boss, { name: bossName })}</p>
         </div>
       </div>
       <div style={{ width: SCENE.width * pixel + 4 }} className="max-w-full">
@@ -61,7 +61,7 @@ export function CardsLayout(props: LayoutProps) {
   );
 
   const cards = (
-    <section className={wide ? "grid grid-cols-2 gap-3" : "space-y-2.5"} aria-label={copy.roomByRoom}>
+    <section className={wide ? "grid grid-cols-2 gap-3" : "space-y-2.5"} aria-label={dict.result.roomByRoom}>
       {r.rooms.map((room) => (
         <RoomCard key={room.room} room={room} props={props} at={700 + room.room * 90} />
       ))}
@@ -86,7 +86,7 @@ export function CardsLayout(props: LayoutProps) {
             </div>
           </div>
           <div className="space-y-2">
-            <h3 className="font-pixel-art text-[11px] text-white/80">{copy.roomByRoom}</h3>
+            <h3 className="font-pixel-art text-[11px] text-white/80">{dict.result.roomByRoom}</h3>
             {cards}
           </div>
         </div>
@@ -101,7 +101,7 @@ export function CardsLayout(props: LayoutProps) {
           Loot Drop #{r.puzzleNumber} · {dict.common[r.mode]}
         </p>
         {hero}
-        <h3 className="font-pixel-art text-[11px] text-white/80">{copy.roomByRoom}</h3>
+        <h3 className="font-pixel-art text-[11px] text-white/80">{dict.result.roomByRoom}</h3>
         {cards}
         <div className="space-y-2 rounded-md border border-white/15 p-3">
           <p className="text-[10px] tracking-wide text-white/50 uppercase">{copy.shareText}</p>
@@ -139,10 +139,10 @@ function RoomCard({ room, props, at }: { room: ResultRoom; props: LayoutProps; a
       </div>
       <p className="text-white/80">{room.category[locale]}</p>
       <p>
-        <AnswerLine room={room} copy={copy} />
+        <AnswerLine room={room} dict={dict} />
       </p>
-      <RevealLists room={room} copy={copy} />
-      {room.status === "wrong" && <ReportButton copy={copy} />}
+      <RevealLists room={room} dict={dict} />
+      <ReportButton room={room} dict={dict} />
     </article>
   );
 }

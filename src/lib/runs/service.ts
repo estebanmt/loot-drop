@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import type { GameMode } from "@/config/game";
 import { getDb } from "@/db";
 import type { Db } from "@/db/client";
-import { games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
+import { answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
 import { datePlayable } from "@/lib/dev/date-override";
 import { itemName, slotForRoom } from "@/lib/items/names";
 import { tierForPopularity, type Tier } from "@/lib/rarity/tiers";
@@ -11,6 +11,7 @@ import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier } from "@/lib/scoring/gs";
 import type { Locale } from "@/lib/site";
 
+import { checkReport, chooseReveal, runResult, type ReportInput, type RevealPicks, type RunResult } from "./result";
 import { checkGuess, checkStart, currentRoom, expiredRooms, judgeGuess, RunRuleError } from "./rules";
 import { publicPuzzle, runView, type PublicPuzzle, type PuzzleRoomNames, type RunView, type StoredRoom } from "./views";
 
@@ -269,6 +270,80 @@ export async function timeoutRoom(runId: string, playerId: string, room: number)
     }
     return view(run, await settle(tx, run, nowMs));
   });
+}
+
+/**
+ * The result screen's data (spec §8, PLAN.md step 19), only for a finished run: each room's guesses and its reveal,
+ * from the frozen popularity order or, once enough players answered the room, from their answers.
+ */
+export async function getRunResult(runId: string, playerId: string): Promise<RunResult> {
+  return getDb().transaction(async (tx) => {
+    const run = await ownRun(tx, runId, playerId, true);
+    const rooms = await settle(tx, run, Date.now());
+    if (currentRoom(rooms) !== null) throw new RunRuleError("run_not_finished", "The run isn't finished yet", 409);
+
+    const [frozen, runGuesses, answered, reports] = await Promise.all([
+      tx
+        .select({ room: puzzleRooms.room, validGameIds: puzzleRooms.validGameIds, popularity: puzzleRooms.popularity, cutoffs: puzzleRooms.cutoffs })
+        .from(puzzleRooms)
+        .where(eq(puzzleRooms.puzzleId, run.puzzleId)),
+      tx
+        .select({ room: guesses.room, gameId: guesses.gameId, outcome: guesses.outcome })
+        .from(guesses)
+        .where(eq(guesses.runId, run.id))
+        .orderBy(asc(guesses.id)),
+      // How many players named each game in each room of this puzzle (one correct answer per run and room).
+      tx
+        .select({ room: guesses.room, gameId: guesses.gameId, n: count() })
+        .from(guesses)
+        .innerJoin(runs, eq(runs.id, guesses.runId))
+        .where(and(eq(runs.puzzleId, run.puzzleId), eq(guesses.valid, true)))
+        .groupBy(guesses.room, guesses.gameId),
+      tx.select({ room: answerReports.room, gameId: answerReports.gameId }).from(answerReports).where(eq(answerReports.runId, run.id)),
+    ]);
+
+    const reveals = new Map<number, RevealPicks>();
+    for (const f of frozen) {
+      const answers = new Map(answered.filter((a) => a.room === f.room).map((a) => [a.gameId, a.n]));
+      reveals.set(f.room, chooseReveal({ validGameIds: f.validGameIds, popularity: f.popularity!, cutoffs: f.cutoffs! }, answers));
+    }
+    const ids = new Set<number>(runGuesses.map((g) => g.gameId));
+    for (const r of rooms) if (r.gameId !== null) ids.add(r.gameId);
+    for (const p of reveals.values()) for (const g of [...p.common, ...p.rarest]) ids.add(g.gameId);
+    const names = new Map(
+      (await tx.select({ id: games.id, name: games.name }).from(games).where(inArray(games.id, [...ids]))).map((g) => [g.id, g.name]),
+    );
+
+    return runResult({
+      runId: run.id,
+      date: run.date,
+      mode: run.mode,
+      rooms,
+      guesses: runGuesses,
+      reveals,
+      names,
+      reported: new Set(reports.map((r) => `${r.room}:${r.gameId}`)),
+    });
+  });
+}
+
+/**
+ * "Creo que era correcta" (spec §7): files a report for a guess the run had judged wrong. Reporting the same
+ * guess again changes nothing. The admin page (step 23) approves or rejects it.
+ */
+export async function reportAnswer(input: ReportInput): Promise<{ reported: true }> {
+  const db = getDb();
+  const run = await ownRun(db, input.runId, input.playerId);
+  const runGuesses = await db
+    .select({ room: guesses.room, gameId: guesses.gameId, outcome: guesses.outcome })
+    .from(guesses)
+    .where(and(eq(guesses.runId, run.id), eq(guesses.room, input.room)));
+  checkReport(run.finishedAt !== null, runGuesses, input.room, input.gameId);
+  await db
+    .insert(answerReports)
+    .values({ runId: run.id, puzzleId: run.puzzleId, room: input.room, gameId: input.gameId })
+    .onConflictDoNothing({ target: [answerReports.runId, answerReports.room, answerReports.gameId] });
+  return { reported: true };
 }
 
 /** Dev only: deletes a player's run of a day's puzzle so it can be played again (spec §11). */

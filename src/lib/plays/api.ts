@@ -1,6 +1,7 @@
 import type { GameMode } from "@/config/game";
 import type { Locale } from "@/lib/site";
 import type { Tier } from "@/lib/rarity/tiers";
+import type { RunResult } from "@/lib/runs/result";
 import type { RunView } from "@/lib/runs/views";
 import type { SearchResult } from "@/lib/search/search";
 
@@ -41,6 +42,9 @@ export const api = {
     request<RunView>("POST", `/api/runs/${runId}/rooms/${room}/start`, { playerId }),
   timeoutRoom: (runId: string, playerId: string, room: number) =>
     request<RunView>("POST", `/api/runs/${runId}/rooms/${room}/timeout`, { playerId }),
+  getResult: (runId: string, playerId: string) => request<RunResult>("GET", `/api/runs/${runId}/result?playerId=${playerId}`),
+  report: (input: { runId: string; playerId: string; room: number; gameId: number }) =>
+    request<{ reported: true }>("POST", "/api/reports", input),
   answer: (input: { runId: string; playerId: string; room: number; gameId: number; attempt: number; elapsedMs: number }) =>
     request<AnswerResponse>("POST", "/api/answer", input),
   search: (q: string, mode: GameMode, signal?: AbortSignal) =>

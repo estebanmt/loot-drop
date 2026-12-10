@@ -473,3 +473,30 @@ export const rateLimits = lootDrop.table(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index().on(t.windowStart)],
 );
+
+/** Where an answer report stands: pending until the admin page (step 23) approves or rejects it. */
+export const reportStatusEnum = lootDrop.enum("report_status", ["pending", "approved", "rejected"]);
+
+/**
+ * "Creo que era correcta" (spec §7): a player thinks a guess judged wrong was a valid answer. One report per
+ * run, room and game; only guesses the run actually made and that were judged wrong can be reported.
+ * Approving one (step 23) adds the game to that day's valid set for later players.
+ */
+export const answerReports = lootDrop.table(
+  "answer_reports",
+  {
+    id: serial().primaryKey(),
+    runId: uuid()
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    puzzleId: integer()
+      .notNull()
+      .references(() => puzzles.id, { onDelete: "restrict" }),
+    room: smallint().notNull(),
+    gameId: integer().notNull(),
+    status: reportStatusEnum().notNull().default("pending"),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [uniqueIndex().on(t.runId, t.room, t.gameId), index().on(t.status, t.puzzleId)],
+);
