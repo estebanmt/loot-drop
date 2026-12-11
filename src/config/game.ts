@@ -310,8 +310,19 @@ export const GAME_CONFIG = {
     playedScale: 1e6,
     /** Normal's popularity floor: games at or above this percentile of the catalogue (spec §5.4, D8). */
     normalFloorPercentile: 70,
-    /** Player-data blend `w = n / (n + blendConstant)` (spec §5.5; computed from step 24). */
+    /**
+     * Player-data blend (spec §5.5, `src/lib/popularity/blend.ts`): `blended = w · observed + (1 − w) · prior` with
+     * `w = n / (n + blendConstant)`, n being the game's valid answers and `observed = log(1 + n) / log(1 + max n)`.
+     */
     blendConstant: 200,
+  },
+
+  /** The nightly job (`/api/cron/daily`, PLAN.md step 24): 22:00 UTC, before the next puzzle day starts (D15). */
+  cron: {
+    /** `rate_limits` windows older than this are deleted (the longest window is an hour). */
+    rateLimitRetentionHours: 24,
+    /** `CRON_SECRET` shorter than this leaves the job disabled. */
+    minSecretLength: 16,
   },
 
   day: {

@@ -32,6 +32,15 @@ export function topCandidate<P extends Pick<ExistingPuzzle, "id" | "status" | "s
 }
 
 /**
+ * The puzzle a day stands for (D54, D62): its chosen puzzle (approved or locked), else its top candidate, the one the
+ * cron auto-approves (step 24). Null for a day without puzzles. The admin page, the generator's cooldown and the
+ * nightly lock all use this one rule.
+ */
+export function effectivePuzzle<P extends Pick<ExistingPuzzle, "id" | "status" | "score">>(day: readonly P[]): P | null {
+  return day.find(isChosen) ?? topCandidate(day) ?? null;
+}
+
+/**
  * Stored rows a new generation of the day may replace: the generator's own candidates that nobody has played.
  * Approved and locked puzzles, puzzles with runs and candidates from any other source are never touched.
  */

@@ -54,6 +54,7 @@ export async function generateUpcoming({
   modes = GAME_MODES,
   dryRun,
   now = new Date(),
+  only,
 }: {
   /** First date, YYYY-MM-DD; never before today's puzzle day (past days, the E2E date among them, are left alone). */
   from: string;
@@ -61,6 +62,11 @@ export async function generateUpcoming({
   modes?: readonly GameMode[];
   dryRun: boolean;
   now?: Date;
+  /**
+   * Generate only the days and modes this accepts (the nightly top-up fills empty days, step 24); the others keep
+   * their stored puzzles, which still count for the cooldown of the days after them.
+   */
+  only?: (date: string, mode: GameMode) => boolean;
 }): Promise<UpcomingResult> {
   const today = puzzleDateAt(now);
   if (from < today) throw new Error(`Candidates are only generated from today (${today}) on, not for ${from}`);
@@ -75,6 +81,7 @@ export async function generateUpcoming({
   const generation: UpcomingResult["generation"] = new Map();
 
   const plans = planUpcoming(dates, modes, existing, (date, mode, neighbours) => {
+    if (only && !only(date, mode)) return [];
     if (built?.date !== date) {
       const snapshot = snapshotAsOf(full, date);
       built = { date, snapshot, catalogue: buildCategories(snapshot, date) };

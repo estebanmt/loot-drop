@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { rateLimits } from "@/db/schema";
@@ -16,4 +16,11 @@ export async function hitDbLimit(key: string, { limit, windowSeconds }: { limit:
     .onConflictDoUpdate({ target: [rateLimits.key, rateLimits.windowStart], set: { count: sql`${rateLimits.count} + 1` } })
     .returning({ count: rateLimits.count });
   return row.count <= limit;
+}
+
+/** Deletes windows that started more than `hours` ago (the nightly job, step 24); returns how many rows went. */
+export async function deleteOldRateLimits(hours: number, now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - hours * 3_600_000);
+  const deleted = await getDb().delete(rateLimits).where(lt(rateLimits.windowStart, cutoff)).returning({ key: rateLimits.key });
+  return deleted.length;
 }

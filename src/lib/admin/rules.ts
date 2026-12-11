@@ -3,7 +3,7 @@ import { E2E_DATE } from "@/lib/puzzles/day";
 import { cooldownFor, subjectKeyOf, valueKeysOf, type NeighbourPuzzle } from "@/lib/puzzles/generator";
 import { subjectOf } from "@/lib/puzzles/sample";
 import type { PuzzleStatus } from "@/lib/puzzles/lock";
-import { topCandidate } from "@/lib/puzzles/upcoming";
+import { effectivePuzzle } from "@/lib/puzzles/upcoming";
 import { tierForPopularity, type Tier, type TierCutoffs } from "@/lib/rarity/tiers";
 
 /**
@@ -86,11 +86,9 @@ export function approvalPlan(target: AdminPuzzle, day: readonly AdminPuzzle[], t
 
 /**
  * The puzzle a day stands for in the cooldown of the days after it (D54): its chosen puzzle (approved or locked),
- * else its top candidate, the one the cron would auto-approve. Null for a day without puzzles.
+ * else its top candidate, the one the cron auto-approves (step 24). Null for a day without puzzles.
  */
-export function effectivePuzzle<P extends Pick<AdminPuzzle, "id" | "status" | "score">>(day: readonly P[]): P | null {
-  return day.find((p) => p.status === "approved" || p.status === "locked") ?? topCandidate(day) ?? null;
-}
+export { effectivePuzzle };
 
 /**
  * Whether the days after a day must be regenerated: their candidates were drawn against the day's effective

@@ -6,6 +6,8 @@ import type { Db } from "@/db/client";
 import { acceptedAnswers, answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
 import { datePlayable } from "@/lib/dev/date-override";
 import { itemName, slotForRoom } from "@/lib/items/names";
+import { fallbackAllowed } from "@/lib/puzzles/lock";
+import { settleDay } from "@/lib/puzzles/queries";
 import { tierForPopularity, type Tier } from "@/lib/rarity/tiers";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier } from "@/lib/scoring/gs";
@@ -35,8 +37,33 @@ async function lockedPuzzle(conn: Conn, date: string, mode: GameMode) {
   return puzzle;
 }
 
+/**
+ * The on-request fallback (D15): when today's puzzle isn't locked (the nightly job missed it), the first request locks
+ * the day's chosen puzzle, or approves and locks its top candidate, under the day's advisory lock (`settleDay`), so
+ * two players' requests can't both lock; the second waits a moment and finds it locked. Only today (never a dev
+ * `?date=` day or the browser tests' date). Without any puzzle the request still answers "no puzzle".
+ * Returns whether it made the day playable, so the caller tries once more.
+ */
+async function lockTodayOnRequest(date: string, mode: GameMode): Promise<boolean> {
+  if (!fallbackAllowed(date)) return false;
+  const settled = await settleDay({ date, mode, today: date, lock: true });
+  if (settled.locked !== null) console.warn(`[fallback] locked ${mode} ${date} on request (puzzle ${settled.locked}, ${settled.plan})`);
+  return settled.playable;
+}
+
+/** Runs `fn`; when it finds no locked puzzle and the fallback makes the day playable, runs it once more. */
+async function withFallback<T>(date: string, mode: GameMode, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (!(error instanceof RunRuleError && error.code === "no_puzzle")) throw error;
+    if (!(await lockTodayOnRequest(date, mode))) throw error;
+    return fn();
+  }
+}
+
 export async function getPublicPuzzle(date: string, mode: GameMode): Promise<PublicPuzzle> {
-  await lockedPuzzle(getDb(), date, mode);
+  await withFallback(date, mode, () => lockedPuzzle(getDb(), date, mode));
   return publicPuzzle({ date, mode });
 }
 
@@ -125,6 +152,10 @@ function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
 
 /** Creates the player's run of the day's puzzle, or returns the existing one (one per player, mode and day). */
 export async function createOrResumeRun(input: { playerId: string; mode: GameMode; date: string }): Promise<RunView> {
+  return withFallback(input.date, input.mode, () => createOrResume(input));
+}
+
+function createOrResume(input: { playerId: string; mode: GameMode; date: string }): Promise<RunView> {
   return getDb().transaction(async (tx) => {
     const puzzle = await lockedPuzzle(tx, input.date, input.mode);
     await tx

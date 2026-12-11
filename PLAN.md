@@ -31,7 +31,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 21. Build the home screen, stats modal, language switch and footer
 - [x] 22. Puzzle generator: candidates for upcoming days
 - [x] 23. Admin page: approve, reroll, rename, reports
-- [ ] 24. Player data: answer log, blended popularity, day lock, cron
+- [x] 24. Player data: answer log, blended popularity, day lock, cron
 - [ ] 25. Tuning: simulated runs and boss requirements
 - [ ] 26. Hardening: security, accessibility, performance, error states
 - [ ] 27. Production launch: environment, cron, secrets, launch checklist
@@ -610,6 +610,17 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   ```
 - **Automated tests:** blend formula (n = 0 gives the prior; large n approaches observed), lock is idempotent and immutable, auto-approve picks the top candidate, the cron refuses requests without the secret.
 - **Done when:** the cron run locally locks tomorrow and reports what it did.
+- **Built (2026-12-11):**
+  - **Answer log** (`src/lib/popularity/answer-log.ts`): a query over `guesses` (valid), `runs` and `puzzle_rooms`, no new table (D67). Counts only dates from `launchDate` to today and runs created on their own puzzle day (D68).
+  - **Blend** (`src/lib/popularity/blend.ts`, pure; `store.ts` writes): `observed = log(1 + n) / log(1 + max n)`, `w = n / (n + 200)`, exactly the prior at n = 0; recomputed from scratch, only changed rows written (D69). `npm run popularity:prior` re-blends with the same formula.
+  - **Day settlement:** `dayLockPlan` (`lock.ts`, pure) and `settleDay` (`queries.ts`): approve the effective puzzle (source `auto`, D72) and lock, under an advisory lock per day and mode. `effectivePuzzle` moved to `upcoming.ts` (the admin rules re-export it). `lockPuzzle` split so settlement locks inside its own transaction.
+  - **Cron** (`src/app/api/cron/daily/route.ts`, `src/lib/cron/{auth,steps,daily}.ts`, `vercel.json`, `CRON_SECRET` in `.env.example`): blend, approve, lock, top-up of empty days (`generateUpcoming` gained `only`), rate-limit clean-up (`deleteOldRateLimits`); every result in the summary, 500 on any failure (D70). `maxDuration = 300`. Dev-only `?today=`.
+  - **Fallback** (`runs/service.ts`): today's unlocked puzzle is settled on the first request (D71).
+  - **Tests:** `blend.test.ts`, `lock.test.ts` (plan, idempotence, agreement with the admin rules, no regeneration, fallback scope), `cron/{auth,steps,daily}.test.ts`. Concurrency checked on the real database (four simultaneous settlements of a copied candidate on 2099-12-31: one approval and lock, snapshot unchanged on repeat, triggers refuse changes; rows deleted).
+  - **Review run** (as the 12-15 night): Hardcore 12-16's top candidate (puzzle 345) approved and locked; 5 candidates per mode for 12-19 to 12-22; 12 pre-launch answers blended (≈ +0.5 % each); 328 rate-limit rows deleted; 60 s. A second run changed nothing.
+  - **`smoke.spec.ts`:** the "GS 0" failure was the test's 5 s wait: after the reload the result needs two requests (≈ 2–3 s each from Chile), then the counter starts at 0 for 300 ms. That check now waits 60 s, like `home.spec.ts`.
+  - **Checks:** lint, typecheck, 547 unit tests and build pass. `test:e2e:prod` 17 of 19 (both admin login tests timed out on Neon connections, `ETIMEDOUT` on 5432); `test:e2e` 3 of 9, every failure a 5 s wait after an answer that took 3–5 s over a slow link (play code untouched). Both to rerun on a calmer connection.
+  - **Open:** `CRON_SECRET` in Vercel; until step 27 moves `launchDate`, your pre-launch runs count (tiny); Normal and Hardcore 12-19 are auto-approved on the 12-18 night unless approved in `/admin`.
 
 ### Step 25 — Tuning: simulated runs and boss requirements
 

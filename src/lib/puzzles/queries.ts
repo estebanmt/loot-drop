@@ -6,7 +6,7 @@ import type { Db } from "@/db/client";
 import { gamePopularity, puzzleRooms, puzzles, qualified, runs } from "@/db/schema";
 
 import type { FrozenRoom } from "./freeze";
-import { lockDecision, lockRoom } from "./lock";
+import { dayLockPlan, lockDecision, lockRoom, type DayLockPlan } from "./lock";
 import type { ExistingPuzzle } from "./upcoming";
 
 export type PuzzleRow = typeof puzzles.$inferSelect;
@@ -158,33 +158,88 @@ export async function insertApprovedPuzzle(input: {
  * the tier cutoffs, then sets the status. Locking a locked puzzle does nothing.
  */
 export async function lockPuzzle(puzzleId: number): Promise<"locked" | "already-locked"> {
-  return getDb().transaction(async (tx) => {
-    const [puzzle] = await tx.select().from(puzzles).where(eq(puzzles.id, puzzleId)).for("update");
-    if (!puzzle) throw new Error(`No puzzle ${puzzleId}`);
-    const decision = lockDecision(puzzle.status);
-    if (decision === "already-locked") return decision;
-    if (decision === "not-approved") throw new Error(`Puzzle ${puzzleId} is a ${puzzle.status}, not approved`);
+  return getDb().transaction((tx) => lockPuzzleIn(tx, puzzleId));
+}
 
-    const rooms = await tx.select().from(puzzleRooms).where(eq(puzzleRooms.puzzleId, puzzleId));
-    const ids = [...new Set(rooms.flatMap((r) => r.validGameIds))];
-    const popularity = new Map<number, number>();
-    for (let i = 0; i < ids.length; i += 5000) {
-      const rows = await tx
-        .select({ gameId: gamePopularity.gameId, blended: gamePopularity.blended })
-        .from(gamePopularity)
-        .where(inArray(gamePopularity.gameId, ids.slice(i, i + 5000)));
-      for (const r of rows) popularity.set(r.gameId, r.blended);
-    }
-    // Rooms first: once the puzzle is locked the trigger refuses room changes.
-    for (const room of rooms) {
-      const locked = lockRoom(room.validGameIds, popularity, puzzle.mode);
+/** `lockPuzzle` inside a transaction the caller holds (the day's settlement, step 24). */
+async function lockPuzzleIn(tx: Tx, puzzleId: number): Promise<"locked" | "already-locked"> {
+  const [puzzle] = await tx.select().from(puzzles).where(eq(puzzles.id, puzzleId)).for("update");
+  if (!puzzle) throw new Error(`No puzzle ${puzzleId}`);
+  const decision = lockDecision(puzzle.status);
+  if (decision === "already-locked") return decision;
+  if (decision === "not-approved") throw new Error(`Puzzle ${puzzleId} is a ${puzzle.status}, not approved`);
+
+  const rooms = await tx.select().from(puzzleRooms).where(eq(puzzleRooms.puzzleId, puzzleId));
+  const ids = [...new Set(rooms.flatMap((r) => r.validGameIds))];
+  const popularity = new Map<number, number>();
+  for (let i = 0; i < ids.length; i += 5000) {
+    const rows = await tx
+      .select({ gameId: gamePopularity.gameId, blended: gamePopularity.blended })
+      .from(gamePopularity)
+      .where(inArray(gamePopularity.gameId, ids.slice(i, i + 5000)));
+    for (const r of rows) popularity.set(r.gameId, r.blended);
+  }
+  // Rooms first: once the puzzle is locked the trigger refuses room changes.
+  for (const room of rooms) {
+    const locked = lockRoom(room.validGameIds, popularity, puzzle.mode);
+    await tx
+      .update(puzzleRooms)
+      .set({ popularity: locked.popularity, cutoffs: locked.cutoffs })
+      .where(and(eq(puzzleRooms.puzzleId, puzzleId), eq(puzzleRooms.room, room.room)));
+  }
+  await tx.update(puzzles).set({ status: "locked", lockedAt: new Date() }).where(eq(puzzles.id, puzzleId));
+  return "locked";
+}
+
+export interface DaySettlement {
+  date: string;
+  mode: GameMode;
+  /** What the day needed (`dayLockPlan`), decided under the day's lock. */
+  plan: DayLockPlan["action"];
+  /** The day's effective puzzle, if it has one. */
+  puzzleId: number | null;
+  /** Set when this call approved the top candidate (source "auto"). */
+  approved: number | null;
+  /** Set when this call locked it. */
+  locked: number | null;
+  /** Whether the day is playable now. */
+  playable: boolean;
+}
+
+/**
+ * Brings a day to its playable state (spec §6.4, D15): approves its top candidate when nothing is chosen (as source
+ * "auto") and, with `lock`, locks the chosen puzzle. One transaction under an advisory lock per day and mode, with the
+ * day's rows held, so the nightly job, a duplicate cron delivery, two players' first requests and an admin approval
+ * take turns: whoever comes second sees the first one's result and does nothing. Never for the browser tests' date
+ * or a past day (`dayLockPlan` refuses).
+ */
+export async function settleDay(input: { date: string; mode: GameMode; today: string; lock: boolean }): Promise<DaySettlement> {
+  const { date, mode, today, lock } = input;
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`loot_drop.settle-day:${date}:${mode}`}))`);
+    const day = await tx
+      .select({ id: puzzles.id, date: puzzles.date, status: puzzles.status, score: puzzles.score })
+      .from(puzzles)
+      .where(and(eq(puzzles.date, date), eq(puzzles.mode, mode)))
+      .orderBy(asc(puzzles.id))
+      .for("update");
+    const plan = dayLockPlan(day, date, today);
+    const outcome: DaySettlement = { date, mode, plan: plan.action, puzzleId: null, approved: null, locked: null, playable: false };
+    if (plan.action === "empty") return outcome;
+    outcome.puzzleId = plan.puzzleId;
+    if (plan.action === "none") return { ...outcome, playable: true };
+    if (plan.action === "approve") {
       await tx
-        .update(puzzleRooms)
-        .set({ popularity: locked.popularity, cutoffs: locked.cutoffs })
-        .where(and(eq(puzzleRooms.puzzleId, puzzleId), eq(puzzleRooms.room, room.room)));
+        .update(puzzles)
+        .set({ status: "approved", approvedAt: new Date(), source: "auto" })
+        .where(and(eq(puzzles.id, plan.puzzleId), eq(puzzles.status, "candidate")));
+      outcome.approved = plan.puzzleId;
     }
-    await tx.update(puzzles).set({ status: "locked", lockedAt: new Date() }).where(eq(puzzles.id, puzzleId));
-    return "locked";
+    if (lock) {
+      if ((await lockPuzzleIn(tx, plan.puzzleId)) === "locked") outcome.locked = plan.puzzleId;
+      outcome.playable = true;
+    }
+    return outcome;
   });
 }
 

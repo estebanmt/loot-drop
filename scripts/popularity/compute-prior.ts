@@ -6,6 +6,7 @@ import { GAME_CONFIG } from "../../src/config/game";
 import { DB_SCHEMA } from "../../src/db/constants";
 import { diffRows, sameFields } from "../../src/lib/catalogue/diff";
 import { createCatalogueClient, writeRows } from "../../src/lib/catalogue/store";
+import { blendValue } from "../../src/lib/popularity/blend";
 import { computePriors, percentileValue } from "../../src/lib/popularity/prior";
 
 // Fills loot_drop.game_popularity.prior from the catalogue (D7) and writes only the rows that changed.
@@ -41,21 +42,17 @@ async function main() {
 
     const existing = await sql<PopularityRow[]>`select ${sql(FIELDS)} from ${t("game_popularity")}`;
     const byGame = new Map(existing.map((r) => [r.gameId, r]));
-    // Until a game has been answered (step 24), blended = prior: the blend's weight n / (n + 200) is 0.
+    // The blend (step 24) keeps each game's observed values from the last nightly run and re-blends them with the
+    // new prior; a game nobody has answered gets blended = prior (its weight n / (n + 200) is 0).
     const answered = existing.filter((r) => r.observedCount > 0).length;
     const desired: PopularityRow[] = games.map((g) => {
       const old = byGame.get(g.id);
       const prior = priors.get(g.id)!;
       const observedCount = old?.observedCount ?? 0;
-      return {
-        gameId: g.id,
-        prior,
-        observedCount,
-        observedShare: old?.observedShare ?? 0,
-        blended: observedCount > 0 ? old!.blended : prior,
-      };
+      const observedShare = old?.observedShare ?? 0;
+      return { gameId: g.id, prior, observedCount, observedShare, blended: blendValue(prior, observedShare, observedCount) };
     });
-    if (answered) log(`${answered} games have player data; their blended value is left to the nightly job`);
+    if (answered) log(`${answered} games have player data: re-blended with the new prior (the nightly job recounts them)`);
 
     const diff = diffRows(existing, desired, (r) => String(r.gameId), sameFields(FIELDS));
     log(

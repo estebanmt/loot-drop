@@ -120,7 +120,8 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
 
   // A reload goes straight back to the result, the report remembered.
   await page.reload();
-  await expect(page.getByTestId("result-gs")).toContainText(String(gs));
+  // After a reload the result needs the run and the result requests (≈ 2–3 s each from Chile), then counts up from 0.
+  await expect(page.getByTestId("result-gs")).toContainText(String(gs), { timeout: 60_000 });
   await page.locator('[data-testid="result-room"][data-room="7"] summary').click();
   await expect(page.locator(`[data-testid="report-answer"][data-game-id="${wrong[1]}"]`)).toHaveAttribute("data-state", "sent");
   await expect(page.locator(`[data-testid="report-answer"][data-game-id="${wrong[0]}"]`)).toHaveAttribute("data-state", "idle");
