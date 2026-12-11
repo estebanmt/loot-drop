@@ -1,6 +1,9 @@
 import { GAME_CONFIG } from "@/config/game";
 
 const DAY_MS = 86_400_000;
+
+/** The browser tests' reserved date (D18): seeded once, never touched by the generator or the admin page. */
+export const E2E_DATE = "2000-01-01";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Whether `value` is a real calendar date written YYYY-MM-DD. */

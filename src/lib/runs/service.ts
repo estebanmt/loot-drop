@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray } from "drizzle-orm";
 import type { GameMode } from "@/config/game";
 import { getDb } from "@/db";
 import type { Db } from "@/db/client";
-import { answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
+import { acceptedAnswers, answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
 import { datePlayable } from "@/lib/dev/date-override";
 import { itemName, slotForRoom } from "@/lib/items/names";
 import { tierForPopularity, type Tier } from "@/lib/rarity/tiers";
@@ -11,7 +11,7 @@ import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier } from "@/lib/scoring/gs";
 import type { Locale } from "@/lib/site";
 
-import { checkReport, chooseReveal, runResult, type ReportInput, type RevealPicks, type RunResult } from "./result";
+import { checkReport, chooseReveal, runResult, withAccepted, type ReportInput, type RevealPicks, type RunResult } from "./result";
 import { checkGuess, checkStart, currentRoom, expiredRooms, judgeGuess, RunRuleError } from "./rules";
 import { publicPuzzle, runView, type PublicPuzzle, type PuzzleRoomNames, type RunView, type StoredRoom } from "./views";
 
@@ -186,7 +186,7 @@ export async function submitAnswer(input: {
     }
 
     // Independent lookups, pipelined on the transaction's connection.
-    const [[game], guessed, [puzzleRoom]] = await Promise.all([
+    const [[game], guessed, [puzzleRoom], [accepted]] = await Promise.all([
       tx.select({ id: games.id, name: games.name }).from(games).where(eq(games.id, input.gameId)),
       tx
         .select({ gameId: guesses.gameId })
@@ -196,11 +196,19 @@ export async function submitAnswer(input: {
         .select({ validGameIds: puzzleRooms.validGameIds, popularity: puzzleRooms.popularity, cutoffs: puzzleRooms.cutoffs })
         .from(puzzleRooms)
         .where(and(eq(puzzleRooms.puzzleId, run.puzzleId), eq(puzzleRooms.room, input.room))),
+      // A game an approved answer report made valid in this room (step 23), with the popularity it was accepted at.
+      tx
+        .select({ popularity: acceptedAnswers.popularity })
+        .from(acceptedAnswers)
+        .where(
+          and(eq(acceptedAnswers.puzzleId, run.puzzleId), eq(acceptedAnswers.room, input.room), eq(acceptedAnswers.gameId, input.gameId)),
+        ),
     ]);
     if (!game) throw new RunRuleError("unknown_game", `No game ${input.gameId} in the catalogue`, 400);
     const state = checkGuess(rooms, input.room, input.gameId, input.attempt, guessed.map((g) => g.gameId));
     const index = binarySearch(puzzleRoom.validGameIds, input.gameId);
-    const valid = index >= 0;
+    const valid = index >= 0 || accepted !== undefined;
+    const popularity = index >= 0 ? puzzleRoom.popularity![index] : (accepted?.popularity ?? 0);
     const outcome = judgeGuess({
       mode: run.mode,
       startedAtMs: state.startedAtMs,
@@ -209,7 +217,7 @@ export async function submitAnswer(input: {
       valid,
     });
 
-    const tier: Tier | null = outcome === "correct" ? tierForPopularity(puzzleRoom.popularity![index], puzzleRoom.cutoffs!) : null;
+    const tier: Tier | null = outcome === "correct" ? tierForPopularity(popularity, puzzleRoom.cutoffs!) : null;
     const updated: LoadedRoom =
       outcome === "correct"
         ? { ...state, result: "correct", gameId: game.id, gameName: game.name, tier, gs: gsForTier(tier) }
@@ -282,7 +290,7 @@ export async function getRunResult(runId: string, playerId: string): Promise<Run
     const rooms = await settle(tx, run, Date.now());
     if (currentRoom(rooms) !== null) throw new RunRuleError("run_not_finished", "The run isn't finished yet", 409);
 
-    const [frozen, runGuesses, answered, reports] = await Promise.all([
+    const [frozen, runGuesses, answered, reports, accepted] = await Promise.all([
       tx
         .select({ room: puzzleRooms.room, validGameIds: puzzleRooms.validGameIds, popularity: puzzleRooms.popularity, cutoffs: puzzleRooms.cutoffs })
         .from(puzzleRooms)
@@ -300,12 +308,20 @@ export async function getRunResult(runId: string, playerId: string): Promise<Run
         .where(and(eq(runs.puzzleId, run.puzzleId), eq(guesses.valid, true)))
         .groupBy(guesses.room, guesses.gameId),
       tx.select({ room: answerReports.room, gameId: answerReports.gameId }).from(answerReports).where(eq(answerReports.runId, run.id)),
+      tx
+        .select({ room: acceptedAnswers.room, gameId: acceptedAnswers.gameId, popularity: acceptedAnswers.popularity })
+        .from(acceptedAnswers)
+        .where(eq(acceptedAnswers.puzzleId, run.puzzleId)),
     ]);
 
     const reveals = new Map<number, RevealPicks>();
     for (const f of frozen) {
       const answers = new Map(answered.filter((a) => a.room === f.room).map((a) => [a.gameId, a.n]));
-      reveals.set(f.room, chooseReveal({ validGameIds: f.validGameIds, popularity: f.popularity!, cutoffs: f.cutoffs! }, answers));
+      const room = withAccepted(
+        { validGameIds: f.validGameIds, popularity: f.popularity!, cutoffs: f.cutoffs! },
+        accepted.filter((a) => a.room === f.room),
+      );
+      reveals.set(f.room, chooseReveal(room, answers));
     }
     const ids = new Set<number>(runGuesses.map((g) => g.gameId));
     for (const r of rooms) if (r.gameId !== null) ids.add(r.gameId);

@@ -199,7 +199,7 @@ export function generatorSeed(date: string, mode: GameMode, attempt: number): nu
   return hash >>> 0;
 }
 
-interface TemplatePool {
+export interface TemplatePool {
   templateId: string;
   weight: number;
   categories: readonly Category[];
@@ -209,7 +209,7 @@ interface TemplatePool {
  * The categories grouped by template, in the engine's order, each template weighted by its facet weights
  * (keyword and theme templates are rare, spec §6.2) × its number of categories ^ `templateSizeExponent`.
  */
-function templatePools(categories: readonly Category[], mode: GameMode): TemplatePool[] {
+export function templatePools(categories: readonly Category[], mode: GameMode): TemplatePool[] {
   const byTemplate = new Map<string, Category[]>();
   for (const c of categories) {
     const list = byTemplate.get(c.templateId);

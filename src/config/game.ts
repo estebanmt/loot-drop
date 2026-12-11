@@ -350,6 +350,29 @@ export const GAME_CONFIG = {
     answers: { limit: 40, windowSeconds: 60 },
     /** Answer reports ("Creo que era correcta"), per player; a run can report each wrong guess once anyway. */
     reports: { limit: 10, windowSeconds: 60 },
+    /** Admin login attempts (step 23), right or wrong, per IP… */
+    adminLogin: { limit: 5, windowSeconds: 900 },
+    /** …and from every IP together, so rotating addresses doesn't help a password guesser. */
+    adminLoginGlobal: { limit: 30, windowSeconds: 3600 },
+  },
+
+  /** The admin page (PLAN.md step 23, spec §6.4). */
+  admin: {
+    /** How long a login lasts. */
+    sessionHours: 12,
+    /** `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` shorter than these leave the admin page disabled. */
+    minPasswordLength: 12,
+    minSecretLength: 32,
+    /** Room names (either language) after trimming: the generator's longest is 70 characters. */
+    roomName: { minLength: 3, maxLength: 80 },
+    /** Upcoming days the puzzles page lists after today. */
+    daysAhead: 7,
+    /** Options a reroll offers at a time. */
+    rerollOptions: 3,
+    /** Days of player data the tuning panel shows (from launch on, D18). */
+    tuningDays: 30,
+    /** Width of a bar of the tuning panel's GS distribution. */
+    gsBucket: 50,
   },
 
   puzzles: {

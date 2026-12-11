@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -339,7 +340,10 @@ export const puzzles = lootDrop.table(
     date: date({ mode: "string" }).notNull(),
     mode: puzzleModeEnum().notNull(),
     status: puzzleStatusEnum().notNull().default("candidate"),
-    /** "sample" (seed script), "generator" (step 22) or "auto" (auto-approved fallback). */
+    /**
+     * "sample" (seed script), "generator" (step 22), "admin" (a generator puzzle with a room the admin rerolled,
+     * so reruns of the generator keep it, D57) or "auto" (auto-approved fallback).
+     */
     source: text().notNull(),
     /** Generator ranking (higher is better); null for sample puzzles. */
     score: real(),
@@ -480,7 +484,7 @@ export const reportStatusEnum = lootDrop.enum("report_status", ["pending", "appr
 /**
  * "Creo que era correcta" (spec §7): a player thinks a guess judged wrong was a valid answer. One report per
  * run, room and game; only guesses the run actually made and that were judged wrong can be reported.
- * Approving one (step 23) adds the game to that day's valid set for later players.
+ * Approving one (step 23) adds the game to that day's valid set for later players (`accepted_answers`).
  */
 export const answerReports = lootDrop.table(
   "answer_reports",
@@ -499,4 +503,26 @@ export const answerReports = lootDrop.table(
     resolvedAt: timestamp({ withTimezone: true }),
   },
   (t) => [uniqueIndex().on(t.runId, t.room, t.gameId), index().on(t.status, t.puzzleId)],
+);
+
+/**
+ * Games an approved answer report made valid in a locked room (step 23): answer checking and the reveal read them
+ * together with the room's frozen valid set, which stays as it was locked (D30). Each keeps the popularity it had
+ * when it was accepted, and its tier comes from the room's stored cutoffs (D13). A trigger (migration 0008) only
+ * lets rows be added to locked puzzles, and refuses any change to them afterwards.
+ */
+export const acceptedAnswers = lootDrop.table(
+  "accepted_answers",
+  {
+    puzzleId: integer().notNull(),
+    room: smallint().notNull(),
+    gameId: integer().notNull(),
+    /** `game_popularity.blended` when the report was approved (0 without a row). */
+    popularity: real().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.puzzleId, t.room, t.gameId] }),
+    foreignKey({ columns: [t.puzzleId, t.room], foreignColumns: [puzzleRooms.puzzleId, puzzleRooms.room] }).onDelete("cascade"),
+  ],
 );

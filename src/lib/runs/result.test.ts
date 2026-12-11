@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { GAME_CONFIG, modeConfig } from "@/config/game";
 
-import { checkReport, chooseReveal, parseReport, revealFromAnswers, revealFromPopularity, runResult, type FrozenRoom, type RevealPicks, type StoredGuess } from "./result";
+import { checkReport, chooseReveal, parseReport, revealFromAnswers, revealFromPopularity, runResult, withAccepted, type FrozenRoom, type RevealPicks, type StoredGuess } from "./result";
 import { RunRuleError } from "./rules";
 
 // Ten games: popularity 100 … 10, tiers two by two from Common to Legendary.
@@ -187,5 +187,23 @@ describe("answer reports", () => {
     assert.ok("error" in parseReport({ ...ok, room: "6" }));
     assert.ok("error" in parseReport({ ...ok, gameId: 1.5 }));
     assert.ok("error" in parseReport({ ...ok, gameId: -3 }));
+  });
+});
+
+describe("withAccepted", () => {
+  it("adds games accepted from reports at their stored popularity, ids kept ascending", () => {
+    const room = withAccepted(ROOM, [
+      { gameId: 11, popularity: 98 },
+      { gameId: 0, popularity: 5 },
+      { gameId: 3, popularity: 1 }, // already frozen: the frozen value stays
+    ]);
+    assert.deepEqual(room.validGameIds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    assert.deepEqual(room.popularity, [5, 100, 95, 80, 75, 60, 55, 40, 35, 20, 10, 98]);
+    assert.equal(room.cutoffs, ROOM.cutoffs);
+    assert.equal(withAccepted(ROOM, []), ROOM);
+    // A popular accepted game shows among the most common, with the tier the cutoffs give it.
+    const reveal = revealFromPopularity(room);
+    assert.deepEqual(ids(reveal.common), [1, 11, 2]);
+    assert.equal(reveal.common[1].tier, "common");
   });
 });

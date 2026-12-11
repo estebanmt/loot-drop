@@ -30,7 +30,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 20. 🎨 Design lab: home screen and mode select — **STOP**
 - [x] 21. Build the home screen, stats modal, language switch and footer
 - [x] 22. Puzzle generator: candidates for upcoming days
-- [ ] 23. Admin page: approve, reroll, rename, reports
+- [x] 23. Admin page: approve, reroll, rename, reports
 - [ ] 24. Player data: answer log, blended popularity, day lock, cron
 - [ ] 25. Tuning: simulated runs and boss requirements
 - [ ] 26. Hardening: security, accessibility, performance, error states
@@ -576,6 +576,17 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run dev` → http://localhost:3000/admin
 - **Automated tests:** auth (wrong password, tampered cookie, expiry), reroll keeps the pool rules and the run rules (D31), report approval tiering, rename validation.
 - **Done when:** you can approve a week of puzzles and handle a report locally.
+- **Built (2026-12-11):**
+  - **Login** (`src/lib/admin/auth.ts`, pure; `session.ts`): `ADMIN_PASSWORD` gives a signed (HMAC-SHA256), httpOnly, `sameSite: strict` cookie for `/admin` only, valid 12 h; changing either variable logs every session out. 5 attempts per 15 min per IP and 30 per hour in all (D59). Without both variables `/admin` says it's disabled. Works in production (not a dev page).
+  - **Puzzles** (`/admin`): today and the next 7 days per mode. Day chips say what can be done ("can discard", "played", "live", "✓ approved", "n cand."). Each day shows the chosen puzzle and the candidates, best first, with score parts, rooms, pool sizes, top games and cooldown clashes. Approve, back to candidates, discard an unplayed sample (D60–D61), reroll a room from 3 options (D63), rename a room in both languages (D64). Nothing before today, never 2000-01-01.
+  - **Later days:** a change to a day's effective puzzle regenerates the later days in the background, one regeneration at a time per mode, with a banner that refreshes the page until it's done (D62). `replaceCandidates` now locks the day and replaces all of its unplayed generator candidates, after two overlapping regenerations left 10 candidates on a day.
+  - **Reports** (`/admin/reports`): pending reports grouped per room and game, with the tier approval would give. Approving adds the game to `loot_drop.accepted_answers` (migration `0008`, guarded by a trigger), which answer checking and the reveal read; finished runs keep their result (D65).
+  - **Tuning** (`/admin/tuning`): per mode and day, runs started and finished, win rate, median GS, a GS histogram against the boss requirement, and each room's answer rate (D66).
+  - **Code:** `src/lib/admin/` (`auth`, `session`, `rules`, `reroll`, `tuning`, `regeneration-queue`, `service`), `src/app/admin/` (pages and `actions.ts`), `src/components/admin/`. Answer checking (`runs/service.ts`) and the reveal (`withAccepted` in `runs/result.ts`) read accepted answers. `GAME_CONFIG.admin` and two new rate limits.
+  - **Tests:** `auth.test.ts` (wrong password, tampered and expired cookies, rate limits, missing or short variables), `rules.test.ts` (what each status allows, approval plans, rename validation, report decisions and tiers, the effective puzzle), `reroll.test.ts` (options keep pool, run, variety and cooldown rules; rechecked on apply; score), `tuning.test.ts`, `regeneration-queue.test.ts`, `withAccepted` in `result.test.ts`; `e2e/admin.prod.spec.ts` (login, tampered cookie, logout, approve and send back). The database protections were checked in a rolled-back transaction.
+  - **Checks:** lint, typecheck, 511 unit tests, build and `test:e2e:prod` (19 of 19) pass. `test:e2e`: 7 of 9 pass (step 22's leftovers included); the phone reveal missed its timing limit once under load and passed alone; `smoke.spec.ts` fails apart from this step: after the final reload the result's GS counter stays at 0 although `data-gs` is right. To be fixed separately.
+  - **Data:** Hardcore 12-12 has an approved puzzle (its sample discarded); Hardcore 12-13 to 12-18 regenerated against it.
+  - **Open:** `smoke.spec.ts`; Vercel needs `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`; the background regeneration's state lives in one server instance (another instance's page doesn't show the banner).
 
 ### Step 24 — Player data: answer log, blended popularity, day lock, cron
 

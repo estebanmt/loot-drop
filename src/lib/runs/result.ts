@@ -151,6 +151,21 @@ export function revealFromAnswers(
   return { common: common.map(pick), rarest: rarest.map(pick), source: "answers" };
 }
 
+/**
+ * A frozen room with the games approved answer reports accepted in it (step 23), each at the popularity it was
+ * accepted with: the reveal treats them like the rest of the day's valid set. Ids stay ascending.
+ */
+export function withAccepted(room: FrozenRoom, accepted: readonly { gameId: number; popularity: number }[]): FrozenRoom {
+  const known = new Set(room.validGameIds);
+  const extra = accepted.filter((a) => !known.has(a.gameId));
+  if (!extra.length) return room;
+  const merged = [
+    ...room.validGameIds.map((gameId, i) => ({ gameId, popularity: room.popularity[i] })),
+    ...extra.map((a) => ({ gameId: a.gameId, popularity: a.popularity })),
+  ].sort((a, b) => a.gameId - b.gameId);
+  return { validGameIds: merged.map((g) => g.gameId), popularity: merged.map((g) => g.popularity), cutoffs: room.cutoffs };
+}
+
 /** Real answers once at least `minAnswers` players answered the room correctly, the frozen order before that. */
 export function chooseReveal(room: FrozenRoom, answers: ReadonlyMap<number, number>, minAnswers: number = GAME_CONFIG.result.realAnswersMin): RevealPicks {
   let total = 0;

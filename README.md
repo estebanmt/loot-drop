@@ -91,6 +91,21 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
   ```
 - Dev page: `/dev/puzzle?date=YYYY-MM-DD` (the chosen puzzle next to the candidates, best first).
 
+## Admin
+
+`/admin` (PLAN.md step 23), in development and in production. Log in with `ADMIN_PASSWORD`; the session is a signed, httpOnly cookie for `/admin` only, valid 12 hours (`ADMIN_SESSION_SECRET`). Login attempts are limited per IP and overall (`GAME_CONFIG.rateLimits.adminLogin*`). Without both variables (or with values that are too short) the page stays disabled. Code in `src/lib/admin/` (`auth.ts`, `session.ts`, `rules.ts`, `reroll.ts`, `tuning.ts`, `service.ts`), pages in `src/app/admin/`, server actions in `src/app/admin/actions.ts`.
+
+- **Puzzles:** today and the next 7 days, per mode: the chosen puzzle and the candidates, best first (score parts, rooms, pool sizes, best-known games, cooldown clashes with nearby chosen puzzles).
+  - **Approve** a candidate. Approval is a status change; the nightly cron locks it (step 24). It replaces the day's approved puzzle, if there is one, and a day with a locked puzzle can't take another one.
+  - **Back to candidates** for an approved puzzle that isn't locked yet.
+  - **Discard sample:** deletes a locked sample puzzle nobody played, for a day after today, so a candidate can take its place.
+  - Whenever a day's effective puzzle changes (the chosen one, else its top candidate), the candidates of the later days, up to 7 days ahead, are regenerated. Those days were drawn against it (the cooldown).
+  - **Reroll** one room of a candidate or an approved puzzle: 3 options at a time that keep the pool rules, the run rules, the variety limits and the cooldown, each with the score the puzzle would get. A rerolled generator puzzle becomes source `admin`, so reruns of the generator keep it.
+  - **Rename** a room in both languages (3–80 characters, no repeated name within the puzzle), locked puzzles too.
+  - Nothing before today is changed, and 2000-01-01 (the E2E date) never is.
+- **Reports:** pending answer reports, one entry per game and room. Approving adds the game to `accepted_answers`; from the next answer on (runs in progress included) it is valid, at the tier the room's stored cutoffs give its popularity. Finished runs keep their result. Unreleased games (D17) and reports from before launch can't be approved.
+- **Tuning:** per mode and day, runs started and finished, win rate, median GS, the GS distribution against the boss requirement, and each room's answer rate.
+
 ### Weekly sync (GitHub Actions)
 
 `.github/workflows/catalogue-sync.yml` runs every Monday at 08:00 UTC (two hours after game-grid's sync) and on demand: it applies pending migrations (`npm run db:migrate`), runs `npm run catalogue:sync` and `npm run popularity:prior`, then prints `npm run db:size`. It needs three repository secrets, the same values as in your local `.env`:

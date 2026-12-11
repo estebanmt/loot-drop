@@ -35,7 +35,7 @@ export interface UpcomingResult {
 }
 
 /** The best-known games of a category, most popular first. */
-function topGames(category: Category, games: readonly SnapshotGame[], count = 3): string[] {
+export function topGames(category: Pick<Category, "members">, games: readonly SnapshotGame[], count = 3): string[] {
   const top: SnapshotGame[] = [];
   for (const i of category.members) {
     const g = games[i];
@@ -97,7 +97,6 @@ export async function generateUpcoming({
       await replaceCandidates({
         date: plan.date,
         mode: plan.mode,
-        replaceIds: plan.replaceIds,
         candidates: plan.candidates.map((c) => ({ score: c.breakdown.score, rooms: c.rooms })),
       });
     }

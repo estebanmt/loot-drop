@@ -45,8 +45,13 @@ export function freezeRooms(categories: readonly Category[], games: readonly Sna
     throw new Error(`A puzzle has ${GAME_CONFIG.rooms} rooms, got ${categories.length} categories`);
   }
   if (new Set(categories.map((c) => c.key)).size !== categories.length) throw new Error("A category is repeated");
-  return categories.map((c, i) => ({
-    room: i + 1,
+  return categories.map((c, i) => freezeRoom(c, i + 1, games));
+}
+
+/** One category frozen as room `room` (a whole puzzle, or one rerolled room on the admin page). */
+export function freezeRoom(c: Category, room: number, games: readonly SnapshotGameRef[]): FrozenRoom {
+  return {
+    room,
     categoryKey: c.key,
     templateId: c.templateId,
     nameEsCl: c.names["es-CL"],
@@ -56,7 +61,7 @@ export function freezeRooms(categories: readonly Category[], games: readonly Sna
     eligibleGames: c.stats.eligible,
     topQuartileGames: c.stats.topQuartile,
     ease: easeOf(c, games),
-  }));
+  };
 }
 
 /** What the sample seed does with a date that may already have a chosen puzzle. */

@@ -85,30 +85,30 @@ export async function listPuzzleSummaries(from: string, to: string): Promise<Exi
 }
 
 /**
- * Replaces a day's generator candidates (PLAN.md step 22) in one transaction: deletes `replaceIds` (only rows
- * that are still unplayed candidates: approved and locked puzzles and played ones are never deleted, whatever the
- * ids say) and stores the new candidates, best first. Returns the new ids.
+ * Replaces a day's generator candidates (PLAN.md step 22) in one transaction: deletes the day's unplayed generator
+ * candidates (approved, locked, admin-edited and played puzzles are never deleted) and stores the new ones, best
+ * first. Returns the new ids. A transaction lock per day and mode makes two generations of the same day (the CLI,
+ * the cron, an admin action's background regeneration) take turns, so the later one replaces the earlier one's
+ * candidates instead of adding to them (step 23 found 10 candidates on a day after two overlapping regenerations).
  */
 export async function replaceCandidates(input: {
   date: string;
   mode: GameMode;
-  replaceIds: readonly number[];
   candidates: readonly { score: number; rooms: readonly FrozenRoom[] }[];
 }): Promise<number[]> {
   return getDb().transaction(async (tx) => {
-    if (input.replaceIds.length) {
-      await tx
-        .delete(puzzles)
-        .where(
-          and(
-            inArray(puzzles.id, [...input.replaceIds]),
-            eq(puzzles.date, input.date),
-            eq(puzzles.mode, input.mode),
-            eq(puzzles.status, "candidate"),
-            sql`not ${hasRunsSql}`,
-          ),
-        );
-    }
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`loot_drop.candidates:${input.date}:${input.mode}`}))`);
+    await tx
+      .delete(puzzles)
+      .where(
+        and(
+          eq(puzzles.date, input.date),
+          eq(puzzles.mode, input.mode),
+          eq(puzzles.status, "candidate"),
+          eq(puzzles.source, "generator"),
+          sql`not ${hasRunsSql}`,
+        ),
+      );
     const ids: number[] = [];
     for (const candidate of input.candidates) {
       const [{ id }] = await tx
