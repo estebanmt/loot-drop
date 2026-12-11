@@ -51,6 +51,38 @@ export interface CompanyLink {
 
 export type Pair = readonly [gameId: number, otherId: number];
 
+/**
+ * The snapshot as `loadSnapshot(asOf)` would read it, from one read at a later date: games first released after
+ * `asOf` and their links are dropped, and platform releases after it lose their date (D17). The generator reads
+ * the catalogue once for a week of puzzles.
+ */
+export function snapshotAsOf(snapshot: CatalogueSnapshot, asOf: string): CatalogueSnapshot {
+  const games = snapshot.games.filter((g) => g.firstReleaseDate <= asOf);
+  const released = new Set(games.map((g) => g.id));
+  const keep = <T extends { gameId: number }>(list: readonly T[]) => list.filter((r) => released.has(r.gameId));
+  const keepPairs = (list: readonly Pair[]) => list.filter(([gameId]) => released.has(gameId));
+  const links = snapshot.links;
+  return {
+    ...snapshot,
+    games,
+    platformLinks: keep(snapshot.platformLinks).map((l) =>
+      l.firstReleaseDate && l.firstReleaseDate > asOf ? { ...l, firstReleaseDate: null } : l,
+    ),
+    companyLinks: keep(snapshot.companyLinks),
+    links: {
+      genres: keepPairs(links.genres),
+      themes: keepPairs(links.themes),
+      gameModes: keepPairs(links.gameModes),
+      playerPerspectives: keepPairs(links.playerPerspectives),
+      franchises: keepPairs(links.franchises),
+      collections: keepPairs(links.collections),
+      gameEngines: keepPairs(links.gameEngines),
+      keywords: keepPairs(links.keywords),
+    },
+    ageRatings: keep(snapshot.ageRatings),
+  };
+}
+
 export interface CatalogueSnapshot {
   games: SnapshotGame[];
   platforms: SnapshotPlatform[];

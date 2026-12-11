@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { GAME_MODES, type GameMode } from "@/config/game";
 import { requireDevTools } from "@/lib/dev/guard";
 import { addDays, isIsoDate, puzzleDateAt, puzzleNumber } from "@/lib/puzzles/day";
-import { gameNames, listPuzzles, type PuzzleRoomRow, type PuzzleWithRooms } from "@/lib/puzzles/queries";
+import { scoreRun } from "@/lib/puzzles/generator";
+import { gameNames, listPuzzles, topGamesOfRooms, type PuzzleRoomRow, type PuzzleWithRooms } from "@/lib/puzzles/queries";
 import { tierForPopularity, TIERS, type Tier } from "@/lib/rarity/tiers";
 import { TIER_EMOJI } from "@/lib/share/share-text";
 
@@ -15,7 +17,10 @@ export const metadata: Metadata = {
 const E2E_DATE = "2000-01-01";
 const TOP_GAMES = 5;
 
-/** Dev-only view of a day's puzzles (PLAN.md step 7). 404 outside `npm run dev`. */
+/**
+ * Dev-only view of a day's puzzles (PLAN.md steps 7 and 22): per mode, the chosen puzzle (approved or locked) next to
+ * the generator's candidates, best first. 404 outside `npm run dev`.
+ */
 export default async function PuzzleDevPage(props: PageProps<"/dev/puzzle">) {
   requireDevTools();
   const params = await props.searchParams;
@@ -23,9 +28,13 @@ export default async function PuzzleDevPage(props: PageProps<"/dev/puzzle">) {
   const date = typeof params.date === "string" && isIsoDate(params.date) ? params.date : today;
   const puzzles = await listPuzzles(date);
 
-  // The most popular valid games of each room (locked rooms only: they have the popularity snapshot).
+  // The most popular valid games of each room: from the snapshot for locked rooms, from today's popularity for
+  // candidates (they have no snapshot yet).
   const topIds = puzzles.flatMap((p) => p.rooms.flatMap((r) => topGames(r).map((g) => g.id)));
-  const names = await gameNames([...new Set(topIds)]);
+  const [names, candidateTop] = await Promise.all([
+    gameNames([...new Set(topIds)]),
+    topGamesOfRooms(puzzles.filter((p) => p.status === "candidate").map((p) => p.id)),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 p-6 text-sm">
@@ -34,8 +43,9 @@ export default async function PuzzleDevPage(props: PageProps<"/dev/puzzle">) {
           Puzzle #{puzzleNumber(date)} · {date} (dev)
         </h1>
         <p className="text-muted-foreground">
-          Rooms, valid-set sizes and tier cutoffs. Create a locked sample with <code>npm run seed:sample -- --date {date}</code>.
-          Only available under <code>npm run dev</code>.
+          Rooms, valid-set sizes and tier cutoffs. Create a locked sample with <code>npm run seed:sample -- --date {date}</code>,
+          candidates with <code>npm run puzzles:generate -- --from {date} --days 1</code>. Only available under{" "}
+          <code>npm run dev</code>.
         </p>
         <nav className="flex flex-wrap gap-2 pt-2">
           <DateLink date={addDays(date, -1)}>← {addDays(date, -1)}</DateLink>
@@ -46,9 +56,39 @@ export default async function PuzzleDevPage(props: PageProps<"/dev/puzzle">) {
       </header>
 
       {puzzles.length === 0 && <p className="text-muted-foreground">No puzzles on {date}.</p>}
-      {puzzles.map((p) => (
-        <PuzzlePanel key={p.id} puzzle={p} names={names} />
-      ))}
+      {GAME_MODES.map((mode) => {
+        const ofMode = puzzles.filter((p) => p.mode === mode);
+        if (!ofMode.length) return null;
+        const chosen = ofMode.filter((p) => p.status !== "candidate");
+        const candidates = ofMode
+          .filter((p) => p.status === "candidate")
+          .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.id - b.id);
+        return (
+          <section key={mode} className="space-y-3">
+            <h2 className="text-xl font-semibold capitalize">{mode}</h2>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <div className="space-y-3">
+                <h3 className="font-medium text-muted-foreground">Chosen</h3>
+                {chosen.length ? (
+                  chosen.map((p) => <PuzzlePanel key={p.id} puzzle={p} names={names} />)
+                ) : (
+                  <p className="text-muted-foreground">None yet: the cron auto-approves the top candidate (step 24).</p>
+                )}
+              </div>
+              <div className="space-y-3">
+                <h3 className="font-medium text-muted-foreground">Candidates ({candidates.length}), best first</h3>
+                {candidates.length ? (
+                  candidates.map((p, rank) => (
+                    <CandidatePanel key={p.id} puzzle={p} rank={rank} mode={mode} topGames={candidateTop} />
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">None.</p>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })}
     </main>
   );
 }
@@ -86,12 +126,12 @@ function PuzzlePanel({
 }) {
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="font-medium">
+      <h4 className="font-medium">
         {puzzle.mode} · puzzle {puzzle.id} · <strong>{puzzle.status}</strong> · {puzzle.source}
         <span className="font-normal text-muted-foreground">
           {puzzle.lockedAt && ` · locked ${puzzle.lockedAt.toLocaleString("es-CL")}`}
         </span>
-      </h2>
+      </h4>
       <table className="w-full">
         <thead className="text-left text-muted-foreground">
           <tr>
@@ -141,5 +181,70 @@ function PuzzlePanel({
         </tbody>
       </table>
     </section>
+  );
+}
+
+const pct = (value: number) => `${Math.round(value * 100)}%`;
+
+/** A generator candidate: its score (and the parts, recomputed with today's config), then its rooms in order. */
+function CandidatePanel({
+  puzzle,
+  rank,
+  mode,
+  topGames,
+}: {
+  puzzle: PuzzleWithRooms;
+  rank: number;
+  mode: GameMode;
+  topGames: Map<string, string[]>;
+}) {
+  const parts = scoreRun(puzzle.rooms, mode);
+  return (
+    <details open={rank === 0} className="rounded-lg border p-4">
+      <summary className="cursor-pointer font-medium">
+        #{rank + 1} · score {puzzle.score?.toFixed(1) ?? "—"}
+        <span className="font-normal text-muted-foreground">
+          {" "}
+          · familiarity {pct(parts.familiarity)}, coverage {pct(parts.coverage)}, variety {pct(parts.variety)}, pool fit{" "}
+          {pct(parts.poolFit)} · puzzle {puzzle.id} · {puzzle.source}
+        </span>
+      </summary>
+      <table className="mt-3 w-full">
+        <thead className="text-left text-muted-foreground">
+          <tr>
+            <th className="py-1">Room</th>
+            <th>Category</th>
+            <th className="text-right" title="Valid games in the whole catalogue">
+              Games
+            </th>
+            <th className="text-right" title="Floor-eligible (well-known) valid games">
+              Known
+            </th>
+            <th className="text-right" title="Valid games in Normal's top popularity quartile">
+              Top Q
+            </th>
+            <th className="text-right">Ease</th>
+          </tr>
+        </thead>
+        <tbody>
+          {puzzle.rooms.map((r) => (
+            <tr key={r.room} className="border-t align-top">
+              <td className="py-1 tabular-nums">{r.room}</td>
+              <td>
+                <div>{r.nameEsCl}</div>
+                <div className="text-xs text-muted-foreground">
+                  {r.nameEn} · {r.categoryKey}
+                </div>
+                <div className="text-xs text-muted-foreground">{topGames.get(`${puzzle.id}:${r.room}`)?.join(", ")}</div>
+              </td>
+              <td className="text-right tabular-nums">{r.totalGames}</td>
+              <td className="text-right tabular-nums">{r.eligibleGames}</td>
+              <td className="text-right tabular-nums">{r.topQuartileGames}</td>
+              <td className="text-right tabular-nums">{r.ease.toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }

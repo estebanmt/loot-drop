@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { dateSeed, fitsRun, pickSampleRooms } from "./sample";
+import { dateSeed, fitsRun, pickSampleRooms, subjectOf } from "./sample";
 import { category } from "./test-fixtures";
 
 const pool = () => [
@@ -25,6 +25,14 @@ describe("fitsRun", () => {
     assert.equal(fitsRun(pool()[3], [pool()[2]]), false); // shares genre:rpg
     assert.equal(fitsRun(pool()[6], [pool()[5]]), false); // collection:ff is 100% inside franchise:ff
     assert.equal(fitsRun(pool()[4], [n64]), true);
+  });
+
+  it("counts a franchise and a collection of one series, and the listed Mario values, as one subject", () => {
+    // No games shared, so only the subject rule can refuse them.
+    assert.equal(fitsRun(category("collection:castlevania", 900, 950), [category("franchise:castlevania", 800, 850)]), false);
+    assert.equal(fitsRun(category("collection:super-mario", 900, 950), [category("franchise:mario-bros", 800, 850)]), false);
+    assert.equal(fitsRun(category("titleWord:mario", 900, 950), [category("franchise:zelda", 800, 850)]), true);
+    assert.equal(subjectOf("platform:n64"), "platform:n64");
   });
 });
 

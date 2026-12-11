@@ -1,12 +1,13 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, between, eq, inArray, sql } from "drizzle-orm";
 
 import type { GameMode } from "@/config/game";
 import { getDb } from "@/db";
 import type { Db } from "@/db/client";
-import { gamePopularity, puzzleRooms, puzzles, runs } from "@/db/schema";
+import { gamePopularity, puzzleRooms, puzzles, qualified, runs } from "@/db/schema";
 
 import type { FrozenRoom } from "./freeze";
 import { lockDecision, lockRoom } from "./lock";
+import type { ExistingPuzzle } from "./upcoming";
 
 export type PuzzleRow = typeof puzzles.$inferSelect;
 export type PuzzleRoomRow = typeof puzzleRooms.$inferSelect;
@@ -46,6 +47,79 @@ export async function listPuzzles(date: string): Promise<PuzzleWithRooms[]> {
   const db = getDb();
   const rows = await db.select().from(puzzles).where(eq(puzzles.date, date)).orderBy(asc(puzzles.mode), asc(puzzles.id));
   return withRooms(db, rows);
+}
+
+// Written out in full: Drizzle leaves column names unqualified in a subquery, where "id" would mean runs.id.
+const hasRunsSql = sql<boolean>`exists (select 1 from ${qualified("runs")} r where r.puzzle_id = ${qualified("puzzles")}.id)`;
+
+/** Every puzzle from `from` to `to` (inclusive), both modes, with its rooms' category keys and whether it has runs. */
+export async function listPuzzleSummaries(from: string, to: string): Promise<ExistingPuzzle[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: puzzles.id,
+      date: puzzles.date,
+      mode: puzzles.mode,
+      status: puzzles.status,
+      source: puzzles.source,
+      score: puzzles.score,
+      hasRuns: hasRunsSql,
+    })
+    .from(puzzles)
+    .where(between(puzzles.date, from, to))
+    .orderBy(asc(puzzles.date), asc(puzzles.mode), asc(puzzles.id));
+  if (!rows.length) return [];
+  const rooms = await db
+    .select({ puzzleId: puzzleRooms.puzzleId, categoryKey: puzzleRooms.categoryKey })
+    .from(puzzleRooms)
+    .where(
+      inArray(
+        puzzleRooms.puzzleId,
+        rows.map((p) => p.id),
+      ),
+    )
+    .orderBy(asc(puzzleRooms.puzzleId), asc(puzzleRooms.room));
+  const keys = new Map<number, string[]>();
+  for (const r of rooms) keys.set(r.puzzleId, [...(keys.get(r.puzzleId) ?? []), r.categoryKey]);
+  return rows.map((p) => ({ ...p, hasRuns: Boolean(p.hasRuns), categoryKeys: keys.get(p.id) ?? [] }));
+}
+
+/**
+ * Replaces a day's generator candidates (PLAN.md step 22) in one transaction: deletes `replaceIds` (only rows
+ * that are still unplayed candidates: approved and locked puzzles and played ones are never deleted, whatever the
+ * ids say) and stores the new candidates, best first. Returns the new ids.
+ */
+export async function replaceCandidates(input: {
+  date: string;
+  mode: GameMode;
+  replaceIds: readonly number[];
+  candidates: readonly { score: number; rooms: readonly FrozenRoom[] }[];
+}): Promise<number[]> {
+  return getDb().transaction(async (tx) => {
+    if (input.replaceIds.length) {
+      await tx
+        .delete(puzzles)
+        .where(
+          and(
+            inArray(puzzles.id, [...input.replaceIds]),
+            eq(puzzles.date, input.date),
+            eq(puzzles.mode, input.mode),
+            eq(puzzles.status, "candidate"),
+            sql`not ${hasRunsSql}`,
+          ),
+        );
+    }
+    const ids: number[] = [];
+    for (const candidate of input.candidates) {
+      const [{ id }] = await tx
+        .insert(puzzles)
+        .values({ date: input.date, mode: input.mode, status: "candidate", source: "generator", score: candidate.score })
+        .returning({ id: puzzles.id });
+      await tx.insert(puzzleRooms).values(candidate.rooms.map((room) => ({ ...room, puzzleId: id })));
+      ids.push(id);
+    }
+    return ids;
+  });
 }
 
 /** Whether anyone has played a puzzle. */
@@ -112,6 +186,33 @@ export async function lockPuzzle(puzzleId: number): Promise<"locked" | "already-
     await tx.update(puzzles).set({ status: "locked", lockedAt: new Date() }).where(eq(puzzles.id, puzzleId));
     return "locked";
   });
+}
+
+/**
+ * The best-known valid games of each room of some puzzles (current `game_popularity`, not a snapshot), for dev
+ * tools: candidates have no popularity snapshot yet. Keyed `${puzzleId}:${room}`.
+ */
+export async function topGamesOfRooms(puzzleIds: readonly number[], count = 3): Promise<Map<string, string[]>> {
+  if (!puzzleIds.length) return new Map();
+  const rows = (await getDb().execute(sql`
+    select pr.puzzle_id, pr.room, top.name
+    from loot_drop.puzzle_rooms pr
+    cross join lateral (
+      select g.name, row_number() over (order by p.blended desc, g.id) as rank
+      from loot_drop.games g join loot_drop.game_popularity p on p.game_id = g.id
+      where g.id = any(pr.valid_game_ids)
+      order by p.blended desc, g.id
+      limit ${count}
+    ) top
+    where pr.puzzle_id = any(${`{${puzzleIds.join(",")}}`}::int[])
+    order by pr.puzzle_id, pr.room, top.rank
+  `)) as unknown as { puzzle_id: number; room: number; name: string }[];
+  const top = new Map<string, string[]>();
+  for (const r of rows) {
+    const key = `${r.puzzle_id}:${r.room}`;
+    top.set(key, [...(top.get(key) ?? []), r.name]);
+  }
+  return top;
 }
 
 /** Names of games by id, for dev tools. */

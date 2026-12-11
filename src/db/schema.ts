@@ -362,7 +362,7 @@ export const puzzleRooms = lootDrop.table(
     puzzleId: integer()
       .notNull()
       .references(() => puzzles.id, { onDelete: "cascade" }),
-    /** 1–7, easiest first (spec §6.3). */
+    /** 1–7, in the order the generator (or the sample seed) picked them: no difficulty arc (D51). */
     room: smallint().notNull(),
     /** Category engine key, e.g. "keyword:jrpg+platform:saturn". */
     categoryKey: text().notNull(),
@@ -375,7 +375,7 @@ export const puzzleRooms = lootDrop.table(
     totalGames: integer().notNull(),
     eligibleGames: integer().notNull(),
     topQuartileGames: integer().notNull(),
-    /** Sum of the valid games' popularity at freezing; rooms are ordered by it, highest (easiest) first. */
+    /** Sum of the valid games' popularity at freezing (how easy the room is); stored, not used to order rooms (D51). */
     ease: real().notNull(),
     /** Snapshotted at lock: each valid game's popularity, in `validGameIds` order (D13). */
     popularity: real().array(),

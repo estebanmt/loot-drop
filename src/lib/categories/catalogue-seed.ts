@@ -22,6 +22,12 @@ export interface PlatformSeed {
   article?: boolean;
   /** Phrases replacing the generic platform ones (arcades, browsers). */
   phrases?: Phrases;
+  /**
+   * For platforms whose name isn't a console's: what follows "released" ("in arcades" instead of "on arcades",
+   * also in "released in arcades in 1988"), and the English word before "exclusives" ("Arcade exclusives").
+   */
+  released?: { en: string; es: string };
+  enAdjective?: string;
 }
 
 /**
@@ -41,9 +47,13 @@ export const PLATFORM_SEEDS: PlatformSeed[] = [
     en: "arcades",
     es: "máquinas arcade",
     phrases: {
+      modifier: { en: "arcade", es: "de máquinas arcade" },
       qualifier: { en: "released in arcades", es: "lanzad{o}s en máquinas arcade" },
       alone: { en: "games released in arcades", es: "juegos de máquinas arcade" },
+      prefer: "qualifier",
     },
+    released: { en: "in arcades", es: "en máquinas arcade" },
+    enAdjective: "arcade",
   },
   {
     slug: "browser",
@@ -51,9 +61,13 @@ export const PLATFORM_SEEDS: PlatformSeed[] = [
     en: "web browsers",
     es: "navegadores web",
     phrases: {
+      modifier: { en: "browser", es: "de navegador" },
       qualifier: { en: "released for web browsers", es: "lanzad{o}s para navegadores web" },
       alone: { en: "browser games", es: "juegos de navegador" },
+      prefer: "qualifier",
     },
+    released: { en: "for web browsers", es: "para navegadores web" },
+    enAdjective: "browser",
   },
   { slug: "nes", igdb: ["nes", "famicom", "fds"], en: "NES", es: "NES" },
   { slug: "snes", igdb: ["snes", "sfam"], en: "Super Nintendo", es: "Super Nintendo" },
@@ -534,6 +548,12 @@ export interface KeywordGroupSeed {
   phrases: Phrases;
 }
 
+/** Series (franchise or collection) whose IGDB name reads badly, by facet key: the name categories use instead. */
+export const SERIES_NAMES: Record<string, string> = {
+  "franchise:sonic-the-hedgehog": "Sonic the Hedgehog",
+  "franchise:romance-of-the-three-kingdoms-koei": "Romance of the Three Kingdoms",
+};
+
 /** Curated keyword categories (D12: JRPGs come from the keyword `jrpg`), synonyms grouped. */
 export const KEYWORD_GROUPS: KeywordGroupSeed[] = [
   { slug: "jrpg", keywords: ["jrpg"], phrases: head("JRPGs", "RPG japoneses") },
@@ -559,7 +579,8 @@ export const KEYWORD_GROUPS: KeywordGroupSeed[] = [
   { slug: "farming", keywords: ["farming", "farming-simulator"], phrases: head("farming games", "juegos de granja") },
   { slug: "zombies", keywords: ["zombies"], phrases: modifier("zombie", "de zombis") },
   { slug: "vampires", keywords: ["vampire", "vampires"], phrases: modifier("vampire", "de vampiros") },
-  { slug: "ghosts", keywords: ["ghosts"], phrases: modifier("ghost", "de fantasmas") },
+  // "with ghosts": "Ghost turn-based strategy games" read as a kind of strategy game.
+  { slug: "ghosts", keywords: ["ghosts"], phrases: { qualifier: { en: "with ghosts", es: "con fantasmas" } } },
   { slug: "pirates", keywords: ["pirates"], phrases: modifier("pirate", "de piratas") },
   { slug: "ninjas", keywords: ["ninja"], phrases: modifier("ninja", "de ninjas") },
   { slug: "samurai", keywords: ["samurai"], phrases: modifier("samurai", "de samuráis") },

@@ -360,6 +360,81 @@ export const GAME_CONFIG = {
     maxRoomOverlap: 0.5,
   },
 
+  /**
+   * The puzzle generator (PLAN.md step 22, spec §6.4): candidate puzzles for upcoming days, several per day and
+   * mode, seeded by date, ranked by a quality score. Rooms keep the order they're drawn in (D51: no difficulty arc).
+   */
+  generator: {
+    /** Days ahead `npm run puzzles:generate` fills by default (spec §6.4). */
+    daysAhead: 7,
+    /** Candidates kept per day and mode, best first. */
+    candidatesPerDay: 5,
+    /** Runs built per day and mode; the best `candidatesPerDay` (that differ enough) are kept. */
+    attemptsPerDay: 60,
+    /** Two candidates of the same day share at most this many categories, so the admin has real alternatives. */
+    maxSharedCategories: 2,
+    /**
+     * How templates are drawn: facet weights (`categories.facetWeights`) × (the template's number of categories) ^
+     * this. 0 draws every template alike (Hardcore: thousands of categories per template); 0.5 lets Normal's big
+     * templates (36 genre-and-decade, 33 title words) come up more often than its one-category ones (remakes).
+     */
+    templateSizeExponent: { normal: 0.5, hardcore: 0.25 } as Record<"normal" | "hardcore", number>,
+    /**
+     * Facet kinds grouped by what they ask about, for variety: a run uses at most `maxRoomsPerGroup` rooms that
+     * touch one group and `maxRoomsPerKind` rooms that touch one kind (a room touches each group of its parts once).
+     */
+    facetGroups: {
+      platform: ["platform", "platformGroup", "platformFamily", "platformYear", "launchTitle", "exclusive", "platformCount", "regionOnly"],
+      company: ["developer", "publisher", "engine"],
+      series: ["franchise", "collection"],
+      genre: ["genre", "theme", "keyword", "gameMode", "perspective"],
+      time: ["year", "decade", "range"],
+      other: ["gameType", "titleWord", "ageRating", "score"],
+    } as Record<string, readonly string[]>,
+    maxRoomsPerGroup: { normal: 2, hardcore: 4 } as Record<"normal" | "hardcore", number>,
+    maxRoomsPerKind: { normal: 2, hardcore: 3 } as Record<"normal" | "hardcore", number>,
+    /**
+     * Cooldown, against the other days' puzzles of the same mode (the chosen one, or for an earlier day without
+     * one, its top candidate): a category isn't used again within `categoryDays` days before or after, a facet
+     * value ("Castlevania", "Sega Saturn") within `valueDays`, and within `overlapDays` no category may share more
+     * than `puzzles.maxRoomOverlap` of its games with one used nearby (D31 across days: "Mario games" and "Games
+     * with “Mario” in the title" are different keys but the same answers). Years, decades and ranges qualify too
+     * many categories to cool down as values; as whole categories ("Juegos lanzados entre 1990 y 1994") they do.
+     * `kindDays` cools down a whole facet kind: the ranking likes title words (Normal) and critic scores (Hardcore,
+     * where every game is well known), which then came up nearly every day.
+     */
+    cooldown: {
+      categoryDays: { normal: 10, hardcore: 60 } as Record<"normal" | "hardcore", number>,
+      valueDays: { normal: 3, hardcore: 3 } as Record<"normal" | "hardcore", number>,
+      overlapDays: { normal: 3, hardcore: 3 } as Record<"normal" | "hardcore", number>,
+      valueExemptKinds: ["year", "decade", "range"] as readonly string[],
+      kindDays: {
+        normal: { titleWord: 1 },
+        hardcore: { score: 1 },
+      } as Record<"normal" | "hardcore", Partial<Record<string, number>>>,
+    },
+    /**
+     * The quality score (0–100): a weighted mean of four parts, each 0–1 and averaged over the rooms where it's per
+     * room. **familiarity**: well-known answers (Normal: top-quartile games, Hardcore: floor-eligible ones), full at
+     * `familiarTarget`, mixing the rooms' mean with the worst room by `worstRoomWeight` (one room nobody can answer
+     * spoils a run); **coverage**: how complete the facets' data is (`kindCoverage`, a room multiplies its parts');
+     * **variety**: facet groups the run touches, full at `varietyGroups` (not all six: in Normal the sixth is mostly
+     * title words, and asking for it put one in nearly every puzzle); **poolFit**: the pool size's closeness to the
+     * middle of the mode's range on a log scale (1 there, `poolFitAtEdge` at the minimum, the maximum and beyond).
+     */
+    score: {
+      weights: { familiarity: 0.35, coverage: 0.25, variety: 0.2, poolFit: 0.2 },
+      familiarTarget: { normal: 30, hardcore: 15 } as Record<"normal" | "hardcore", number>,
+      worstRoomWeight: 0.5,
+      varietyGroups: 5,
+      /** 1 when unlisted: platforms, companies, series, dates, title words and IGDB's game type are well covered. */
+      kindCoverage: { genre: 0.8, gameMode: 0.7, perspective: 0.7, ageRating: 0.8, engine: 0.6, theme: 0.4, keyword: 0.4 } as Partial<
+        Record<string, number>
+      >,
+      poolFitAtEdge: 0.25,
+    },
+  },
+
   categories: {
     /**
      * Normal's "top popularity quartile" (spec §6.2): floor-eligible games at or above this percentile of the

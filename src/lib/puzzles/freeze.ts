@@ -27,8 +27,8 @@ export interface SnapshotGameRef {
 }
 
 /**
- * Spec §6.3: difficulty is measured by the size of the valid pool and its total popularity. The sum of the
- * valid games' popularity grows with both, so it is the room's ease.
+ * A room's ease: the sum of its valid games' popularity, which grows with both the pool size and how well known
+ * its games are. Stored with each room for tuning; rooms are not ordered by it (D51: no difficulty arc).
  */
 export function easeOf(category: Pick<Category, "members">, games: readonly SnapshotGameRef[]): number {
   let sum = 0;
@@ -37,29 +37,26 @@ export function easeOf(category: Pick<Category, "members">, games: readonly Snap
 }
 
 /**
- * Turns a run's categories into frozen rooms, ordered from easiest (room 1) to hardest (room 7). Refuses a
- * run with the wrong number of rooms or a repeated category.
+ * Turns a run's categories into frozen rooms, in the order given: the first category is room 1 (D51: no
+ * difficulty arc, so nothing sorts them). Refuses a run with the wrong number of rooms or a repeated category.
  */
 export function freezeRooms(categories: readonly Category[], games: readonly SnapshotGameRef[]): FrozenRoom[] {
   if (categories.length !== GAME_CONFIG.rooms) {
     throw new Error(`A puzzle has ${GAME_CONFIG.rooms} rooms, got ${categories.length} categories`);
   }
   if (new Set(categories.map((c) => c.key)).size !== categories.length) throw new Error("A category is repeated");
-  return categories
-    .map((c) => ({ c, ease: easeOf(c, games) }))
-    .sort((a, b) => b.ease - a.ease || a.c.key.localeCompare(b.c.key))
-    .map(({ c, ease }, i) => ({
-      room: i + 1,
-      categoryKey: c.key,
-      templateId: c.templateId,
-      nameEsCl: c.names["es-CL"],
-      nameEn: c.names.en,
-      validGameIds: [...c.members].map((index) => games[index].id).sort((a, b) => a - b),
-      totalGames: c.stats.total,
-      eligibleGames: c.stats.eligible,
-      topQuartileGames: c.stats.topQuartile,
-      ease,
-    }));
+  return categories.map((c, i) => ({
+    room: i + 1,
+    categoryKey: c.key,
+    templateId: c.templateId,
+    nameEsCl: c.names["es-CL"],
+    nameEn: c.names.en,
+    validGameIds: [...c.members].map((index) => games[index].id).sort((a, b) => a - b),
+    totalGames: c.stats.total,
+    eligibleGames: c.stats.eligible,
+    topQuartileGames: c.stats.topQuartile,
+    ease: easeOf(c, games),
+  }));
 }
 
 /** What the sample seed does with a date that may already have a chosen puzzle. */

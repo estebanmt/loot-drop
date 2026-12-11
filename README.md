@@ -80,10 +80,16 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
 `src/lib/puzzles/` (PLAN.md step 7). A puzzle is one day and mode: `candidate` (generated, step 22), `approved` (chosen; its rooms are **frozen**: category, names in both languages, every valid game id) and `locked` (each room's popularity snapshot and tier cutoffs stored, D13). A day has at most one approved or locked puzzle per mode. A database trigger refuses any change to a locked puzzle except room names.
 
 - `day.ts`: the puzzle day at an instant (reset at `GAME_CONFIG.day.resetHourUtc`) and the puzzle number (launch day is #1).
-- `freeze.ts` / `lock.ts`: rooms ordered from easiest to hardest by the sum of their valid games' popularity (spec §6.3); cutoffs from `assignTiers`.
+- `freeze.ts` / `lock.ts`: rooms keep the order they're given (D51: no difficulty arc); each stores its ease (the sum of its valid games' popularity); cutoffs from `assignTiers`.
 - `sample.ts`: the sample puzzle's rooms: the spec's examples when valid on the date, then sampled categories. A run never repeats a template, a facet value or a name, and two rooms share at most half of the smaller one's games.
 - Valid sets hold the games released by the puzzle's date (D17), so 2000-01-01 (the E2E date) is built from the 1999 catalogue.
-- Dev page: `/dev/puzzle?date=YYYY-MM-DD`.
+- `generator.ts`, `upcoming.ts`, `generate-upcoming.ts` (PLAN.md step 22): candidate puzzles for upcoming days, 5 per day and mode, seeded by date (a rerun gives the same candidates and replaces the old ones), ranked by a quality score. Each run keeps the run rules above (a franchise and a collection of one series, or the listed Mario values, count as one subject), the variety limits per facet group and kind, and a cooldown against the neighbouring days' puzzles (the chosen one, else an earlier day's top candidate): the same category within 10 days in Normal (60 in Hardcore), the same facet value or a heavily overlapping category within 3, no title-word room (Normal) or critic-score room (Hardcore) two days running. Approved and locked puzzles and anything with runs are never touched. Every number is in `GAME_CONFIG.generator`.
+  ```
+  npm run puzzles:generate -- --days 7 --dry-run   # print the candidates, write nothing
+  npm run puzzles:generate -- --days 7             # from tomorrow
+  npm run puzzles:generate -- --from 2026-12-20 --days 3 --mode hardcore
+  ```
+- Dev page: `/dev/puzzle?date=YYYY-MM-DD` (the chosen puzzle next to the candidates, best first).
 
 ### Weekly sync (GitHub Actions)
 

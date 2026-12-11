@@ -20,23 +20,25 @@ const run = () => [
 ];
 
 describe("freezeRooms", () => {
-  it("orders rooms from easiest to hardest by total popularity", () => {
+  it("keeps the rooms in the order given, not by ease (D51: no difficulty arc)", () => {
     const rooms = freezeRooms(run(), games);
     assert.deepEqual(
       rooms.map((r) => r.categoryKey),
-      ["genre:b", "developer:c", "theme:e", "decade:f", "engine:g", "platform:a", "franchise:d"],
+      run().map((c) => c.key),
     );
     assert.deepEqual(rooms.map((r) => r.room), [1, 2, 3, 4, 5, 6, 7]);
-    for (let i = 1; i < rooms.length; i++) assert.ok(rooms[i - 1].ease >= rooms[i].ease);
+    // Room 1 ("platform:a", the least popular games) is the hardest: sorting by ease would have moved it.
+    assert.ok(rooms[0].ease < rooms[1].ease);
+    assert.deepEqual(rooms.map((r) => r.ease), run().map((c) => easeOf(c, games)));
   });
 
   it("stores names in both languages and the valid games' catalogue ids, ascending", () => {
-    const [first] = freezeRooms(run(), games);
-    assert.equal(first.nameEn, "genre:b (en)");
-    assert.equal(first.nameEsCl, "genre:b (es)");
-    assert.equal(first.validGameIds.length, 100);
-    assert.deepEqual(first.validGameIds.slice(0, 3), [0, 10, 20]);
-    assert.equal(first.ease, easeOf(category("genre:b", 0, 100), games));
+    const [, second] = freezeRooms(run(), games);
+    assert.equal(second.nameEn, "genre:b (en)");
+    assert.equal(second.nameEsCl, "genre:b (es)");
+    assert.equal(second.validGameIds.length, 100);
+    assert.deepEqual(second.validGameIds.slice(0, 3), [0, 10, 20]);
+    assert.equal(second.ease, easeOf(category("genre:b", 0, 100), games));
   });
 
   it("refuses a run without exactly one category per room, or with a repeat", () => {

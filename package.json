@@ -23,6 +23,7 @@
     "categories:preview": "tsx scripts/categories/preview.ts",
     "categories:list": "tsx scripts/categories/list.ts",
     "seed:sample": "tsx scripts/puzzles/seed.ts",
+    "puzzles:generate": "tsx scripts/puzzles/generate.ts",
     "test:e2e": "playwright test",
     "test:e2e:prod": "playwright test --config playwright.prod.config.ts"
   },

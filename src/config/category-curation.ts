@@ -250,3 +250,13 @@ export const CATEGORY_CURATION: Record<"normal" | "hardcore", CategoryCuration> 
   },
   hardcore: { excludedTemplates: [], excludedKeys: [] },
 };
+
+/**
+ * Facet values a player reads as one subject although IGDB keeps them apart, and that share too few games for the
+ * overlap rule (D31) to notice: "Juegos de Mario Bros." and "Juegos de Super Mario" share 38 % of their games. A
+ * franchise and a collection with the same slug ("Sonic the Hedgehog" twice) are one subject without being listed.
+ * The run rules (`fitsRun`) and the generator's cooldown treat a subject as one facet value.
+ */
+export const SAME_SUBJECT_VALUES: readonly (readonly string[])[] = [
+  ["franchise:mario", "franchise:mario-bros", "collection:super-mario", "titleWord:mario"],
+];

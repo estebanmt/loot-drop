@@ -23,6 +23,7 @@ import {
   PLATFORM_SEEDS,
   PUBLISHER_GROUPS,
   REGION_ONLY,
+  SERIES_NAMES,
   THEME_PHRASES,
   type CompanyGroupSeed,
 } from "./catalogue-seed";
@@ -93,6 +94,10 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
     es: string;
     article: boolean;
     phrases: Phrases;
+    /** "on the Nintendo 64" / "en Nintendo 64", after "released" ("in arcades" for arcades). */
+    released: { en: string; es: string };
+    /** "Nintendo 64" in "Nintendo 64 exclusives" ("arcade" for arcades). */
+    enAdjective: string;
   }
   const platforms: PlatformEntry[] = [];
   const seeded = new Set<string>();
@@ -109,6 +114,8 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
       es: seed.es,
       article,
       phrases: seed.phrases ?? platformPhrases({ en: seed.en, es: seed.es, article }),
+      released: seed.released ?? { en: `on ${withArticle(seed.en, article)}`, es: `en ${seed.es}` },
+      enAdjective: seed.enAdjective ?? seed.en,
     });
   }
   for (const p of snapshot.platforms) {
@@ -121,6 +128,8 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
       es: p.name,
       article,
       phrases: platformPhrases({ en: p.name, es: p.name, article }),
+      released: { en: `on ${withArticle(p.name, article)}`, es: `en ${p.name}` },
+      enAdjective: p.name,
     });
   }
   const platformSets = new Map(platforms.map((p) => [p.slug, index.onPlatforms(p.ids)]));
@@ -148,14 +157,14 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
     const years = new Set(index.linksOn(p.ids).map((l) => Number(l.firstReleaseDate!.slice(0, 4))));
     for (const year of [...years].sort()) {
       if (year > lastYear) continue;
-      const on = withArticle(p.en, p.article);
+      const { en, es } = p.released;
       add(
         "platformYear",
         `${p.slug}-${year}`,
         `${p.en} ${year}`,
         {
-          qualifier: { en: `released on ${on} in ${year}`, es: `lanzad{o}s en ${p.es} en ${year}` },
-          alone: { en: `games released on ${on} in ${year}`, es: `juegos lanzados en ${p.es} en ${year}` },
+          qualifier: { en: `released ${en} in ${year}`, es: `lanzad{o}s ${es} en ${year}` },
+          alone: { en: `games released ${en} in ${year}`, es: `juegos lanzados ${es} en ${year}` },
         },
         index.onPlatformsInYear(p.ids, year),
       );
@@ -203,7 +212,7 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
       `${p.en} exclusives`,
       {
         qualifier: { en: `exclusive to ${withArticle(p.en, p.article)}`, es: `exclusiv{o}s de ${p.es}` },
-        alone: { en: `${p.en} exclusives`, es: `exclusivos de ${p.es}` },
+        alone: { en: `${p.enAdjective} exclusives`, es: `exclusivos de ${p.es}` },
       },
       exclusive,
     );
@@ -249,7 +258,8 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
   for (const f of snapshot.franchises) {
     if (index.pairCount(snapshot.links.franchises, f.id) < options.minGames) continue;
     const before = values.length;
-    add("franchise", f.slug, f.name, seriesPhrases(f.name), index.fromPairs(snapshot.links.franchises, new Set([f.id])));
+    const name = SERIES_NAMES[`franchise:${f.slug}`] ?? f.name;
+    add("franchise", f.slug, name, seriesPhrases(name), index.fromPairs(snapshot.links.franchises, new Set([f.id])));
     if (values.length > before) franchiseValues.push(values[values.length - 1]);
   }
   // A collection that is nearly the same set as a franchise ("Castlevania" twice) is left out.
@@ -261,7 +271,8 @@ export function buildFacetValues(snapshot: CatalogueSnapshot, options: FacetOpti
       const shared = f.members.andCount(members);
       return shared >= cfg.maxPartOverlap * size && shared >= cfg.maxPartOverlap * f.size;
     });
-    if (!twin) add("collection", c.slug, c.name, seriesPhrases(c.name), members);
+    const name = SERIES_NAMES[`collection:${c.slug}`] ?? c.name;
+    if (!twin) add("collection", c.slug, name, seriesPhrases(name), members);
   }
 
   // ── Genres, themes, modes, perspectives, keywords ────────────────────────────────────────────────────

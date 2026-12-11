@@ -29,7 +29,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 19. Build the result screen, reveal, share and answer reports
 - [x] 20. 🎨 Design lab: home screen and mode select — **STOP**
 - [x] 21. Build the home screen, stats modal, language switch and footer
-- [ ] 22. Puzzle generator: candidates for upcoming days
+- [x] 22. Puzzle generator: candidates for upcoming days
 - [ ] 23. Admin page: approve, reroll, rename, reports
 - [ ] 24. Player data: answer log, blended popularity, day lock, cron
 - [ ] 25. Tuning: simulated runs and boss requirements
@@ -541,7 +541,8 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Touches:** `src/lib/puzzles/generator.ts`, `scripts/puzzles/generate.ts`.
 - **Work:**
   - Several candidates per day and mode, seeded by date for reproducibility, ranked by a quality score.
-  - Pool rules, a difficulty arc from room 1 to 7, a variety of facet types, no repeated facet within a run, and a cooldown so categories don't repeat across recent days.
+  - Pool rules, a variety of facet types, no repeated facet within a run, and a cooldown so categories don't repeat across recent days.
+  - No difficulty arc: rooms don't get harder from room 1 to 7 (D51), so nothing sorts a puzzle's rooms by ease.
   - Never touches approved or locked puzzles.
 - **Run:**
   ```
@@ -549,8 +550,19 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   npm run puzzles:generate -- --days 7
   npm run dev     # /dev/puzzle?date=… shows candidates
   ```
-- **Automated tests:** reproducibility for a fixed seed, difficulty arc ordering, cooldown, variety, approved puzzles left alone.
+- **Automated tests:** reproducibility for a fixed seed, cooldown, variety, rooms kept in the generator's order, approved puzzles left alone.
 - **Done when:** 7 days × 2 modes of candidates exist and read well in `/dev/puzzle`.
+- **Built (2026-12-11):**
+  - **Generator** (`src/lib/puzzles/generator.ts`, pure): seeded draws, variety limits per facet group and kind, the cooldown and the quality score (D52–D55). `upcoming.ts` plans the days in date order (each day's cooldown sees the earlier days' top candidates) and decides which stored candidates a rerun replaces (D57); `generate-upcoming.ts` loads the catalogue once, cuts it to each date (`snapshotAsOf`, D17), builds the categories, freezes the rooms (D56) and writes them (`replaceCandidates` in `queries.ts`). Every number is in `GAME_CONFIG.generator`.
+  - **No difficulty arc (D51):** `freezeRooms` keeps the order it's given and still stores each room's ease; schema and README comments updated.
+  - **Run rules:** `fitsRun` (`sample.ts`) compares values by subject, so a franchise and its collection, or the Mario values, never meet in a run (D55).
+  - **Script:** `npm run puzzles:generate -- --days 7 [--dry-run] [--from YYYY-MM-DD] [--mode normal|hardcore]` prints, per day and mode, the categories free of the cooldown, the chosen puzzle, and each candidate's score parts and rooms (both names, key, pool sizes, ease, top 3 games).
+  - **`/dev/puzzle?date=…`:** per mode, the chosen puzzle next to the candidates, best first, with the score's parts, pool sizes, ease and top games.
+  - **Names** fixed after reading the dry runs (D58).
+  - **Data:** 5 candidates per day and mode for 2026-12-11 to 12-17 (70 puzzles). A rerun gives the same candidates; locked puzzles untouched.
+  - **Tests:** `generator.test.ts` (same seed, ranking, run rules and variety, room order through `freezeRooms`, cooldown by category, value, overlap, kind and subject, score parts), `upcoming.test.ts` (approved, locked, played and other-source puzzles never replaced; nothing replaced when nothing is found; date order; neighbours), `snapshot.test.ts` (`snapshotAsOf`), `freeze.test.ts` and `sample.test.ts` updated.
+  - **Checks:** lint, typecheck, 464 unit tests, build and `test:e2e:prod` (15 of 15) pass. `test:e2e` was stopped for low memory after 5 of 9 passed (boss and home); the other 4 still need a full run.
+  - **Open for steps 23–24 and curation:** regenerate later unchosen days when a non-top candidate is approved; Hardcore data oddities (regional distributors as publishers, duplicate Ren'Py engines, odd theme pairs, "Juegos tácticos" includes tactical shooters); maybe require at least 5 floor-eligible games per Hardcore room.
 
 ### Step 23 — Admin page: approve, reroll, rename, reports
 
@@ -562,7 +574,7 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
   - Pending answer reports: approve (adds the game to that day's valid set with a tier from the stored cutoffs) or reject.
   - A small panel with win rate and GS distribution per mode and day, for tuning.
 - **Run:** `npm run dev` → http://localhost:3000/admin
-- **Automated tests:** auth (wrong password, tampered cookie, expiry), reroll keeps the difficulty arc and pool rules, report approval tiering, rename validation.
+- **Automated tests:** auth (wrong password, tampered cookie, expiry), reroll keeps the pool rules and the run rules (D31), report approval tiering, rename validation.
 - **Done when:** you can approve a week of puzzles and handle a report locally.
 
 ### Step 24 — Player data: answer log, blended popularity, day lock, cron
