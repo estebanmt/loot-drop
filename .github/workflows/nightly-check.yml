@@ -1,0 +1,29 @@
+# Did the nightly job (Vercel Cron, /api/cron/daily, 22:00 UTC; Hobby fires within the hour) lock tomorrow's
+# puzzles? Reads the public /api/health and fails when a mode isn't locked, so GitHub emails the repository owner
+# (PLAN.md step 27). Needs no secrets: it writes nothing and calls nothing protected.
+name: Nightly check
+
+on:
+  schedule:
+    - cron: "20 23 * * *" # 23:20 UTC, after the job's 22:00–22:59 window
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ops
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tomorrow is locked in both modes
+        env:
+          # Optional repository variable for a custom domain later; the script defaults to the vercel.app address.
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node scripts/ops/check-nightly.mjs

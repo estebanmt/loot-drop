@@ -25,8 +25,12 @@
     "seed:sample": "tsx scripts/puzzles/seed.ts",
     "tuning:simulate": "tsx scripts/tuning/simulate.ts",
     "puzzles:generate": "tsx scripts/puzzles/generate.ts",
+    "ops:status": "tsx scripts/ops/status.ts",
+    "cron:run": "tsx scripts/ops/run-cron.ts",
+    "env:secret": "tsx scripts/ops/secret.ts",
     "test:e2e": "playwright test",
-    "test:e2e:prod": "playwright test --config playwright.prod.config.ts"
+    "test:e2e:prod": "playwright test --config playwright.prod.config.ts",
+    "test:e2e:live": "playwright test --config playwright.live.config.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

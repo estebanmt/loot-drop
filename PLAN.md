@@ -34,7 +34,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 24. Player data: answer log, blended popularity, day lock, cron
 - [x] 25. Tuning: simulated runs and boss requirements
 - [x] 26. Hardening: security, accessibility, performance, error states
-- [ ] 27. Production launch: environment, cron, secrets, launch checklist
+- [ ] 27. Production launch: environment, cron, secrets, launch checklist (built 2026-12-14; launch 2026-12-21, open items below)
 
 ---
 
@@ -666,19 +666,30 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 
 - **Goal:** Loot Drop live on Vercel with automation running.
 - **Work and checklist:**
-  - [ ] Vercel production variables: `DATABASE_URL`, `CRON_SECRET`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL` (all marked Sensitive except the public one)
+  - [x] Vercel production variables: `DATABASE_URL`, `CRON_SECRET`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `NEXT_PUBLIC_SITE_URL` (all marked Sensitive except the public one)
   - [ ] `LAUNCH_DATE` set in `config/game.ts` (puzzle #1)
   - [ ] GitHub Action secrets added and one manual catalogue-sync run succeeds
   - [ ] `vercel.json` cron visible under Vercel → Settings → Cron Jobs; one manual run succeeds and locks tomorrow
   - [ ] 7 days of puzzles approved in `/admin` for both modes
-  - [ ] Design labs and `/dev/*` return 404 on the production URL; the date override is ignored
+  - [x] Design labs and `/dev/*` return 404 on the production URL; the date override is ignored
   - [ ] Full Normal and Hardcore runs played on a phone and a desktop, in both languages
   - [ ] Share text checked in WhatsApp and on X
-  - [ ] `npm run db:size`: whole database comfortably under 1 GB
-  - [ ] IGDB credit in the footer; asset credits present; no ads or payments
-  - [ ] README: setup, scripts, environment, operations (approving puzzles, handling reports, rerunning the sync)
+  - [x] `npm run db:size`: whole database comfortably under 1 GB
+  - [x] IGDB credit in the footer; asset credits present; no ads or payments
+  - [x] README: setup, scripts, environment, operations (approving puzzles, handling reports, rerunning the sync)
 - **Run:** `npm run build` locally, then push; checks run against the production URL.
 - **Done when:** every checklist item is ticked and puzzle #1 is live.
+- **Built (2026-12-14):**
+  - **Launch date** (D80): Monday 2026-12-21, your call. Kept in a local commit and pushed on 12-20 before 21:00 UTC, so the site shows the old numbering until then and "#0" for the last hours of 12-20. Pre-launch runs and answers stay in the database and stop counting (nothing deleted). It moves the puzzle numbers (home sign, play page, share text, `/admin`) and the daily boss rotation; stats and streaks, the answer log and blend (rebuilt by the next nightly run), answer reports and `/admin/tuning` start at 12-21. D74's boss requirements (Normal 200, Hardcore 50, from 12-15) cover launch. `src/config/launch.test.ts` pins it.
+  - **Environment** (D81): `src/lib/env/production.ts`; `next.config.ts` refuses a Vercel production build with a missing or short required variable (names and lengths only, the previous deployment stays live); `src/instrumentation.ts` logs the same at server start. `npm run env:secret -- NAME` writes a new secret to `.env` and the clipboard and prints only its length. Variables table in README → Environment.
+  - **Nightly check** (D82): `/api/health` reports which modes are locked today and tomorrow (read-only); `.github/workflows/nightly-check.yml` (23:20 UTC, `scripts/ops/check-nightly.mjs`) fails when tomorrow isn't locked in both modes, so GitHub emails the owner. No secrets.
+  - **Operations:** `npm run ops:status` (read-only: days to approve, runs, reports, catalogue, last syncs), `npm run cron:run` (the nightly job by hand, `CRON_SECRET` from `.env`).
+  - **Live checks** (D83): `npm run test:e2e:live` (`e2e/site.live.spec.ts`, `playwright.live.config.ts`), read-only against the production URL: health and today's locks, headers and nonce CSP, home number and footer, labs and `/dev/*` 404, cron 401, admin login enabled, date override refused, OG image and tab icon, 404 and "puzzle not available" in both languages. It blocks any non-GET request and never runs the play page's script (which creates a run).
+  - **Fixes:** `security.prod.spec.ts`'s page-load check created runs on today's real puzzle and never deleted them (most of 12-14's 30 leftover runs); it deletes them now. Tests with pre-launch dates moved after launch; the home lab keeps its own launch date (`SAMPLE_LAUNCH`).
+  - **Credits and README:** `CREDITS.md` (non-commercial note, IGDB terms, art drawn in code, Jersey 10 under SIL OFL and the other fonts); README gained Setup, Environment, Testing, Deployment, Operations (approving, reports, sync, the job by hand, tuning, a day with no puzzle, the nightly-check email, storage) and Credits.
+  - **Production state (2026-12-14):** the cron runs (Hardcore 12-12 locked at 22:26 UTC; 401 without the secret); the admin login was disabled until `ADMIN_PASSWORD` was set; catalogue 37,911 games (25,855 complete), last syncs 12-05 and 12-07 succeeded. `db:size`: whole database 270 MB of 1,024 (26 %), `loot_drop` 85 MB; puzzles add about 0.2 MB a day (unchosen candidates are kept), runs about 2 KB each.
+  - **Checks:** lint, typecheck, 622 unit tests (with the launch date), build and `test:e2e:prod` (29 of 29) pass; `test:e2e` 16 of 19 on the full run: the home stats test used pre-launch dates (fixed), `reveal` and `smoke` missed their room-change limits (3,409 ms of 3,300, 2,967 of 2,800) with the play code untouched and passed alone. `test:e2e:live` against the old deployment: 20 of 24, the four failures needing this step's deploy and the admin variables.
+  - **Open:** one manual nightly run (`npm run cron:run`) and the cron listed in Vercel; one manual catalogue sync from the owner account; approving 12-21 to 12-27 in both modes; the phone and desktop play-test in both languages; the share text in WhatsApp and on X; pushing the launch commit on 12-20.
 
 ### Step 28 — Character picker: choose your adventurer
 

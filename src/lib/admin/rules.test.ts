@@ -155,7 +155,7 @@ describe("validateRoomName", () => {
 
 describe("reportDecision", () => {
   const cutoffs: TierCutoffs = { common: 0.8, uncommon: 0.6, rare: 0.4, epic: 0.2 };
-  const locked = { id: 5, status: "locked" as const, date: "2026-12-09" };
+  const locked = { id: 5, status: "locked" as const, date: "2026-12-29" };
   const room = { validGameIds: [10, 20, 30], cutoffs, accepted: [40] };
   const game = (id: number, firstReleaseDate = "2001-05-01") => ({ id, name: `Game ${id}`, firstReleaseDate });
 
@@ -199,8 +199,8 @@ describe("reportDecision", () => {
       }
       return null;
     };
-    assert.equal(code(() => reportDecision({ puzzle: locked, room, game: game(99, "2026-12-10"), popularity: 1 })), "unreleased");
-    assert.equal(code(() => reportDecision({ puzzle: locked, room, game: game(99, "2026-12-09"), popularity: 1 })), null, "released that day");
+    assert.equal(code(() => reportDecision({ puzzle: locked, room, game: game(99, "2026-12-30"), popularity: 1 })), "unreleased");
+    assert.equal(code(() => reportDecision({ puzzle: locked, room, game: game(99, "2026-12-29"), popularity: 1 })), null, "released that day");
     assert.equal(code(() => reportDecision({ puzzle: { ...locked, status: "approved" }, room, game: game(99), popularity: 1 })), "not_locked");
     assert.equal(code(() => reportDecision({ puzzle: locked, room: { ...room, cutoffs: null }, game: game(99), popularity: 1 })), "not_locked");
     assert.equal(code(() => reportDecision({ puzzle: locked, room, game: undefined, popularity: 1 })), "unknown_game");

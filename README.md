@@ -12,8 +12,11 @@ Requires Node.js 24 and npm.
 
 ```bash
 npm install
-cp .env.example .env   # fill in the values (see the file)
-npm run dev            # http://localhost:3000
+cp .env.example .env              # fill in the values (see the file and "Environment" below)
+npm run env:secret -- CRON_SECRET # optional: generate a secret into .env without printing it
+npm run db:check                  # read-only: the loot_drop schema and its journal exist
+npm run dev                       # http://localhost:3000
+npx playwright install chromium   # once, for the browser tests
 ```
 
 ## Scripts
@@ -22,8 +25,10 @@ npm run dev            # http://localhost:3000
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` / `typecheck` / `test` | Checks (`test` runs `node:test` via tsx, `*.test.ts` and `*.test.tsx`) |
-| `npm run test:e2e:prod` | Builds, runs `next start` on port 3200 and checks that the design labs, `/dev/*` pages, the dev reset and the date override don't exist in production |
-| `npm run test:e2e` | Playwright on 2000-01-01: one full Normal run on desktop with the room-to-room timing check (`smoke.spec.ts`), and two Hardcore rooms on a phone with reduced motion (`room-screen.spec.ts`) (reuses `npm run dev` on port 3000 or starts it; `E2E_PORT` to change; first time `npx playwright install chromium`) |
+| `npm run test:e2e` / `test:e2e:prod` / `test:e2e:live` | Browser tests (see "Testing") |
+| `npm run ops:status` | Read-only: the puzzles of the next 7 days (from launch until then) and which still need approving, the last week's runs, pending reports, the catalogue and its last syncs |
+| `npm run cron:run [-- URL]` | Runs the nightly job by hand on production (or `http://localhost:3000`) with `CRON_SECRET` from `.env`; prints its summary, never the secret |
+| `npm run env:secret -- NAME [--copy]` | Generates `CRON_SECRET`, `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` into `.env` and copies it to the clipboard, printing only its length; `--copy` copies any `.env` value (e.g. `DATABASE_URL`) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle migrations for the `loot_drop` schema |
 | `npm run db:check` | Read-only check: `loot_drop` schema and journal exist, game-grid's journal untouched, `pg_trgm` usable |
 | `npm run db:size` | Read-only storage report: each `loot_drop` table, the schema total against the size guard, the whole database against Neon's 1 GB |
@@ -33,10 +38,12 @@ npm run dev            # http://localhost:3000
 | `npm run seed:sample [-- --date YYYY-MM-DD] [--mode normal] [--force] [--sampled] [--rooms key,key]` | A locked sample puzzle for a day (today by default) in both modes; refuses to replace a played day without `--force` (which also deletes that day's runs). It tries the spec's example categories first; `--sampled` skips them, so each date gets its own categories; `--rooms` puts chosen category keys first (the rest sampled) |
 | `npm run categories:list [-- --mode hardcore] [--out FILE] [--force]` | Every valid category of a mode as an editable checklist (default `docs/categories/normal.md`; refuses to overwrite without `--force`), and how many the curation (`src/config/category-curation.ts`, D39) leaves out |
 | `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
+| `npm run puzzles:generate -- --days 7 [--dry-run] [--from YYYY-MM-DD] [--mode normal]` | Candidate puzzles for upcoming days (see "Puzzles") |
+| `npm run tuning:simulate -- --days 14 --runs 2000` | Simulated runs over the generator's puzzles: GS distribution and win rate per mode (D75); writes nothing |
 
 ## Database
 
-Loot Drop shares game-grid's Neon database but only uses the **`loot_drop`** schema, with its own migration journal (`loot_drop.__drizzle_migrations`). `drizzle.config.ts` limits drizzle-kit to that schema, so game-grid's `public` tables are never read, changed or migrated. `GET /api/health` reports whether the database is reachable and how many Loot Drop migrations are applied.
+Loot Drop shares game-grid's Neon database but only uses the **`loot_drop`** schema, with its own migration journal (`loot_drop.__drizzle_migrations`). `drizzle.config.ts` limits drizzle-kit to that schema, so game-grid's `public` tables are never read, changed or migrated. `GET /api/health` reports whether the database is reachable, how many Loot Drop migrations are applied, and which modes have a locked puzzle today and tomorrow (read-only; the nightly check uses it).
 
 ## Catalogue
 
@@ -175,8 +182,63 @@ Every visual step starts with a dev-only lab (spec §10.2) under `/design-lab` (
 - `/design-lab/art-style` (step 10): four original styles on the same room (pixel art drawn in code, flat vector SVG, CSS-only shapes, a hand-drawn ink look), with toggles for walking, the chest, the tier glow, the item tier, long banners and phone width. Lab fonts are Google Fonts under the SIL Open Font License, credited on the page.
 - `/design-lab/room-layout` (step 12): four room layouts on phone (with and without a simulated keyboard, three sizes) and desktop. `?live=<stacked|overlay|split|card>` opens one full screen on the real device; to try it on your phone, start the dev server on your LAN address (`npx next dev -H 192.168.x.y`, from `ipconfig`) and open `http://192.168.x.y:3000/design-lab/room-layout?live=stacked`.
 
+## Environment
+
+Every variable is documented in [`.env.example`](.env.example). Never paste a secret into a chat, an issue or a log: generate it with `npm run env:secret`, which writes it into `.env` (git-ignored) and copies it to the clipboard without printing it, then paste it straight into Vercel or GitHub.
+
+| Variable | Local `.env` | Vercel (Production) | GitHub Actions secret | Rule |
+| --- | --- | --- | --- | --- |
+| `DATABASE_URL` | ✓ | ✓ **Sensitive** | | Pooled Neon URL (host with `-pooler`), `postgres://` or `postgresql://` |
+| `DATABASE_URL_UNPOOLED` | ✓ | | ✓ | Direct Neon URL; migrations, scripts and the weekly sync |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | ✓ | | ✓ | Twitch app credentials; the catalogue sync only |
+| `CRON_SECRET` | ✓ (for `cron:run`) | ✓ **Sensitive** | | 16+ characters; the same value in both places |
+| `ADMIN_PASSWORD` | ✓ | ✓ **Sensitive** | | 12+ characters |
+| `ADMIN_SESSION_SECRET` | ✓ | ✓ **Sensitive** | | 32+ characters |
+| `NEXT_PUBLIC_SITE_URL` | optional | optional, not sensitive | | An `https://` origin with no path. Unset, Vercel's production address is used (`VERCEL_PROJECT_PRODUCTION_URL`); only the Open Graph image's absolute URL depends on it (the CSP is `'self'`, the share text uses the page's own host). It's built into the pages, so changing it needs a redeploy |
+
+Set by the platform or the tests, never by hand: `VERCEL_ENV`, `VERCEL_PROJECT_PRODUCTION_URL`, `NODE_ENV`, `PORT`; `E2E_PORT`, `E2E_PROD_PORT`, `LIVE_URL`. The nightly check reads an optional repository variable `SITE_URL` (for a custom domain later).
+
+**Missing or short variables** (`src/lib/env/production.ts`): a Vercel production build fails with a list such as `CRON_SECRET is shorter than 16 characters` (names and lengths, never values), so the live deployment stays as it was; a server that starts without them logs the same list. At request time each feature refuses on its own: no `DATABASE_URL` is a 500 (`DATABASE_URL is not set` in the log, `/api/health` says `not_configured`), the admin page says it's disabled, the nightly job answers 503.
+
+## Testing
+
+```bash
+npm run lint; npm run typecheck; npm test   # unit tests (node:test via tsx)
+npm run test:e2e        # Playwright against `npm run dev` on port 3000 (reused if running; E2E_PORT to change), about 10 minutes
+npm run test:e2e:prod   # builds, serves `next start` on port 3200, runs e2e/*.prod.spec.ts
+npm run test:e2e:live   # read-only checks of the live site (LIVE_URL to change), after every deploy
+```
+
+- **`test:e2e`** plays on the reserved date 2000-01-01 (D18) through the dev date override and cleans up its runs: a full Normal run with the room-to-room timing check (`smoke`), the reveal per tier (`reveal`), the boss (`boss`), the phone room screen with reduced motion (`room-screen`), the home (`home`), keyboard-only play (`keyboard`), the result and reports API (`result`), error and offline states (`errors`). A timing check can miss under a slow connection or a busy machine; rerun it alone before suspecting the code.
+- **`test:e2e:prod`**: dev tools are 404 and the date override is refused (`dev-tools`), the admin login and approval (`admin`, needs the admin variables in `.env`), headers, CSP, API errors and the leak check (`security`). The leak check plays **today's real puzzle** on the shared database and deletes its runs afterwards.
+- **`test:e2e:live`** (`e2e/site.live.spec.ts`) writes nothing: the database is up and today is locked in both modes; headers and the nonce CSP; the home (today's puzzle number, the IGDB credit, no CSP error); the play page's HTML (never its script, which would create a run); design labs and `/dev/*` are 404; the dev reset is 404 and the nightly job answers 401 without its secret (503 would mean `CRON_SECRET` is missing); the admin login is enabled; the date override is refused; the Open Graph image and tab icon; the 404 and "puzzle not available" pages in both languages. The browser refuses every non-GET request.
+
 ## Deployment
 
-Every push to `main` deploys to production on Vercel. Environment variables are documented in `.env.example`.
+Every push to `main` deploys to production on Vercel (`loot-drop-wheat.vercel.app`, the Hobby plan). Before pushing anything that touches headers, the CSP or `next.config.ts`, run `npm run test:e2e:prod`: a mistake there can blank the live site. After the deploy, run `npm run test:e2e:live`.
 
-Game data comes from [IGDB](https://www.igdb.com).
+- **Variables:** Vercel → the project → **Settings** → **Environment Variables** → **Add Environment Variable**: the name, the value (paste from the clipboard), environment **Production** only, **Sensitive** on for the secrets in the table above. A Sensitive value can't be read back, only replaced: to change one, delete it and add it again. Variables apply to the next deployment: **Deployments** → the latest → ⋯ → **Redeploy**.
+- **Nightly job:** `vercel.json` schedules `GET /api/cron/daily` at 22:00 UTC (Hobby fires within the hour). Vercel sends `Authorization: Bearer $CRON_SECRET`. It's listed under **Settings** → **Cron Jobs**, which shows its runs and has a **Run** button. Its summary is in **Logs** (search `[cron] daily`).
+- **Weekly sync:** a GitHub Action (see "Weekly sync" above), outside Vercel.
+- **Nightly check:** `.github/workflows/nightly-check.yml` reads `/api/health` at 23:20 UTC and fails when tomorrow isn't locked in both modes, so GitHub emails the repository owner. GitHub may start scheduled runs late; after midnight UTC the check looks at today instead.
+
+## Operations
+
+`npm run ops:status` (read-only) is the place to start: which days are approved, locked or still open, the week's runs, pending reports, the catalogue and its last syncs.
+
+- **Approving puzzles:** `/admin` → log in → each day from today to 7 days ahead, per mode. Approve a candidate (or reroll a room, or rename one) before **22:00 UTC the night before** (19:00 in Chile in summer); the nightly job then locks it. A day nobody approved gets its top candidate, marked `auto`. A day further than 7 days ahead appears in `/admin` as the days pass; the nightly job generates its candidates.
+- **Answer reports:** `/admin/reports` lists "Creo que era correcta" reports from launch on, one entry per game and room, with the tier approval would give. Approve adds the game to that day's valid answers from the next guess on (finished runs keep their result); reject closes it. Both settle every pending report of that game in that room.
+- **Rerunning the catalogue sync:** GitHub → **Actions** → **Catalogue sync** → **Run workflow** (`main`), or from a shell with write access to the repository: `gh workflow run catalogue-sync.yml -R estebanmt/loot-drop`, then `gh run watch -R estebanmt/loot-drop`. Locally: `npm run catalogue:sync` then `npm run popularity:prior`. It writes only changed rows; `npm run ops:status` shows the newest games and the sync's result afterwards.
+- **Running the nightly job by hand:** `npm run cron:run` (needs the same `CRON_SECRET` in `.env` as in Vercel), or Vercel → **Settings** → **Cron Jobs** → **Run**. Every step is idempotent: a second run changes nothing. It also settles today if today was missed.
+- **Rechecking the tuning:** `/admin/tuning` (win rate, median GS, GS histogram against the boss requirement, answer rate per room) after the first week or two; the target is a 30–40 % win rate (spec §4). `npm run tuning:simulate -- --puzzles locked` replays the locked days. To change a requirement, add an entry to `GAME_CONFIG.bossRequirements` dated on a day nobody has played yet; never edit an entry whose days were played (D73).
+- **A day has no puzzle** (players see "Puzzle no disponible: no puzzle yet", or the nightly check fails):
+  1. `npm run ops:status`. If the day has candidates, the first visit locks the top one (D71); if it still shows nothing, run `npm run cron:run`, which approves and locks today and tomorrow.
+  2. If the day has no candidates: `npm run puzzles:generate -- --from YYYY-MM-DD --days 1`, then `npm run cron:run`.
+  3. If the job fails, its summary says which step; Vercel → **Logs** has the details (`[cron] daily FAILED`).
+- **The nightly check emailed you:** open the failed run in GitHub → **Actions** → **Nightly check** (it prints `/api/health`), then run the job by hand as above.
+- **After each deploy:** `npm run test:e2e:live`.
+- **Storage:** `npm run db:size`. The catalogue is about 85 MB; each day adds about 0.2 MB of puzzles (the unchosen candidates stay) and about 2 KB per run; the whole database (game-grid included) must stay under Neon's 1 GB.
+
+## Credits
+
+Game data comes from [IGDB](https://www.igdb.com), credited in every page's footer. Fonts (Jersey 10, Press Start 2P, Geist; SIL Open Font License) and art: [`CREDITS.md`](CREDITS.md). Loot Drop is free and non-commercial: no ads, no payments.

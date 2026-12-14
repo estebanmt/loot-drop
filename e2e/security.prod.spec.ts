@@ -80,6 +80,9 @@ test("pages load with no CSP violation or console error", async ({ page }) => {
   for (const path of ["/", "/play/normal", "/play/hardcore", "/admin/login", "/no-such-page", "/play/easy"]) {
     await page.goto(path, { waitUntil: "networkidle" });
   }
+  // Opening a play page creates the browser player's run of today's real puzzle: deleted with the others (step 27).
+  const visitor = await page.evaluate(() => localStorage.getItem("loot-drop:player-id"));
+  if (visitor) players.push(visitor);
   // The language switch and the stats modal run scripts too.
   await page.goto("/");
   await page.getByTestId("home-stats").click();

@@ -4,7 +4,7 @@ import { GAME_CONFIG } from "../src/config/game";
 import type { Tier } from "../src/lib/rarity/tiers";
 import { bossOutcome } from "../src/lib/scoring/boss";
 import { totalGs } from "../src/lib/scoring/gs";
-import { puzzleNumber } from "../src/lib/puzzles/day";
+import { addDays, puzzleNumber } from "../src/lib/puzzles/day";
 
 import { cleanUp, E2E_DATE, lockedRooms, topAnswers } from "./helpers";
 
@@ -128,8 +128,8 @@ test("the home shows today's state, opens each mode, and has the stats and the l
   });
 
   await test.step("stats: the modal, its numbers, both modes, Escape and the close button", async () => {
-    // The E2E date never counts toward stats (D18), so the history gets five days after launch: four wins.
-    const history = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05", "2026-12-06"].map((date, i) => ({
+    // The E2E date never counts toward stats (D18), so the history gets five days from launch on: four wins.
+    const history = [0, 1, 2, 4, 5].map((day) => addDays(GAME_CONFIG.day.launchDate, day)).map((date, i) => ({
       date,
       mode: "normal",
       gs: 100 + i * 50,

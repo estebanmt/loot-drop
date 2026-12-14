@@ -37,8 +37,10 @@ export interface HomeSample {
   modes: Record<GameMode, ModeDay>;
 }
 
-/** The lab's day: today in the plan's calendar (puzzle #10 for a 2026-12-01 launch). */
+/** The lab's day: today in the plan's calendar when the lab was built (puzzle #10 counting from `SAMPLE_LAUNCH`). */
 export const SAMPLE_DATE = "2026-12-10";
+/** The lab numbers its sample day from the plan's first placeholder launch, so it stays #10 whatever `launchDate` is (step 27). */
+export const SAMPLE_LAUNCH = "2026-12-01";
 
 function done(mode: GameMode, tiers: (Tier | null)[], date: string): ModeDay {
   if (tiers.length !== GAME_CONFIG.rooms) throw new Error(`A finished run has ${GAME_CONFIG.rooms} rooms`);
@@ -57,7 +59,7 @@ const HARDCORE_LOSS: (Tier | null)[] = ["uncommon", null, "rare", null, "common"
 const NORMAL_PLAYING: (Tier | null)[] = ["uncommon", "rare", null];
 
 export function homeSample(id: SampleId, date: string = SAMPLE_DATE): HomeSample {
-  const number = puzzleNumber(date);
+  const number = puzzleNumber(date, SAMPLE_LAUNCH);
   const modes: Record<GameMode, ModeDay> =
     id === "fresh"
       ? { normal: { status: "fresh" }, hardcore: { status: "fresh" } }

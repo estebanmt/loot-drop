@@ -6,8 +6,9 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "e2e",
-  // Production-build checks run separately (`npm run test:e2e:prod`, playwright.prod.config.ts).
-  testIgnore: "**/*.prod.spec.ts",
+  // Production-build checks run separately (`npm run test:e2e:prod`, playwright.prod.config.ts), and so do the
+  // read-only checks of the live site (`npm run test:e2e:live`, playwright.live.config.ts).
+  testIgnore: ["**/*.prod.spec.ts", "**/*.live.spec.ts"],
   fullyParallel: false,
   workers: 1,
   retries: 0,
