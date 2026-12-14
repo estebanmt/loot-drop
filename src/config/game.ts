@@ -1,6 +1,6 @@
 /**
  * Every tunable number in Loot Drop lives here (docs/CLAUDE_CODE_PROMPT.md, spec §3–§6). Values are the
- * spec's starting values; step 25 tunes the boss requirements and tier shares with simulated runs.
+ * spec's starting values, except the boss requirements tuned in step 25 with simulated runs (`npm run tuning:simulate`).
  */
 
 /** Rarity tiers from most to least common (spec §4). */
@@ -28,8 +28,6 @@ export interface ModeConfig {
    * answer down (spec §4). Must add up to 100.
    */
   tierShares: TierShares;
-  /** Gear Score needed to defeat the boss (spec §3, §13). */
-  bossRequirement: number;
   /** Characters typed before autocomplete answers (D10). */
   autocompleteMinChars: number;
   /** Autocomplete shows cover art (D10: Normal only). */
@@ -54,9 +52,29 @@ export interface ModeConfig {
   };
 }
 
+/** Gear Score needed to defeat the boss in each mode (spec §3, §13), for puzzle days from `from` on. */
+export interface BossRequirements {
+  from: string;
+  normal: number;
+  hardcore: number;
+}
+
 export const GAME_CONFIG = {
   /** Rooms per run, one item slot each (spec §2). */
   rooms: 7,
+
+  /**
+   * Boss requirements by puzzle date (D73; read them with `bossRequirement(mode, date)`). An entry holds from its
+   * `from` day until the next entry's; the first also covers every earlier date (the browser tests' date, D18). A
+   * run is judged by its puzzle's date, so new numbers never re-judge a finished run: to change them, add an entry
+   * dated on a day nobody has played yet (after the deploy), and never edit an entry whose days have been played.
+   */
+  bossRequirements: [
+    // The spec's starting values.
+    { from: "2026-12-01", normal: 150, hardcore: 250 },
+    // Step 25 (D74): simulated runs put about 35 % of Normal players and 30 % of Hardcore players past these.
+    { from: "2026-12-15", normal: 200, hardcore: 50 },
+  ] as readonly BossRequirements[],
 
   modes: {
     normal: {
@@ -64,7 +82,6 @@ export const GAME_CONFIG = {
       attemptsPerRoom: 2,
       // D38: Common < 20 %, Uncommon 20–30, Rare 30–40, Epic 40–70, Legendary 70 % and over (the spec had 50/30/15/4/1).
       tierShares: { common: 20, uncommon: 10, rare: 10, epic: 30, legendary: 30 },
-      bossRequirement: 150,
       autocompleteMinChars: 2,
       autocompleteCovers: true,
       pool: {
@@ -91,7 +108,6 @@ export const GAME_CONFIG = {
       roomTimerSeconds: 15,
       attemptsPerRoom: 1,
       tierShares: { common: 40, uncommon: 30, rare: 20, epic: 8, legendary: 2 },
-      bossRequirement: 250,
       autocompleteMinChars: 4,
       autocompleteCovers: false,
       pool: { minGames: 15, maxGames: 150, minTopQuartileGames: 0, minFloorEligibleGames: 0, uncappedKinds: [], uncappedKeys: [], minGamesByKind: {} },

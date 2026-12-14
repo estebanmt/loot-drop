@@ -7,7 +7,7 @@ import { TIERS } from "@/lib/rarity/tiers";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier } from "@/lib/scoring/gs";
 
-import { SAMPLE_IDS, sample, shareTextOf } from "./samples";
+import { SAMPLE_DATE, SAMPLE_IDS, sample, shareTextOf } from "./samples";
 
 /** The result lab's samples (PLAN.md step 18) follow the game's rules, so the layouts show what a real run could. */
 describe("result lab samples", () => {
@@ -18,7 +18,7 @@ describe("result lab samples", () => {
       it("has the mode and outcome its name says, by the server's check", () => {
         assert.equal(r.mode, id.split("-")[0]);
         assert.equal(r.won, id.endsWith("win"));
-        assert.deepEqual(bossOutcome(r.gs, r.mode), { won: r.won, gs: r.gs, requirement: r.requirement, margin: r.margin });
+        assert.deepEqual(bossOutcome(r.gs, r.mode, SAMPLE_DATE), { won: r.won, gs: r.gs, requirement: r.requirement, margin: r.margin });
       });
 
       it("has seven rooms in slot order whose GS adds up", () => {

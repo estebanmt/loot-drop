@@ -32,7 +32,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 22. Puzzle generator: candidates for upcoming days
 - [x] 23. Admin page: approve, reroll, rename, reports
 - [x] 24. Player data: answer log, blended popularity, day lock, cron
-- [ ] 25. Tuning: simulated runs and boss requirements
+- [x] 25. Tuning: simulated runs and boss requirements
 - [ ] 26. Hardening: security, accessibility, performance, error states
 - [ ] 27. Production launch: environment, cron, secrets, launch checklist
 
@@ -630,6 +630,14 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run tuning:simulate -- --days 14 --runs 2000`
 - **Automated tests:** simulator determinism for a fixed seed.
 - **Done when:** you approve the tuned values in `config/game.ts`.
+- **Built (2026-12-14):**
+  - **Simulator** (`src/lib/tuning/{models,simulate,report}.ts`, `scripts/tuning/simulate.ts`, `npm run tuning:simulate`): plays the real rules over the generator's dry run (14 days × every candidate by default, frozen like the lock) or `--puzzles locked`; four player models and a 30/40/15/15 mix (D75); reports per mode and model the GS in 50-point bins, median, win rate, the requirement for 30/35/40 %, tier drops, and the spread per puzzle. Flags for other requirements, tier shares, GS, mix and seeds (several seeds give a side-by-side table); `--cache` reuses today's puzzles. Writes nothing to the database.
+  - **Results** (seed 1; seed 2 within 1–2 points): at 150/250 "the players" won 48 % (Normal) and 0.5 % (Hardcore). The requirement for 35 % is about 200 and 45–50, and stays there with the top candidate only and with the locked days. Normal depends mostly on the mix (140–255); Hardcore stays at 35–55 under every variant, because players answer only about 2 rooms in 7.
+  - **Approved:** Normal 200, Hardcore 50, from 2026-12-15 (D74); tier shares and GS unchanged.
+  - **Dated requirements** (D73): `GAME_CONFIG.bossRequirements` replaces `modes.*.bossRequirement`; `bossOutcome(gs, mode, date)` everywhere, so finished runs keep their outcome. The share text takes the puzzle's date.
+  - **Tests:** `simulate.test.ts` (determinism, lockRoom equivalence, oracles on a tiny puzzle, retry and timeouts, the models' order), `report.test.ts` (percentiles match the tuning panel, requirement for a target, bins, mix weighting), `scoring.test.ts` (dated schedule, the configured entries), share text by date, the boss fight for every loadout under every dated requirement.
+  - **Checks:** lint, typecheck, 569 unit tests, build, `test:e2e` (9 of 9, step 24's timing failures gone) and `test:e2e:prod` (19 of 19) pass.
+  - **Open:** making Hardcore rooms easier (a design question, D74); recheck the numbers on `/admin/tuning` after the first week or two of real players; the prior's tie-breaking question from step 4 was not taken up.
 
 ### Step 26 — Hardening: security, accessibility, performance, error states
 

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { modeConfig, type GameMode } from "@/config/game";
+import type { GameMode } from "@/config/game";
 import { slotForRoom } from "@/lib/items/names";
 import type { Tier } from "@/lib/rarity/tiers";
 import type { RoomStatus, RunView } from "@/lib/runs/views";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, bossRequirement } from "@/lib/scoring/boss";
 import { gsForTier, totalGs } from "@/lib/scoring/gs";
 
 import { firstOpenMode, flagOf, loadModeDays, lootCount, modeDayOf, slotStates, type ModeDay } from "./mode-day";
@@ -26,7 +26,7 @@ function run(mode: GameMode, resolved: (Tier | null)[], next: "open" | "pending"
     currentRoom: finished ? null : resolved.length + 1,
     totalGs: gs,
     finished,
-    ...(finished ? { boss: bossOutcome(gs, mode) } : {}),
+    ...(finished ? { boss: bossOutcome(gs, mode, date) } : {}),
     rooms: Array.from({ length: 7 }, (_, i) => {
       const room = i + 1;
       const base = { room, slot: slotForRoom(room) };
@@ -66,16 +66,16 @@ describe("modeDayOf", () => {
 
   it("finished: the seven tiers, GS, the mode's requirement and the boss's outcome", () => {
     const won = modeDayOf(run("normal", WIN), "normal");
-    assert.deepEqual(won, { status: "done", tiers: WIN, gs: totalGs(WIN), requirement: modeConfig("normal").bossRequirement, won: true });
+    assert.deepEqual(won, { status: "done", tiers: WIN, gs: totalGs(WIN), requirement: bossRequirement("normal", "2026-12-16"), won: true });
     const lost = modeDayOf(run("hardcore", LOSS), "hardcore");
-    assert.deepEqual(lost, { status: "done", tiers: LOSS, gs: totalGs(LOSS), requirement: modeConfig("hardcore").bossRequirement, won: false });
+    assert.deepEqual(lost, { status: "done", tiers: LOSS, gs: totalGs(LOSS), requirement: bossRequirement("hardcore", "2026-12-16"), won: false });
   });
 
   it("a finished run without the boss in its view takes the outcome from the scoring", () => {
     const { boss: _boss, ...noBoss } = run("normal", WIN);
     void _boss;
     const day = modeDayOf(noBoss, "normal");
-    assert.equal(day.status === "done" && day.won, bossOutcome(totalGs(WIN), "normal").won);
+    assert.equal(day.status === "done" && day.won, bossOutcome(totalGs(WIN), "normal", "2026-12-16").won);
   });
 });
 

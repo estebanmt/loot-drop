@@ -92,7 +92,7 @@ test("the home shows today's state, opens each mode, and has the stats and the l
   const top = topAnswers(rooms);
   const tiers: (Tier | null)[] = top.map((t) => t.tier);
   const gs = totalGs(tiers);
-  const won = bossOutcome(gs, "normal").won;
+  const won = bossOutcome(gs, "normal", E2E_DATE).won;
 
   await test.step("finish Normal", async () => {
     const created = await request.post("/api/runs", { data: { mode: "normal", playerId, date: E2E_DATE } });

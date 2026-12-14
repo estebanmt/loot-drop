@@ -38,7 +38,7 @@ describe("home lab samples", () => {
         if (day.status === "done") {
           assert.equal(day.tiers.length, GAME_CONFIG.rooms);
           assert.equal(day.gs, totalGs(day.tiers));
-          const outcome = bossOutcome(day.gs, mode);
+          const outcome = bossOutcome(day.gs, mode, s.date);
           assert.equal(day.won, outcome.won);
           assert.equal(day.requirement, outcome.requirement);
           assert.ok(slots.every((x) => x.kind === "tier"));

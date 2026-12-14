@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { GAME_CONFIG, modeConfig } from "@/config/game";
+import { GAME_CONFIG } from "@/config/game";
+import { bossRequirement } from "@/lib/scoring/boss";
 
 import { checkReport, chooseReveal, parseReport, revealFromAnswers, revealFromPopularity, runResult, withAccepted, type FrozenRoom, type RevealPicks, type StoredGuess } from "./result";
 import { RunRuleError } from "./rules";
@@ -115,7 +116,7 @@ describe("the run's result", () => {
 
   it("adds up the GS and decides the boss as the server does", () => {
     assert.equal(result.totalGs, 250);
-    assert.deepEqual(result.boss, { won: true, gs: 250, requirement: modeConfig("normal").bossRequirement, margin: 250 - modeConfig("normal").bossRequirement });
+    assert.deepEqual(result.boss, { won: true, gs: 250, requirement: bossRequirement("normal", "2026-12-09"), margin: 250 - bossRequirement("normal", "2026-12-09") });
     assert.equal(result.puzzleNumber, 9);
   });
 

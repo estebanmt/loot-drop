@@ -1,7 +1,7 @@
-import { GAME_CONFIG, GAME_MODES, modeConfig, type GameMode } from "@/config/game";
+import { GAME_CONFIG, GAME_MODES, type GameMode } from "@/config/game";
 import type { Tier } from "@/lib/rarity/tiers";
 import type { RunView } from "@/lib/runs/views";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, bossRequirement } from "@/lib/scoring/boss";
 
 import { loadCachedRun, type KeyValueStore } from "./storage";
 
@@ -24,8 +24,8 @@ export function modeDayOf(run: RunView | null | undefined, mode: GameMode): Mode
   if (!run || run.rooms.length === 0) return { status: "fresh" };
   if (run.finished) {
     const tiers = run.rooms.map((r) => r.tier ?? null);
-    const requirement = run.boss?.requirement ?? modeConfig(mode).bossRequirement;
-    return { status: "done", tiers, gs: run.totalGs, requirement, won: run.boss?.won ?? bossOutcome(run.totalGs, mode).won };
+    const requirement = run.boss?.requirement ?? bossRequirement(mode, run.date);
+    return { status: "done", tiers, gs: run.totalGs, requirement, won: run.boss?.won ?? bossOutcome(run.totalGs, mode, run.date).won };
   }
   const room = run.currentRoom ?? 1;
   if (room === 1 && run.rooms[0]?.status === "pending") return { status: "fresh" };

@@ -26,6 +26,8 @@ const OUTCOMES: Record<Locale, { won: string; lost: string }> = {
 
 export interface ShareInput {
   puzzleNumber: number;
+  /** The puzzle's day (YYYY-MM-DD), which sets the boss requirement (D73). */
+  date: string;
   mode: GameMode;
   /** The 7 rooms' tiers, null for empty slots. */
   rooms: readonly RoomOutcome[];
@@ -44,12 +46,12 @@ export interface ShareInput {
  *
  * The GS and outcome are computed here from the rooms, so the text can't disagree with the scoring.
  */
-export function buildShareText({ puzzleNumber, mode, rooms, locale, site }: ShareInput): string {
+export function buildShareText({ puzzleNumber, date, mode, rooms, locale, site }: ShareInput): string {
   if (rooms.length !== GAME_CONFIG.rooms) {
     throw new Error(`A finished run has ${GAME_CONFIG.rooms} rooms, got ${rooms.length}`);
   }
   const gs = totalGs(rooms);
-  const { won } = bossOutcome(gs, mode);
+  const { won } = bossOutcome(gs, mode, date);
   const squares = rooms.map((tier) => (tier === null ? EMPTY_EMOJI : TIER_EMOJI[tier])).join("");
   return [
     `${SITE_NAME} #${puzzleNumber} · ${MODE_NAMES[locale][mode]}`,

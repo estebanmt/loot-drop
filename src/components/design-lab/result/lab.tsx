@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { GAME_CONFIG, GAME_MODES, type GameMode } from "@/config/game";
+import { GAME_MODES, type GameMode } from "@/config/game";
+import { bossRequirement } from "@/lib/scoring/boss";
 import { LOCALES, type Locale } from "@/lib/site";
 
 import { DesktopFrame, PHONES, PhoneFrame } from "../room-layout/frames";
 import { LAYOUTS, type LayoutId } from "./layouts";
-import { sample, sampleId, type Outcome, type SampleId } from "./samples";
+import { sample, SAMPLE_DATE, sampleId, type Outcome, type SampleId } from "./samples";
 
 /** Design lab: the result screen and character sheet (PLAN.md step 18, spec §8). */
 
@@ -82,7 +83,7 @@ export function ResultLab({ live }: { live: LiveOptions | null }) {
           value={mode}
           onChange={setMode}
           testId="result-lab-mode"
-          options={GAME_MODES.map((m) => ({ id: m, label: `${m === "normal" ? "Normal" : "Hardcore"} (boss ${GAME_CONFIG.modes[m].bossRequirement})` }))}
+          options={GAME_MODES.map((m) => ({ id: m, label: `${m === "normal" ? "Normal" : "Hardcore"} (boss ${bossRequirement(m, SAMPLE_DATE)})` }))}
         />
         <Toggle<Locale> value={locale} onChange={setLocale} options={LOCALES.map((l) => ({ id: l, label: l === "en" ? "English" : "Español" }))} />
         <Toggle<Device>

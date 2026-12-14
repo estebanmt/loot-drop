@@ -67,7 +67,7 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
 
   // The boss room: the fight plays on its own and ends as the server decided (step 17), then the result.
   const gs = expected.reduce((sum, t) => sum + gsForTier(t), 0);
-  const boss = bossOutcome(gs, MODE);
+  const boss = bossOutcome(gs, MODE, E2E_DATE);
   await expectBossFight(page, boss.won);
   await page.getByTestId("to-result").click();
   await expect(page.getByTestId("result-gs")).toContainText(String(gs));
@@ -75,7 +75,7 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
 
   const site = new URL(page.url()).host;
   const number = puzzleNumber(E2E_DATE);
-  const shareEs = buildShareText({ puzzleNumber: number, mode: MODE, rooms: expected, locale: "es-CL", site });
+  const shareEs = buildShareText({ puzzleNumber: number, date: E2E_DATE, mode: MODE, rooms: expected, locale: "es-CL", site });
   await expect(page.getByTestId("share-text")).toHaveText(shareEs);
 
   // The character sheet (L6): every slot shows its tier, room 7's (the boots) is empty.
@@ -115,7 +115,7 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
   await page.getByTestId("locale-en").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByTestId("share-text")).toHaveText(
-    buildShareText({ puzzleNumber: number, mode: MODE, rooms: expected, locale: "en", site }),
+    buildShareText({ puzzleNumber: number, date: E2E_DATE, mode: MODE, rooms: expected, locale: "en", site }),
   );
 
   // A reload goes straight back to the result, the report remembered.

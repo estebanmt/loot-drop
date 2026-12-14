@@ -1,7 +1,7 @@
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { SLOTS, type Slot } from "@/lib/items/names";
 import { TIERS, type Tier } from "@/lib/rarity/tiers";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, latestBossRequirements } from "@/lib/scoring/boss";
 
 /**
  * The boss lab's fight model (PLAN.md step 16): a Gear Score, the loadout that adds up to it, and the outcome the
@@ -83,7 +83,7 @@ export function loadoutFor(target: number): { gs: number; loadout: Loadout } {
 
 export function fight(target: number, mode: GameMode): Fight {
   const { gs, loadout } = loadoutFor(target);
-  const o = bossOutcome(gs, mode);
+  const o = bossOutcome(gs, mode, latestBossRequirements().from);
   const edge = Math.max(-1, Math.min(1, o.margin / o.requirement));
   const best = [...TIERS].reverse().find((tier) => SLOTS.some((s) => loadout[s] === tier)) ?? null;
   return { mode, gs, requirement: o.requirement, won: o.won, margin: o.margin, edge, closeness: Math.max(0, 1 - Math.abs(edge) / 0.5), loadout, best };
@@ -91,7 +91,7 @@ export function fight(target: number, mode: GameMode): Fight {
 
 /** The lab's quick picks: a rout and a near thing on each side of the requirement. */
 export function presets(mode: GameMode): { label: string; gs: number }[] {
-  const need = GAME_CONFIG.modes[mode].bossRequirement;
+  const need = latestBossRequirements()[mode];
   let narrowLoss = need - 1;
   while (narrowLoss > 0 && !reach[SLOTS.length][narrowLoss]) narrowLoss--;
   let narrowWin = need;

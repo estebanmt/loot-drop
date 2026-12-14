@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { GAME_CONFIG, GAME_MODES } from "@/config/game";
 import { SLOTS } from "@/lib/items/names";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, latestBossRequirements } from "@/lib/scoring/boss";
 
 import { fight, loadoutFor, MAX_GS, presets, snapGs } from "./fight";
 import { clashFrames, ENCOUNTER_IDS, planOf, strikesPlan } from "./plans";
@@ -34,7 +34,8 @@ describe("boss lab: loadout", () => {
     for (const mode of GAME_MODES) {
       const [rout, nearLoss, nearWin, crush] = presets(mode).map((p) => fight(p.gs, mode));
       assert.deepEqual([rout.won, nearLoss.won, nearWin.won, crush.won], [false, false, true, true], mode);
-      assert.ok(nearLoss.closeness > 0.8 && nearWin.closeness > 0.8, `${mode}: near things`);
+      // GS moves in steps of 5, so against Hardcore's 50 (D74) the narrowest loss, 45, is exactly 0.8 close.
+      assert.ok(nearLoss.closeness >= 0.8 && nearWin.closeness >= 0.8, `${mode}: near things`);
       assert.ok(rout.closeness < 0.3 && crush.closeness < 0.3, `${mode}: routs`);
     }
   });
@@ -58,7 +59,7 @@ describe("boss lab: every encounter", () => {
 
   it("is won exactly when the server says so", () => {
     for (const mode of GAME_MODES) {
-      for (const gs of EVERY_GS) assert.equal(fight(gs, mode).won, bossOutcome(gs, mode).won);
+      for (const gs of EVERY_GS) assert.equal(fight(gs, mode).won, bossOutcome(gs, mode, latestBossRequirements().from).won);
     }
   });
 

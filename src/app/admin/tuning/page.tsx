@@ -4,6 +4,7 @@ import { adminToday, tuningSummaries } from "@/lib/admin/service";
 import { requireAdminPage } from "@/lib/admin/session";
 import type { DaySummary } from "@/lib/admin/tuning";
 import { puzzleNumber } from "@/lib/puzzles/day";
+import { bossRequirement } from "@/lib/scoring/boss";
 
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 const num = (v: number | null) => (v === null ? "—" : Math.round(v).toString());
@@ -31,7 +32,7 @@ export default async function AdminTuningPage() {
             <h2 className="text-lg font-semibold">
               <span className="capitalize">{mode}</span>{" "}
               <span className="text-sm font-normal text-zinc-400">
-                · {finished} finished runs, {pct(finished ? wins / finished : null)} won · boss needs {GAME_CONFIG.modes[mode].bossRequirement} GS
+                · {finished} finished runs, {pct(finished ? wins / finished : null)} won · boss needs {bossRequirement(mode, today)} GS today
               </span>
             </h2>
             {ofMode.length === 0 && <p className="text-zinc-400">No runs yet.</p>}

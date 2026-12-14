@@ -22,7 +22,7 @@ import {
   type SequenceState,
 } from "@/components/scene/sequence";
 import { enterPlan, type PhaseStep } from "@/components/scene/transition";
-import { GAME_CONFIG, modeConfig } from "@/config/game";
+import { GAME_CONFIG } from "@/config/game";
 import { format, type Dictionary } from "@/i18n";
 import { useForcedBoss, useForcedReveal } from "@/lib/dev/forced-reveal";
 import { devToolsEnabled } from "@/lib/dev/guard";
@@ -31,7 +31,7 @@ import { api, ApiError } from "@/lib/plays/api";
 import type { Tier } from "@/lib/rarity/tiers";
 import { gsForTier } from "@/lib/scoring/gs";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, bossRequirement } from "@/lib/scoring/boss";
 import type { SearchResult } from "@/lib/search/search";
 import type { Locale } from "@/lib/site";
 import { keyboardOpen } from "@/lib/viewport/geometry";
@@ -292,7 +292,7 @@ export function RoomScreen({
    */
   const fightBoss = useCallback(async () => {
     const { run: current, forcedBoss: forcedEnd } = latest.current;
-    const outcome = current.boss ?? bossOutcome(current.totalGs, puzzle.mode);
+    const outcome = current.boss ?? bossOutcome(current.totalGs, puzzle.mode, current.date);
     const won = forcedEnd ? forcedEnd === "win" : outcome.won;
     const loadout = loadoutFromRooms(current.rooms);
     const plan = bossFightPlan({ loadout, health: outcome.requirement, won, reduced });
@@ -449,12 +449,12 @@ export function RoomScreen({
   const seconds = leftMs === null ? puzzle.timerSeconds : Math.ceil(leftMs / 1000);
   const timerLabel = format(dict.run.timerLabel, { seconds });
   const name = view.name?.[locale] ?? null;
-  const slot = scene.boss ? format(dict.run.bossNeedsShort, { gs: modeConfig(puzzle.mode).bossRequirement }) : slotLabel(view.slot, locale);
+  const slot = scene.boss ? format(dict.run.bossNeedsShort, { gs: bossRequirement(puzzle.mode, puzzle.date) }) : slotLabel(view.slot, locale);
   const inBossRoom = scene.boss !== null;
   const counter = inBossRoom ? dict.run.bossRoom : format(dict.run.roomShort, { room: shown, total: GAME_CONFIG.rooms });
   const enabled = stage === "open";
 
-  const bossNeeds = modeConfig(puzzle.mode).bossRequirement;
+  const bossNeeds = bossRequirement(puzzle.mode, puzzle.date);
   // The HUD shows a resolving room as it was until its item lands (or its failure shows), and the score with it.
   const hudRooms = pending === null ? run.rooms : run.rooms.map((r) => (r.room === pending ? { ...r, status: "open" as const, tier: undefined, itemName: undefined, gs: 0 } : r));
   const shownGs = run.totalGs - (pending === null ? 0 : run.rooms[pending - 1].gs);
@@ -599,7 +599,7 @@ export function RoomScreen({
                     // What the fight is about, until its outcome takes its place.
                     <div className="grid">
                       <p className={`text-sm text-white/85 [grid-area:1/1] ${bossLabel ? "reveal-hide" : ""}`} style={bossProps?.style} data-testid="boss-stakes">
-                        {format(dict.run.bossFight, { requirement: modeConfig(puzzle.mode).bossRequirement, gs: run.totalGs })}
+                        {format(dict.run.bossFight, { requirement: bossRequirement(puzzle.mode, puzzle.date), gs: run.totalGs })}
                       </p>
                       {bossLabel && (
                         <div className="reveal-label [grid-area:1/1]" {...bossProps}>

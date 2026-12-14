@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { GAME_CONFIG } from "@/config/game";
+import { bossRequirement } from "@/lib/scoring/boss";
 import { MAX_GS } from "@/lib/scoring/gs";
 
 import { gsBuckets, median, summariseDay } from "./tuning";
@@ -35,7 +35,7 @@ describe("tuning", () => {
     assert.equal(s.winRate, 0.75);
     assert.equal(s.meanGs, 190);
     assert.equal(s.medianGs, 180);
-    assert.equal(s.requirement, GAME_CONFIG.modes.normal.bossRequirement);
+    assert.equal(s.requirement, bossRequirement("normal", "2026-12-11"));
     assert.deepEqual(s.roomRates, [1, 0.5, 0, 0.25, 0.25, 0.75, 1]);
     assert.equal(s.buckets.reduce((n, b) => n + b.count, 0), 4);
 

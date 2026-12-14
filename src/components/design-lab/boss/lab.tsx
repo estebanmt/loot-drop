@@ -7,6 +7,7 @@ import { BOSS_DESIGN_IDS, BOSS_DESIGNS, DAILY_BOSSES, DEFAULT_BOSS, type BossDes
 import { ItemIcon } from "@/components/scene/item-icon";
 import { GAME_CONFIG, GAME_MODES, type GameMode } from "@/config/game";
 import { slotLabel, SLOTS, tierLabel } from "@/lib/items/names";
+import { latestBossRequirements } from "@/lib/scoring/boss";
 
 import { fight, MAX_GS, presets } from "./fight";
 import { ENCOUNTER_IDS, ENCOUNTERS, planOf, type EncounterId } from "./plans";
@@ -62,7 +63,7 @@ export function BossLab() {
   };
 
   const timeOf = (id: EncounterId) => (scrub !== null ? scrub : starts[id] === 0 ? totals[id] : now - starts[id]);
-  const requirement = GAME_CONFIG.modes[mode].bossRequirement;
+  const requirement = latestBossRequirements()[mode];
 
   return (
     <div className="space-y-4">
@@ -75,7 +76,7 @@ export function BossLab() {
             onClick={() => choose(() => setMode(m))}
             className={`rounded-md border-2 px-3 py-1.5 text-sm ${mode === m ? "bg-foreground text-background" : "hover:bg-muted"}`}
           >
-            {m === "normal" ? "Normal" : "Hardcore"} (boss needs {GAME_CONFIG.modes[m].bossRequirement})
+            {m === "normal" ? "Normal" : "Hardcore"} (boss needs {latestBossRequirements()[m]})
           </button>
         ))}
         <span className="mx-1 text-muted-foreground">·</span>

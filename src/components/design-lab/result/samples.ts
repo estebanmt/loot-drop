@@ -179,7 +179,7 @@ export function sample(id: SampleId): ResultData {
   const rooms = ANSWERS[id].map((a, i) => room(i, day[i], a));
   if (rooms.length !== GAME_CONFIG.rooms) throw new Error(`Sample ${id} needs ${GAME_CONFIG.rooms} rooms`);
   const gs = totalGs(rooms.map((r) => r.tier));
-  const result: RunResult = { runId: `sample-${id}`, date: SAMPLE_DATE, mode, puzzleNumber: SAMPLE_PUZZLE, totalGs: gs, boss: bossOutcome(gs, mode), rooms };
+  const result: RunResult = { runId: `sample-${id}`, date: SAMPLE_DATE, mode, puzzleNumber: SAMPLE_PUZZLE, totalGs: gs, boss: bossOutcome(gs, mode, SAMPLE_DATE), rooms };
   return resultModel(result);
 }
 
@@ -187,4 +187,4 @@ export function sample(id: SampleId): ResultData {
 export const LAB_SITE = "loot-drop-wheat.vercel.app";
 
 export const shareTextOf = (r: ResultData, locale: Locale) =>
-  buildShareText({ puzzleNumber: r.puzzleNumber, mode: r.mode, rooms: r.rooms.map((x) => x.tier), locale, site: LAB_SITE });
+  buildShareText({ puzzleNumber: r.puzzleNumber, date: r.date, mode: r.mode, rooms: r.rooms.map((x) => x.tier), locale, site: LAB_SITE });

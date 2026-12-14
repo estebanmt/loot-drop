@@ -32,10 +32,11 @@ const empty = loadoutFromRooms([]);
 const all = (tier: Tier) => loadoutFromRooms(SLOTS.map((slot) => ({ slot, tier })));
 
 describe("boss fight: the outcome is the server's", () => {
-  it("for every loadout in both modes: the boss falls on the strike that empties its health exactly when bossOutcome says the run is won", () => {
-    for (const mode of GAME_MODES) {
+  it("for every loadout in both modes and every dated requirement: the boss falls on the strike that empties its health exactly when bossOutcome says the run is won", () => {
+    const cases = GAME_CONFIG.bossRequirements.flatMap(({ from }) => GAME_MODES.map((mode) => ({ from, mode })));
+    for (const { from, mode } of cases) {
       for (const loadout of everyLoadout()) {
-        const server = bossOutcome(loadoutGs(loadout), mode);
+        const server = bossOutcome(loadoutGs(loadout), mode, from);
         const plan = bossFightPlan({ loadout, health: server.requirement, won: server.won });
         assert.equal(plan.won, server.won);
         const last = plan.strikes.at(-1)!;

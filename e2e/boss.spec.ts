@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { GAME_CONFIG } from "../src/config/game";
+import { bossRequirement } from "../src/lib/scoring/boss";
 
 import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, pick, waitForRoom, wrongFor } from "./helpers";
 
@@ -51,12 +52,12 @@ test.describe("desktop", () => {
     const fight = page.getByTestId("boss-fight");
     await expect(fight).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("boss-room")).toBeVisible();
-    await expect(page.getByTestId("dialogue")).toContainText(String(GAME_CONFIG.modes[MODE].bossRequirement));
+    await expect(page.getByTestId("dialogue")).toContainText(String(bossRequirement(MODE, E2E_DATE)));
     await expect(page.getByTestId("room-name")).toHaveCount(0);
     await shot(page, "boss-desktop-loss-strikes", 900);
     await shot(page, "boss-desktop-loss-end", 1_500);
     await expectBossFight(page, false);
-    await expect(page.getByTestId("boss-health")).toHaveAttribute("data-left", String(GAME_CONFIG.modes[MODE].bossRequirement));
+    await expect(page.getByTestId("boss-health")).toHaveAttribute("data-left", String(bossRequirement(MODE, E2E_DATE)));
     await toTheResult(page);
   });
 });

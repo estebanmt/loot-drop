@@ -1,9 +1,9 @@
 import { bossOfPuzzle, type BossDesignId } from "@/components/scene/bosses";
-import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
+import { GAME_CONFIG, type GameMode } from "@/config/game";
 import type { ModeDay } from "@/lib/plays/mode-day";
 import { puzzleNumber } from "@/lib/puzzles/day";
 import type { Tier } from "@/lib/rarity/tiers";
-import { bossOutcome } from "@/lib/scoring/boss";
+import { bossOutcome, bossRequirement } from "@/lib/scoring/boss";
 import { totalGs } from "@/lib/scoring/gs";
 
 export { isLookId, LOOK_IDS, type LookId } from "@/components/scene/looks";
@@ -40,18 +40,18 @@ export interface HomeSample {
 /** The lab's day: today in the plan's calendar (puzzle #10 for a 2026-12-01 launch). */
 export const SAMPLE_DATE = "2026-12-10";
 
-function done(mode: GameMode, tiers: (Tier | null)[]): ModeDay {
+function done(mode: GameMode, tiers: (Tier | null)[], date: string): ModeDay {
   if (tiers.length !== GAME_CONFIG.rooms) throw new Error(`A finished run has ${GAME_CONFIG.rooms} rooms`);
   const gs = totalGs(tiers);
-  const requirement = modeConfig(mode).bossRequirement;
-  return { status: "done", tiers, gs, requirement, won: bossOutcome(gs, mode).won };
+  const requirement = bossRequirement(mode, date);
+  return { status: "done", tiers, gs, requirement, won: bossOutcome(gs, mode, date).won };
 }
 
 function playing(tiers: (Tier | null)[]): ModeDay {
   return { status: "playing", room: tiers.length + 1, tiers, gs: totalGs(tiers) };
 }
 
-/** Normal's win: 215 GS against 150. Hardcore's loss: 150 against 250. Normal in progress: room 4, three resolved. */
+/** On the sample day (D73): Normal's win, 215 GS against 150; Hardcore's loss, 150 against 250. Normal in progress: room 4, three resolved. */
 const NORMAL_WIN: (Tier | null)[] = ["uncommon", "common", "legendary", null, "common", "rare", "uncommon"];
 const HARDCORE_LOSS: (Tier | null)[] = ["uncommon", null, "rare", null, "common", "epic", null];
 const NORMAL_PLAYING: (Tier | null)[] = ["uncommon", "rare", null];
@@ -62,9 +62,9 @@ export function homeSample(id: SampleId, date: string = SAMPLE_DATE): HomeSample
     id === "fresh"
       ? { normal: { status: "fresh" }, hardcore: { status: "fresh" } }
       : id === "one-done"
-        ? { normal: done("normal", NORMAL_WIN), hardcore: { status: "fresh" } }
+        ? { normal: done("normal", NORMAL_WIN, date), hardcore: { status: "fresh" } }
         : id === "both-done"
-          ? { normal: done("normal", NORMAL_WIN), hardcore: done("hardcore", HARDCORE_LOSS) }
+          ? { normal: done("normal", NORMAL_WIN, date), hardcore: done("hardcore", HARDCORE_LOSS, date) }
           : { normal: playing(NORMAL_PLAYING), hardcore: { status: "fresh" } };
   return { id, date, puzzleNumber: number, boss: bossOfPuzzle(number), modes };
 }

@@ -46,7 +46,7 @@ export function ResultScreen({
   const box = useViewportBox();
   const wide = box.width >= GAME_CONFIG.ui.wideLayoutFromPx;
   const host = useSyncExternalStore(subscribeNever, () => window.location.host, () => "");
-  const share = buildShareText({ puzzleNumber: r.puzzleNumber, mode: r.mode, rooms: r.rooms.map((x) => x.tier), locale, site: site ?? (host || "loot-drop") });
+  const share = buildShareText({ puzzleNumber: r.puzzleNumber, date: r.date, mode: r.mode, rooms: r.rooms.map((x) => x.tier), locale, site: site ?? (host || "loot-drop") });
   const banner = anim("drop", R.bannerAtMs, reduced);
 
   const sheet = (

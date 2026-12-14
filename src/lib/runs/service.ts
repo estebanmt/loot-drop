@@ -124,7 +124,7 @@ async function settle(
   }
   if (currentRoom(rooms) === null && !run.finishedAt) {
     const totalGs = rooms.reduce((sum, r) => sum + r.gs, 0);
-    const boss = bossOutcome(totalGs, run.mode);
+    const boss = bossOutcome(totalGs, run.mode, run.date);
     await tx
       .update(runs)
       .set({ finishedAt: new Date(nowMs), totalGs, bossWon: boss.won })
@@ -146,7 +146,7 @@ function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
     rooms,
     gameNames: names,
     roomNames: rooms.map((r) => ({ room: r.room, nameEsCl: r.nameEsCl, nameEn: r.nameEn })),
-    boss: finished ? bossOutcome(totalGs, run.mode) : undefined,
+    boss: finished ? bossOutcome(totalGs, run.mode, run.date) : undefined,
   });
 }
 

@@ -4,8 +4,9 @@ import type { CSSProperties } from "react";
 
 import { outcomeText } from "@/components/game/result-parts";
 import { BossPortrait } from "@/components/scene/boss";
-import { GAME_MODES, modeConfig, type GameMode } from "@/config/game";
+import { GAME_MODES, type GameMode } from "@/config/game";
 import { format } from "@/i18n";
+import { bossRequirement } from "@/lib/scoring/boss";
 
 import { anim, animated, CountdownText, GOLD, HomeFooter, LangSwitch, PlayButton, SlotRow, StatsButton, styles, useHomeView, type HomeProps } from "./shared";
 
@@ -38,7 +39,7 @@ function Quest({ mode, props, tilt, at }: { mode: GameMode; props: HomeProps; ti
         <Pin color={mode === "hardcore" ? "#b91c1c" : "#2563eb"} />
         <h2 className={`font-pixel-art ${v.wide ? "text-base" : "text-xs"}`}>{v.dict.common[mode]}</h2>
         <p className={`mt-1 leading-snug ${v.wide ? "text-sm" : "text-xs"}`} style={{ color: INK }}>
-          {v.hint(mode)}{"\u00a0·"} <span className="whitespace-nowrap text-[#5b4a35]">{format(v.copy.needs, { gs: modeConfig(mode).bossRequirement })}</span>
+          {v.hint(mode)}{"\u00a0·"} <span className="whitespace-nowrap text-[#5b4a35]">{format(v.copy.needs, { gs: bossRequirement(mode, props.s.date) })}</span>
         </p>
         <div className="mt-1.5 flex items-center gap-2">
           <span className="text-[10px] font-semibold tracking-wide text-[#5b4a35]">{v.copy.reward}</span>
@@ -94,7 +95,7 @@ function Wanted({ props, big }: { props: HomeProps; big: boolean }) {
             {v.copy.wanted}
           </p>
           <p className={`font-semibold ${big ? "mt-1 text-base" : "text-xs"}`}>{v.bossName}</p>
-          {big && <p className="mt-1 text-xs text-[#5b4a35]">{format(v.copy.bossNeeds, { normal: modeConfig("normal").bossRequirement, hardcore: modeConfig("hardcore").bossRequirement })}</p>}
+          {big && <p className="mt-1 text-xs text-[#5b4a35]">{format(v.copy.bossNeeds, { normal: bossRequirement("normal", props.s.date), hardcore: bossRequirement("hardcore", props.s.date) })}</p>}
         </div>
       </div>
     </div>

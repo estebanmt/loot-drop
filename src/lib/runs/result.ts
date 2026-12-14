@@ -230,7 +230,7 @@ export function runResult(input: {
     mode: input.mode,
     puzzleNumber: puzzleNumber(input.date),
     totalGs,
-    boss: bossOutcome(totalGs, input.mode),
+    boss: bossOutcome(totalGs, input.mode, input.date),
     rooms,
   };
 }

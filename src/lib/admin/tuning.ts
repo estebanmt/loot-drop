@@ -1,4 +1,5 @@
-import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
+import { GAME_CONFIG, type GameMode } from "@/config/game";
+import { bossRequirement } from "@/lib/scoring/boss";
 import { MAX_GS } from "@/lib/scoring/gs";
 
 /**
@@ -60,7 +61,7 @@ export function gsBuckets(gs: readonly number[], upTo: number, width: number = G
 
 export function summariseDay(day: DayRuns): DaySummary {
   const finished = day.gs.length;
-  const requirement = modeConfig(day.mode).bossRequirement;
+  const requirement = bossRequirement(day.mode, day.date);
   return {
     date: day.date,
     mode: day.mode,
