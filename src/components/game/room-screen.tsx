@@ -23,11 +23,12 @@ import {
 } from "@/components/scene/sequence";
 import { enterPlan, type PhaseStep } from "@/components/scene/transition";
 import { GAME_CONFIG } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import { useForcedBoss, useForcedReveal } from "@/lib/dev/forced-reveal";
-import { devToolsEnabled } from "@/lib/dev/guard";
 import { itemName, slotLabel, slotForRoom, tierLabel } from "@/lib/items/names";
 import { api, ApiError } from "@/lib/plays/api";
+import { persist, type ConnectionIssue } from "@/lib/plays/retry";
 import type { Tier } from "@/lib/rarity/tiers";
 import { gsForTier } from "@/lib/scoring/gs";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
@@ -101,6 +102,7 @@ export function RoomScreen({
   accept,
   resync,
   onFinished,
+  onDayOver,
 }: {
   puzzle: PublicPuzzle;
   run: RunView;
@@ -112,6 +114,8 @@ export function RoomScreen({
   accept: (next: RunView, sentAt: number) => void;
   resync: () => Promise<RunView | null>;
   onFinished: () => void;
+  /** The day ended while the run was open (the server refuses to start its next room). */
+  onDayOver: () => void;
 }) {
   const box = useViewportBox();
   const layoutHeight = useLayoutHeight();
@@ -141,11 +145,17 @@ export function RoomScreen({
   const [bossLabel, setBossLabel] = useState<BossLabel | null>(null);
   const seq = useRef<SequenceState>(OPEN_ROOM);
   const screen = useRef<HTMLDivElement>(null);
+  const toResult = useRef<HTMLButtonElement>(null);
+  /** A request that can't get through (step 26): the banner says so while it keeps trying. */
+  const [issue, setIssue] = useState<ConnectionIssue | null>(null);
+  /** For screen readers: the room whose outcome label is showing, and whether the boss's is (on the animation's time). */
+  const [outcomeSaid, setOutcomeSaid] = useState<number | null>(null);
+  const [bossSaid, setBossSaid] = useState(false);
 
   // The latest run and callbacks for the async sequence, which outlives renders.
-  const latest = useRef({ run, accept, resync, playerId, forcedBoss });
+  const latest = useRef({ run, accept, resync, playerId, forcedBoss, onDayOver });
   useEffect(() => {
-    latest.current = { run, accept, resync, playerId, forcedBoss };
+    latest.current = { run, accept, resync, playerId, forcedBoss, onDayOver };
   });
   const alive = useRef(true);
   useEffect(() => {
@@ -163,6 +173,29 @@ export function RoomScreen({
   }, []);
 
   const scenePatch = (patch: Partial<SceneState>) => setScene((s) => ({ ...s, ...patch }));
+
+  /**
+   * Sends a request until it gets an answer (step 26, D78): offline, a failing server or the rate limit show the
+   * banner and retry with backoff; the server's timer keeps running meanwhile. Returns the reply and when the try
+   * that got it was sent (for the clock offset). Refusals throw as before.
+   */
+  const keepTrying = useCallback(<T,>(call: () => Promise<T>) => {
+    let tries = 0;
+    const promise = persist(
+      async () => {
+        tries++;
+        const sentAt = now();
+        return { value: await call(), sentAt };
+      },
+      { onIssue: setIssue, alive: () => alive.current },
+    );
+    return Object.assign(promise, { retried: () => tries > 1 });
+  }, []);
+
+  // "Ver resultado" replaces the input after the fight: keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (stage === "done") toResult.current?.focus();
+  }, [stage]);
 
   /** The hold is over: the item leaves the room for its slot (or, with reduced motion, the slot fades in). */
   const launch = useCallback(({ room, seq: s, reduced: still }: Resolving) => {
@@ -214,6 +247,9 @@ export function RoomScreen({
             scenePatch({ pose: "reach", moveMs: 0, reveal: { play: s.play, slot: slotForRoom(room), timeline: s.timeline, reduced: still, flown: false, key: room } });
             setOutcome(outcome);
             setOutcomeAt(s.timeline.labelAt);
+            setTimeout(() => {
+              if (alive.current) setOutcomeSaid(room);
+            }, s.timeline.labelAt);
           }
           await wait(step.ms);
           break;
@@ -253,10 +289,15 @@ export function RoomScreen({
       const netStart = now();
       try {
         const { run: current, accept: take, playerId: player } = latest.current;
-        const sentAt = now();
-        take(await api.startRoom(current.runId, player, room), sentAt);
-      } catch {
-        const fresh = await latest.current.resync().catch(() => null);
+        const { value, sentAt } = await keepTrying(() => api.startRoom(current.runId, player, room));
+        take(value, sentAt);
+      } catch (e) {
+        if (!alive.current) return;
+        if (e instanceof ApiError && e.code === "puzzle_over") {
+          latest.current.onDayOver();
+          return;
+        }
+        const fresh = await keepTrying(() => latest.current.resync()).then((r) => r.value).catch(() => null);
         if (!fresh || fresh.currentRoom !== room || fresh.rooms[room - 1].status !== "open") return;
       }
       if (!alive.current) return;
@@ -268,7 +309,7 @@ export function RoomScreen({
       seq.current = onRoomStarted(seq.current);
       setStage("open");
     },
-    [],
+    [keepTrying],
   );
 
   // Entering from the lobby: walk into the current room, then start it.
@@ -328,6 +369,9 @@ export function RoomScreen({
         case "fight":
           setScene((sc) => (sc.boss ? { ...sc, boss: { ...sc.boss, plan } } : sc));
           setBossLabel({ won, gs: outcome.gs, requirement: outcome.requirement, forced: forcedEnd !== null, at: plan.labelAt, fightMs: plan.total });
+          setTimeout(() => {
+            if (alive.current) setBossSaid(true);
+          }, plan.labelAt);
           await wait(step.ms);
           break;
       }
@@ -391,22 +435,25 @@ export function RoomScreen({
     if (stage !== "open" || view.status !== "open") return;
     setStage("answering");
     setNotice("");
-    const attempt = puzzle.attemptsPerRoom - (view.attemptsLeft ?? puzzle.attemptsPerRoom) + 1;
+    const attemptsLeft = view.attemptsLeft ?? puzzle.attemptsPerRoom;
+    const attempt = puzzle.attemptsPerRoom - attemptsLeft + 1;
     const elapsedMs = Math.max(0, now() + clockOffset - new Date(view.startedAt!).getTime());
+    const sending = keepTrying(() => api.answer({ runId: run.runId, playerId, room: shown, gameId: game.id, attempt, elapsedMs: Math.round(elapsedMs) }));
     try {
-      const sentAt = now();
-      const res = await api.answer({ runId: run.runId, playerId, room: shown, gameId: game.id, attempt, elapsedMs: Math.round(elapsedMs) });
+      const { value: res, sentAt } = await sending;
       accept(res.run, sentAt);
       const outcome: Outcome = res.valid
         ? { kind: "correct", tier: res.tier, itemName: res.itemName[locale], gs: res.gs }
         : { kind: res.timedOut ? "late" : "wrong" };
       settle(answerEvent(res), outcome, now(), res.valid ? res.gameName : game.name);
     } catch (e) {
-      if (e instanceof ApiError && e.code === "game_already_guessed") {
+      if (!alive.current) return;
+      // After a retry, a refusal usually means the first try did reach the server: the run says what happened.
+      if (e instanceof ApiError && e.code === "game_already_guessed" && !sending.retried()) {
         setNotice(dict.run.alreadyGuessed);
         setStage("open");
       } else {
-        await recover();
+        await recover(attemptsLeft);
       }
     }
   };
@@ -415,20 +462,26 @@ export function RoomScreen({
     if (stage !== "open") return;
     setStage("answering");
     try {
-      const sentAt = now();
-      accept(await api.timeoutRoom(run.runId, playerId, shown), sentAt);
+      const { value, sentAt } = await keepTrying(() => api.timeoutRoom(run.runId, playerId, shown));
+      accept(value, sentAt);
       settle({ type: "timeout" }, { kind: "timeout" }, now());
     } catch {
-      await recover();
+      if (alive.current) await recover();
     }
   };
 
-  /** After an unexpected refusal (another tab, a stale request): re-read the run and carry on from it. */
-  const recover = async () => {
-    const fresh = await resync().catch(() => null);
+  /**
+   * After an unexpected refusal (another tab, a stale request, an answer that got through before the connection
+   * dropped): re-read the run and carry on from it. `attemptsLeft` is what the room had before the answer was sent,
+   * so a first wrong guess that reached the server still plays as Normal's retry.
+   */
+  const recover = async (attemptsLeft?: number) => {
+    const fresh = await keepTrying(() => resync()).then((r) => r.value).catch(() => null);
     if (!fresh) return;
     const view = fresh.rooms[shown - 1];
-    if (view.status === "open") setStage("open");
+    if (view.status === "open" && attemptsLeft !== undefined && (view.attemptsLeft ?? attemptsLeft) < attemptsLeft) {
+      settle({ type: "wrong", retryAllowed: true }, { kind: "wrong" }, now());
+    } else if (view.status === "open") setStage("open");
     else if (view.status === "correct") {
       settle({ type: "correct", tier: view.tier! }, { kind: "correct", tier: view.tier!, itemName: view.itemName?.[locale] ?? "", gs: view.gs }, now(), view.gameName);
     } else if (view.status !== "pending") {
@@ -458,11 +511,13 @@ export function RoomScreen({
   // The HUD shows a resolving room as it was until its item lands (or its failure shows), and the score with it.
   const hudRooms = pending === null ? run.rooms : run.rooms.map((r) => (r.room === pending ? { ...r, status: "open" as const, tier: undefined, itemName: undefined, gs: 0 } : r));
   const shownGs = run.totalGs - (pending === null ? 0 : run.rooms[pending - 1].gs);
-  const devTools = devToolsEnabled();
+  // Written out (not `devToolsEnabled()`) so a production build folds it to false and drops the dev controls.
+  const devTools = process.env.NODE_ENV === "development";
 
   const input =
     stage === "done" ? (
       <button
+        ref={toResult}
         type="button"
         onClick={onFinished}
         className="w-full rounded-md bg-[#e0b04a] px-4 py-2.5 font-pixel-art text-[11px] text-[#1a1426]"
@@ -516,7 +571,6 @@ export function RoomScreen({
     "data-kind": outcome.kind,
     "data-tier": outcome.kind === "correct" ? outcome.tier : undefined,
     "data-forced": outcome.forced ? "true" : undefined,
-    "aria-live": "polite" as const,
     style: { "--at": `${outcomeAt}ms` } as React.CSSProperties,
   };
 
@@ -535,9 +589,32 @@ export function RoomScreen({
     "data-testid": "boss-outcome",
     "data-won": bossLabel.won ? "true" : "false",
     "data-forced": bossLabel.forced ? "true" : undefined,
-    "aria-live": "polite" as const,
     style: { "--at": `${bossLabel.at}ms` } as React.CSSProperties,
   };
+
+  // What a screen reader hears without a click (step 26): the room and its category as it opens, the timer at the
+  // amber and red marks, the outcome and the boss's result when their labels show, and a connection problem.
+  const ui = GAME_CONFIG.ui;
+  const lowMark = seconds <= ui.timerDangerSeconds ? ui.timerDangerSeconds : seconds <= ui.timerWarnSeconds ? ui.timerWarnSeconds : null;
+  const issueText = issue === "offline" ? dict.errors.offline : issue === "server" ? dict.errors.serverBusy : issue === "limited" ? dict.errors.rateLimited : "";
+  let announcement = "";
+  if (issue) announcement = `${issueText} ${dict.errors.offlineHint}`;
+  else if (bossLabel && bossSaid) announcement = format(dict.a11y.boss, { outcome: bossLabel.won ? dict.result.won : dict.result.lost, gs: bossLabel.gs, requirement: bossLabel.requirement });
+  else if (outcome && outcomeSaid === shown) {
+    announcement =
+      outcome.kind === "correct"
+        ? format(dict.a11y.found, { item: outcome.itemName, tier: tierLabel(outcome.tier, locale), gs: outcome.gs })
+        : outcome.kind === "wrong"
+          ? dict.run.wrong
+          : outcome.kind === "late"
+            ? dict.run.lateAnswer
+            : dict.run.timeout;
+  } else if ((stage === "open" || stage === "answering") && name) {
+    announcement =
+      leftMs !== null && lowMark !== null
+        ? format(dict.a11y.timeLeft, { seconds: lowMark })
+        : format(dict.a11y.roomStarted, { room: shown, total: GAME_CONFIG.rooms, prompt: dict.run.prompt, category: name, seconds: puzzle.timerSeconds });
+  }
 
   // Desktop: at most 1440 × 900 (config), centred on whole pixels so the pixel font stays sharp.
   const frameHeight = Math.min(box.height, GAME_CONFIG.ui.maxScreenHeightPx);
@@ -550,8 +627,9 @@ export function RoomScreen({
   };
 
   const exit = (
-    <a href={homeHref} className="text-xs text-white/60 hover:text-white" aria-label={dict.run.backHome}>
-      ✕ {dict.run.exit}
+    <a href={homeHref} className="text-xs text-white/70 hover:text-white" title={dict.a11y.exit}>
+      <span aria-hidden>✕ </span>
+      {dict.run.exit}
     </a>
   );
 
@@ -568,6 +646,17 @@ export function RoomScreen({
       data-boss-ms={bossLabel?.fightMs ?? ""}
     >
       <FlyToSlot flight={flight} />
+      <p className="sr-only" aria-live="polite" data-testid="announcer">
+        {announcement}
+      </p>
+      {issue && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center p-2" data-testid="connection-banner" data-issue={issue}>
+          <p className="max-w-sm rounded-md border border-amber-400/70 bg-[#2a1d0a]/95 px-3 py-1.5 text-center text-xs leading-snug text-amber-100 shadow-lg">
+            <b className="block">{issueText}</b>
+            {dict.errors.offlineHint}
+          </p>
+        </div>
+      )}
       {wide ? (
         <div className="flex w-full" style={wideFrame}>
           <RoomScene

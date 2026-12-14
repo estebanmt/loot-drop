@@ -250,23 +250,5 @@ export function checkReport(finished: boolean, guesses: readonly StoredGuess[], 
   }
 }
 
-export interface ReportInput {
-  runId: string;
-  playerId: string;
-  room: number;
-  gameId: number;
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const positiveInt = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
-
-/** Validates `POST /api/reports`'s body: the report, or what is wrong with it. */
-export function parseReport(body: Record<string, unknown> | null): ReportInput | { error: string } {
-  if (!body) return { error: "Expected a JSON object" };
-  const { runId, playerId, room, gameId } = body;
-  if (typeof runId !== "string" || !UUID.test(runId)) return { error: "runId must be a UUID" };
-  if (typeof playerId !== "string" || !UUID.test(playerId)) return { error: "playerId must be a UUID" };
-  if (!positiveInt(room) || room > GAME_CONFIG.rooms) return { error: `room must be 1–${GAME_CONFIG.rooms}` };
-  if (!positiveInt(gameId)) return { error: "gameId must be a positive integer" };
-  return { runId, playerId, room, gameId };
-}
+/** The report's body and its validation live with the other API validators (step 26). */
+export { parseReport, type ReportInput } from "@/lib/api/validate";

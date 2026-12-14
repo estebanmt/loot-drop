@@ -4,7 +4,8 @@ import { CAMP_HERO_X, GROUND } from "@/components/scene/camp";
 import type { Look } from "@/components/scene/looks";
 import { Sprite } from "@/components/scene/sprite";
 import { GAME_CONFIG } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 
 /**
  * ◀ ▶ by the adventurer, and the adventurer itself: each turns to another look (DECISIONS L7, ahead of step 28's
@@ -74,12 +75,15 @@ export function LookControls({ p, look, dict, onLook, onIntent }: LookControlsPr
   };
   return (
     <>
-      <button
-        type="button"
+      {/* Tapping the adventurer is a shortcut for the "next" arrow, for pointers only: keyboards and screen readers
+          use the arrows, which name the current look. Not a button, so it isn't a second, overlapped tab stop that
+          Lighthouse flags as too small a target (step 26). */}
+      <div
         onClick={() => onLook(1)}
         {...intent}
-        aria-label={`${character}: ${t.nextLook}`}
-        className="absolute rounded-sm focus-visible:outline-2 focus-visible:outline-white"
+        aria-hidden
+        title={`${character}: ${t.nextLook}`}
+        className="absolute cursor-pointer"
         style={{ left: CAMP_HERO_X * p - heroPad, top: (GROUND - HERO_H) * p, width: HERO_W * p + 2 * heroPad, height: HERO_H * p }}
         data-testid="home-change-look"
         data-look={look.id}

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { errorResponse } from "@/lib/api/http";
+import { apiRoute, errorResponse } from "@/lib/api/http";
 import { cronAuth } from "@/lib/cron/auth";
 import { overrideNow, runDailyJob } from "@/lib/cron/daily";
 import { devToolsEnabled } from "@/lib/dev/guard";
@@ -12,7 +12,7 @@ export const maxDuration = 300;
 // GET /api/cron/daily — the nightly job (PLAN.md step 24), run by Vercel Cron (vercel.json, 22:00 UTC) with
 // `Authorization: Bearer $CRON_SECRET`. Answers its summary, 500 when any step failed so the run shows as an error.
 // Under `npm run dev` only, `?today=YYYY-MM-DD` (today or later) runs it as on that day's night.
-export async function GET(request: NextRequest) {
+export const GET = apiRoute("GET /api/cron/daily", async (request: NextRequest) => {
   const auth = cronAuth(request.headers.get("authorization"));
   if (auth === "disabled") return errorResponse(503, "cron_disabled", "CRON_SECRET is not set (or shorter than 16 characters)");
   if (auth !== "ok") return errorResponse(401, "unauthorized", "Missing or wrong CRON_SECRET");
@@ -31,4 +31,4 @@ export async function GET(request: NextRequest) {
   if (summary.ok) console.log(line);
   else console.error(line);
   return Response.json(summary, { status: summary.ok ? 200 : 500, headers: { "Cache-Control": "no-store" } });
-}
+});

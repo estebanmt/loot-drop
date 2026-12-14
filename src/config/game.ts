@@ -367,12 +367,22 @@ export const GAME_CONFIG = {
   },
 
   /**
-   * Request limits (best effort). Search uses an in-memory window per server instance; the write endpoints
-   * count in `loot_drop.rate_limits`, per player.
+   * Request limits (best effort, D34). The read endpoints (search, puzzle, run, result, health) use an in-memory
+   * window per IP on each server instance; the write endpoints count in `loot_drop.rate_limits`, per player (run
+   * creation per IP too). Per-IP numbers leave room for many players behind one address (a school, a carrier's
+   * shared mobile IP; step 26): a player sends about one search per second while typing, and one run per mode a day.
    */
   rateLimits: {
-    search: { limit: 40, windowSeconds: 10 },
-    runs: { limit: 20, windowSeconds: 60 },
+    /** Autocomplete, per IP (the CDN also caches each `(q, mode)`). */
+    search: { limit: 150, windowSeconds: 10 },
+    /** Run creation or resume, per IP… */
+    runs: { limit: 120, windowSeconds: 60 },
+    /** …and per player (a page load sends one). */
+    runsPerPlayer: { limit: 10, windowSeconds: 60 },
+    /** `GET /api/puzzle`, `/api/runs/:id` and `/api/runs/:id/result`, per IP (the play page sends one or two). */
+    reads: { limit: 120, windowSeconds: 10 },
+    /** `GET /api/health`, per IP (it queries the database). */
+    health: { limit: 30, windowSeconds: 10 },
     rooms: { limit: 60, windowSeconds: 60 },
     answers: { limit: 40, windowSeconds: 60 },
     /** Answer reports ("Creo que era correcta"), per player; a run can report each wrong guess once anyway. */

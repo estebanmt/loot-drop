@@ -9,7 +9,7 @@ import { DOOR } from "@/components/scene/room-layout";
 import { FLOOR_Y, RoomBackgroundSprite, SCENE } from "@/components/scene/room-background";
 import { Sprite, svgId } from "@/components/scene/sprite";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 
 import { anim, animated, BLOOD, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, PlayButton, SlotRow, StatsButton, statusColor, stoneClass, useHomeView, type HomeProps } from "./shared";
 

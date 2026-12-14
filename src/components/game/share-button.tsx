@@ -38,9 +38,15 @@ export function ShareButton({
     }
   };
   return (
-    <button type="button" onClick={share} className={className} data-testid="share-button" data-copied={copied}>
-      {children}
-      {copied ? copiedLabel : label}
-    </button>
+    <>
+      <button type="button" onClick={share} className={className} data-testid="share-button" data-copied={copied}>
+        {children}
+        {copied ? copiedLabel : label}
+      </button>
+      {/* "Copiado" for screen readers too (the button's own words change while it has the focus). */}
+      <span className="sr-only" role="status">
+        {copied ? copiedLabel : ""}
+      </span>
+    </>
   );
 }

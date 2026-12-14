@@ -2,7 +2,10 @@ import { sql } from "drizzle-orm";
 
 import { DB_SCHEMA, MIGRATIONS_TABLE } from "@/db/constants";
 import { DatabaseNotConfiguredError, getDb } from "@/db";
+import { apiRoute, tooManyRequests } from "@/lib/api/http";
 import { buildHealth, type DatabaseProbe } from "@/lib/health";
+import { clientIp } from "@/lib/rate-limit/client-key";
+import { healthLimiter } from "@/lib/rate-limit/limiters";
 
 const journal = sql.raw(`"${DB_SCHEMA}"."${MIGRATIONS_TABLE}"`);
 
@@ -25,7 +28,8 @@ async function probeDatabase(): Promise<DatabaseProbe> {
 }
 
 // GET /api/health — is the database reachable, and how many Loot Drop migrations are applied.
-export async function GET() {
+export const GET = apiRoute("GET /api/health", async (request: Request) => {
+  if (!healthLimiter.hit(clientIp(request.headers))) return tooManyRequests();
   const { status, body } = buildHealth(await probeDatabase());
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-}
+});

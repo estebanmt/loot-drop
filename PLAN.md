@@ -33,7 +33,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [x] 23. Admin page: approve, reroll, rename, reports
 - [x] 24. Player data: answer log, blended popularity, day lock, cron
 - [x] 25. Tuning: simulated runs and boss requirements
-- [ ] 26. Hardening: security, accessibility, performance, error states
+- [x] 26. Hardening: security, accessibility, performance, error states
 - [ ] 27. Production launch: environment, cron, secrets, launch checklist
 
 ---
@@ -650,6 +650,17 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Run:** `npm run build; npm start`, plus Lighthouse in Chrome DevTools.
 - **Automated tests:** E2E for keyboard-only play and an API-leak check; unit tests for validators.
 - **Done when:** Lighthouse mobile performance and accessibility ≥ 90, and the leak check passes.
+- **Built (2026-12-14):**
+  - **Security:** validators for every API input (`src/lib/api/validate.ts`): UUIDs, mode, room 1–7 (digits only), game id, attempt and elapsed time bounded by their columns (they were 500s). `src/lib/api/http.ts`: JSON bodies only (415), at most 2 KB (413), malformed JSON 400, one `{ error: { code, message } }` shape, and a bare 500 (`internal`) with the details only in the server log. Answer replies are built from a whitelist (`answerView`). Rate limits on every endpoint (D77). Admin ids bounded and unexpected admin errors no longer show their message (a database error's carries its SQL).
+  - **Headers** (D76): `src/proxy.ts` gives each page a nonce CSP; `next.config.ts` adds `nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`, COOP, HSTS and a `default-src 'none'` policy for `/api/*`; no `X-Powered-By`.
+  - **Leak check:** `security.prod.spec.ts` plays today's real puzzle (Normal in the browser, Hardcore through the API), collects every response, the page's HTML and its RSC payload, and finds none of the 25 most popular valid games of any room (as whole names), no secret key, and no category before its room starts; another player's run and result are 404. Its runs are deleted afterwards.
+  - **Accessibility:** tier pips (L8) on every tier surface; one screen-reader announcer on the room screen (room and category, 10 s and 5 s left, the tier found, the boss result, connection problems); the autocomplete follows the combobox pattern (no button inside an option); "Ver resultado" takes the focus; "Copiado" and sent reports are announced; the home's adventurer tap is a pointer-only shortcut (the arrows name the look); fainter text brightened.
+  - **Errors** (D79): `not-found`, `error`, `global-error` and `admin/error` in the game's look and both languages; "Puzzle no disponible" for a bad mode, a date that can't be played (`?date=` in production now says so), no puzzle that day, or a day that ends mid-run; load failures offer a retry. Offline mid-room (D78): a banner and retries until the request gets through, then the room carries on from the server's state.
+  - **Performance:** the dev bar and the dev controls no longer reach production bundles; client code imports `format` and the locale helpers on their own (`src/i18n/format.ts`, `locale.ts`, `error-page.ts`), so the dictionaries aren't on every page; a tab icon (`src/app/icon.svg`, the closed chest; the missing favicon cost best practices). Covers stay `t_cover_small`. Home 205 KB of JS gzip, play page 225 KB (about 110 KB React and Next).
+  - **Lighthouse** (mobile, median of 3, cold cache, local production build; before → after): home 84/96/96/100 → 96/100/100/100 (performance, accessibility, best practices, SEO); play page before "Comenzar" 93/100/96/100 → 100/100/100/100; finished result 97/100/96/100 → 100/100/100/100.
+  - **Tests:** `validate.test.ts`, `http.test.ts`, `headers.test.ts`, `retry.test.ts`, `i18n.test.ts` (both dictionaries: same keys and placeholders), `answerView` in `views.test.ts`; E2E `keyboard.spec.ts` (a Normal run and the home with the keyboard only), `errors.spec.ts` (404, puzzle not available, error and global error pages in both languages, offline mid-room), `security.prod.spec.ts` (headers, CSP, error format, leak check), `dev-tools.prod.spec.ts` (`/design-lab/tiers`, `/dev/throw`, the layout-failure cookie).
+  - **Checks:** lint, typecheck, 609 unit tests, build, `test:e2e` (19 of 19) and `test:e2e:prod` (29 of 29) pass.
+  - **Open:** per-player limits rely on the anonymous id, which a script can change (no accounts); the in-memory limits are per server instance.
 
 ### Step 27 — Production launch: environment, cron, secrets, launch checklist
 

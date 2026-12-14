@@ -1,3 +1,4 @@
+import { ERROR_PAGE } from "./error-page";
 import type { Dictionary } from "./es-CL";
 
 /** English (D11). Same keys as `es-CL.ts`; the type keeps them in step. */
@@ -116,6 +117,39 @@ export const en: Dictionary = {
     tiers: "Items earned",
     empty: "Empty slots",
     none: "No runs in this mode yet.",
+  },
+  errors: {
+    notFoundTitle: "This room doesn't exist",
+    notFoundBody: "The door is shut: the link is broken or the page is gone.",
+    notFoundArt: "A closed door",
+    ...ERROR_PAGE.en,
+    playMode: "Play {mode}",
+    playToday: "Play today's puzzle",
+    unavailableTitle: "Puzzle not available",
+    badMode: "That mode doesn't exist. Pick Normal or Hardcore.",
+    dateNotAllowed: "Only today's puzzle can be played.",
+    dayOverTitle: "This puzzle is over",
+    dayOver: "The day changed and this puzzle has closed. Today's is waiting for you.",
+    loadFailed: "The run couldn't be loaded.",
+    resultFailed: "The result couldn't be loaded.",
+    /** The room screen's banner while a request can't get through (step 26). */
+    offline: "No connection. Retrying…",
+    serverBusy: "The server isn't answering. Retrying…",
+    rateLimited: "Too many requests. Retrying in a moment…",
+    offlineHint: "The room's timer keeps running.",
+    backOnline: "Back online",
+  },
+  /** Words only screen readers hear (step 26). */
+  a11y: {
+    answerInput: "Your answer: the name of a game",
+    suggestions: "Suggestions",
+    roomStarted: "Room {room} of {total}. {prompt} {category}. You have {seconds} seconds.",
+    timeLeft: "{seconds} seconds left",
+    found: "{item}: {tier}, plus {gs} GS.",
+    boss: "{outcome}. GS {gs} of {requirement}.",
+    /** A tier's pips (DECISIONS L8): "Rare, 3 of 5". */
+    tierRank: "{tier}, {rank} of 5",
+    exit: "Exit to home",
   },
   dev: {
     label: "Dev",

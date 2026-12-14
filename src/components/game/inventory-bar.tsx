@@ -35,7 +35,7 @@ export function InventoryBar({
               tier ? TIER_BORDER[tier] : empty ? "border-zinc-800 opacity-60" : "border-dashed border-zinc-700"
             } ${r.room === currentRoom ? "ring-2 ring-foreground/60" : ""}`}
           >
-            <ItemIcon slot={r.slot} tier={tier} pixel={3} label={label} glow={tier === "legendary" || tier === "epic"} className="h-auto w-full max-w-[42px]" />
+            <ItemIcon slot={r.slot} tier={tier} pixel={3} label={label} glow={tier === "legendary" || tier === "epic"} pips className="h-auto w-full max-w-[42px]" />
             <span className={tier ? TIER_TEXT[tier] : "text-muted-foreground"}>{tier ? tierLabel(tier, locale) : empty ? dict.run.empty : slot}</span>
           </li>
         );

@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 
 import { BOSS_DESIGNS } from "@/components/scene/bosses";
 import { GAME_CONFIG } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import { buildShareText } from "@/lib/share/share-text";
 import type { Locale } from "@/lib/site";
 import { useViewportBox } from "@/lib/viewport/use-viewport-box";

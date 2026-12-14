@@ -71,6 +71,27 @@ export interface RunView {
   serverNow: string;
 }
 
+/** `POST /api/answer`'s reply: the loot of a valid answer, or only whether a retry is left (no hint of what was valid). */
+export type AnswerView =
+  | { valid: true; tier: Tier; gs: number; itemName: Record<Locale, string>; gameName: string; run: RunView }
+  | { valid: false; retryAllowed: boolean; timedOut: boolean; run: RunView };
+
+export function answerView(
+  outcome: { kind: "correct"; tier: Tier; gs: number; room: number; gameName: string } | { kind: "retry" | "wrong" | "timeout" },
+  run: RunView,
+): AnswerView {
+  if (outcome.kind !== "correct") return { valid: false, retryAllowed: outcome.kind === "retry", timedOut: outcome.kind === "timeout", run };
+  const slot = slotForRoom(outcome.room);
+  return {
+    valid: true,
+    tier: outcome.tier,
+    gs: outcome.gs,
+    gameName: outcome.gameName,
+    itemName: { "es-CL": itemName(outcome.tier, slot, outcome.gameName, "es-CL"), en: itemName(outcome.tier, slot, outcome.gameName, "en") },
+    run,
+  };
+}
+
 export interface StoredRoom extends RoomState {
   tier: Tier | null;
   gs: number;

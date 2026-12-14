@@ -84,7 +84,7 @@ export function ReceiptLayout(props: LayoutProps) {
                   <span className="hidden group-open:inline">▾ {copy.hideAnswers}</span>
                 </summary>
                 <div className="mt-1 space-y-1 font-sans">
-                  <RevealLists room={room} dict={dict} onLight />
+                  <RevealLists room={room} locale={locale} dict={dict} onLight />
                   <ReportButton room={room} dict={dict} onLight />
                 </div>
               </details>

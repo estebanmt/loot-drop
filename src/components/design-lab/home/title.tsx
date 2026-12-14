@@ -7,7 +7,7 @@ import { ChestSprite } from "@/components/scene/chest";
 import { TorchSprite } from "@/components/scene/room-background";
 import { GlowFilter, svgId } from "@/components/scene/sprite";
 import { GAME_MODES } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 
 import { animated, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, statusColor, styles, useHomeActions, useHomeView, type HomeProps } from "./shared";
 

@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 import { CAMP, CAMP_HERO_X, CampScene, GROUND } from "@/components/scene/camp";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 import { firstOpenMode, flagOf } from "@/lib/plays/mode-day";
 
 import { animated, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, StatsIcon, statusColor, styles, useHomeActions, useHomeView, type HomeProps } from "./shared";

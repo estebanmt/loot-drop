@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 
-import { DevBar } from "@/components/game/dev-bar";
+import { DevBarSlot } from "@/components/game/dev-bar-slot";
 import { Home } from "@/components/home/home";
 import { GAME_MODES } from "@/config/game";
 import { dictionary } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { devToolsEnabled } from "@/lib/dev/guard";
 import { pageDate } from "@/lib/dev/page-date";
 import { puzzleNumber } from "@/lib/puzzles/day";
 import { SITE_NAME } from "@/lib/site";
@@ -47,7 +46,7 @@ export default async function HomePage(props: PageProps<"/">) {
   const { date, today, query } = pageDate((await props.searchParams).date);
   return (
     <>
-      {devToolsEnabled() && <DevBar date={date} today={today} modes={GAME_MODES} dict={dict} locale={locale} />}
+      <DevBarSlot date={date} today={today} modes={GAME_MODES} dict={dict} locale={locale} />
       <main className="flex flex-1 flex-col">
         <Home date={date} puzzleNumber={puzzleNumber(date)} query={query} locale={locale} dict={dict} />
       </main>

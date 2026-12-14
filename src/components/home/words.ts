@@ -1,4 +1,5 @@
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import type { ModeDay } from "@/lib/plays/mode-day";
 
 /** The home's words for a mode's day (DECISIONS L7), shared with the home lab. */

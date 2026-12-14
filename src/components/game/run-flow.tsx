@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { GAME_CONFIG, type GameMode } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
-import { api } from "@/lib/plays/api";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
+import { api, ApiError } from "@/lib/plays/api";
 import { browserStore, getPlayerId, notifyStorage, recordResult, saveCachedRun } from "@/lib/plays/storage";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
 import type { Locale } from "@/lib/site";
 import { useReducedMotion } from "@/lib/viewport/use-reduced-motion";
 
 import { InventoryBar } from "./inventory-bar";
+import { primaryAction } from "./notice-screen";
+import { PuzzleUnavailable } from "./puzzle-unavailable";
 import { resultModel, type ResultModel } from "./result-model";
 import { ResultScreen } from "./result-screen";
 import { RoomScreen } from "./room-screen";
@@ -46,8 +49,11 @@ export function RunFlow({
   const [playing, setPlaying] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [error, setError] = useState("");
+  const [dayOver, setDayOver] = useState(false);
   const [result, setResult] = useState<ResultModel | null>(null);
   const [resultError, setResultError] = useState(false);
+  /** Bumped by "Reintentar" after a failed result request. */
+  const [resultTry, setResultTry] = useState(0);
   const requested = useRef(false);
   const reduced = useReducedMotion();
 
@@ -83,8 +89,12 @@ export function RunFlow({
         if (r.finished) setShowResult(true);
         else if (r.currentRoom && r.rooms[r.currentRoom - 1].status === "open") setPlaying(true);
       })
-      .catch(() => setError(dict.common.error));
-  }, [mode, date, sendDate, accept, dict.common.error]);
+      .catch((e: unknown) => {
+        // The day ended between rendering the page and asking for its run.
+        if (e instanceof ApiError && e.code === "date_not_allowed") setDayOver(true);
+        else setError(dict.errors.loadFailed);
+      });
+  }, [mode, date, sendDate, accept, dict.errors.loadFailed]);
 
   /** Re-reads the run after an unexpected refusal (another tab moved it on, a stale request). */
   const resync = useCallback(async () => {
@@ -107,7 +117,7 @@ export function RunFlow({
     return () => {
       cancelled = true;
     };
-  }, [finishedRunId, playerId]);
+  }, [finishedRunId, playerId, resultTry]);
 
   const report = useCallback(
     async (room: number, gameId: number) => {
@@ -117,11 +127,23 @@ export function RunFlow({
     [run, playerId],
   );
 
-  if (error) return <p className="text-red-400">{error}</p>;
+  if (dayOver) return <PuzzleUnavailable state={{ reason: "over", mode }} dict={dict} homeHref={homeHref} as="div" />;
+  if (error) return <LoadFailed text={error} dict={dict} onRetry={() => window.location.reload()} />;
   if (!run) return <p className="text-muted-foreground">{dict.common.loading}</p>;
 
   if (showResult && run.finished) {
-    if (resultError) return <p className="text-red-400">{dict.common.error}</p>;
+    if (resultError) {
+      return (
+        <LoadFailed
+          text={dict.errors.resultFailed}
+          dict={dict}
+          onRetry={() => {
+            setResultError(false);
+            setResultTry((n) => n + 1);
+          }}
+        />
+      );
+    }
     if (!result) return <p className="text-muted-foreground" data-testid="result-loading">{dict.common.loading}</p>;
     return <ResultScreen r={result} locale={locale} dict={dict} reduced={reduced} otherModeHref={otherModeHref} onReport={report} />;
   }
@@ -141,6 +163,10 @@ export function RunFlow({
         onFinished={() => {
           setPlaying(false);
           setShowResult(true);
+        }}
+        onDayOver={() => {
+          setPlaying(false);
+          setDayOver(true);
         }}
       />
     );
@@ -174,6 +200,18 @@ export function RunFlow({
           {dict.run.backHome}
         </a>
       </p>
+    </div>
+  );
+}
+
+/** A request the page needs failed (a dropped connection, the server): say so, with a way to try again. */
+function LoadFailed({ text, dict, onRetry }: { text: string; dict: Dictionary; onRetry: () => void }) {
+  return (
+    <div className="max-w-xl space-y-3" role="alert" data-testid="load-failed">
+      <p className="text-red-300">{text}</p>
+      <button type="button" onClick={onRetry} className={primaryAction}>
+        {dict.errors.retry}
+      </button>
     </div>
   );
 }

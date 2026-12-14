@@ -64,7 +64,8 @@ test("the home shows today's state, opens each mode, and has the stats and the l
     await expect(hero).toHaveAttribute("data-look", "bard");
     await hero.click();
     await expect(hero).toHaveAttribute("data-look", "adventurer");
-    await expect(hero).toHaveAccessibleName("Personaje: Aventurero: Siguiente personaje");
+    // The arrows name the current look for screen readers; the adventurer itself is a pointer-only shortcut.
+    await expect(page.getByTestId("home-look-next")).toHaveAccessibleName("Siguiente personaje (Personaje: Aventurero)");
   });
 
   await test.step("choosing Hardcore lights the castle red and its button opens Hardcore", async () => {

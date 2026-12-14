@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import type { ResultMiss } from "@/lib/runs/result";
 
 export type ReportFn = (room: number, gameId: number) => Promise<void>;
@@ -59,7 +60,8 @@ export function ReportAnswer({
       data-game-id={miss.gameId}
       data-state={state}
     >
-      {state === "sent" ? label : `⚑ ${label}`}
+      {state !== "sent" && <span aria-hidden>⚑ </span>}
+      {label}
     </button>
   );
 }

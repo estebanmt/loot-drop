@@ -5,6 +5,7 @@ import type { Tier } from "@/lib/rarity/tiers";
 
 import { TIER_COLORS } from "./colors";
 import { GlowFilter, PixelSvg, Sprite, svgId, type Palette } from "./sprite";
+import { PIPS_EXTRA_HEIGHT, PipsSprite } from "./tier-pips";
 
 /**
  * The 7 slot items (10 × 10), coloured by tier: metal in the tier's colours, a gem that brightens from Epic up,
@@ -142,28 +143,34 @@ export function ItemSprite({ slot, tier, x = 0, y = 0, glowId, animated = true }
   );
 }
 
-/** An item icon on its own (inventory, result, reveal). `glow` adds the tier's halo. */
-export function ItemIcon({ slot, tier, glow = false, pixel = 3, label, animated = true, className }: {
+/**
+ * An item icon on its own (inventory, result, reveal). `glow` adds the tier's halo. `pips` adds the tier's pips under
+ * it (DECISIONS L8); the room for them is kept on empty and pending slots too, so a row of icons stays aligned.
+ */
+export function ItemIcon({ slot, tier, glow = false, pixel = 3, label, animated = true, pips = false, className }: {
   slot: Slot;
   tier: Tier | null;
   glow?: boolean;
   pixel?: number;
   label: string;
   animated?: boolean;
+  pips?: boolean;
   className?: string;
 }) {
   const glowId = svgId(useId(), "item-glow");
   const pad = glow ? 2 : 0;
+  const extra = pips ? PIPS_EXTRA_HEIGHT : 0;
   return (
     <PixelSvg
       width={ITEM_SIZE + pad * 2}
-      height={ITEM_SIZE + pad * 2}
+      height={ITEM_SIZE + pad * 2 + extra}
       pixel={pixel}
       label={label}
       className={className}
       defs={glow && tier ? <GlowFilter id={glowId} color={TIER_COLORS[tier].base} strength={tier === "legendary" ? 1.5 : 1} /> : undefined}
     >
       <ItemSprite slot={slot} tier={tier} x={pad} y={pad} glowId={glow && tier ? glowId : undefined} animated={animated} />
+      {pips && tier && <PipsSprite tier={tier} x={pad} y={pad + ITEM_SIZE + 1} />}
     </PixelSvg>
   );
 }

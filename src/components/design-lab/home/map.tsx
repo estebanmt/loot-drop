@@ -6,7 +6,7 @@ import { AdventurerSprite } from "@/components/scene/adventurer";
 import { TIER_COLORS } from "@/components/scene/colors";
 import { Sprite } from "@/components/scene/sprite";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 
 import { slotStates, type ModeDay } from "./samples";
 import { anim, animated, BLOOD, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, PlayButton, StatsButton, statusColor, styles, useHomeView, type HomeProps } from "./shared";

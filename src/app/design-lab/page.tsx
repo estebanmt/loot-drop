@@ -7,6 +7,7 @@ const LABS: { href: string; title: string; step?: number }[] = [
   { href: "/design-lab/boss", title: "Boss encounter (chosen: B, strike exchange)", step: 16 },
   { href: "/design-lab/result", title: "Result screen and character sheet (chosen: A, character sheet)", step: 18 },
   { href: "/design-lab/home", title: "Home screen and mode select", step: 20 },
+  { href: "/design-lab/tiers", title: "Tier marks: tiers shown by more than colour", step: 26 },
   { href: "/design-lab/adventurers", title: "Adventurer looks (characters to choose from; docs/ADVENTURER_LOOKS_BRIEF.md)" },
 ];
 

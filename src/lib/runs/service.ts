@@ -5,17 +5,15 @@ import { getDb } from "@/db";
 import type { Db } from "@/db/client";
 import { acceptedAnswers, answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
 import { datePlayable } from "@/lib/dev/date-override";
-import { itemName, slotForRoom } from "@/lib/items/names";
 import { fallbackAllowed } from "@/lib/puzzles/lock";
 import { settleDay } from "@/lib/puzzles/queries";
 import { tierForPopularity, type Tier } from "@/lib/rarity/tiers";
 import { bossOutcome } from "@/lib/scoring/boss";
 import { gsForTier } from "@/lib/scoring/gs";
-import type { Locale } from "@/lib/site";
 
 import { checkReport, chooseReveal, runResult, withAccepted, type ReportInput, type RevealPicks, type RunResult } from "./result";
 import { checkGuess, checkStart, currentRoom, expiredRooms, judgeGuess, RunRuleError } from "./rules";
-import { publicPuzzle, runView, type PublicPuzzle, type PuzzleRoomNames, type RunView, type StoredRoom } from "./views";
+import { answerView, publicPuzzle, runView, type AnswerView, type PublicPuzzle, type PuzzleRoomNames, type RunView, type StoredRoom } from "./views";
 
 /**
  * The server side of a run (PLAN.md step 8). Every rule is enforced here or in `rules.ts`; the browser only
@@ -194,9 +192,7 @@ export async function startRoom(runId: string, playerId: string, room: number): 
   });
 }
 
-export type AnswerResult =
-  | { valid: true; tier: Tier; gs: number; itemName: Record<Locale, string>; gameName: string; run: RunView }
-  | { valid: false; retryAllowed: boolean; timedOut: boolean; run: RunView };
+export type AnswerResult = AnswerView;
 
 /** Judges a guess (spec §7): order, attempts and the deadline with grace are all checked here; games may be reused (D33). */
 export async function submitAnswer(input: {
@@ -213,7 +209,7 @@ export async function submitAnswer(input: {
     const rooms = await settle(tx, run, nowMs);
     // A late answer is a timeout (the room may have just been expired by `settle`).
     if (rooms.find((r) => r.room === input.room)?.result === "timeout") {
-      return { valid: false, retryAllowed: false, timedOut: true, run: view(run, rooms) };
+      return answerView({ kind: "timeout" }, view(run, rooms));
     }
 
     // Independent lookups, pipelined on the transaction's connection.
@@ -275,18 +271,7 @@ export async function submitAnswer(input: {
 
     const rest = rooms.map((r) => (r.room === input.room ? updated : r));
     const after = view(run, await settle(tx, run, nowMs, rest));
-    if (tier) {
-      const slot = slotForRoom(input.room);
-      return {
-        valid: true,
-        tier,
-        gs: gsForTier(tier),
-        gameName: game.name,
-        itemName: { "es-CL": itemName(tier, slot, game.name, "es-CL"), en: itemName(tier, slot, game.name, "en") },
-        run: after,
-      };
-    }
-    return { valid: false, retryAllowed: outcome === "retry", timedOut: outcome === "timeout", run: after };
+    return answerView(tier ? { kind: "correct", tier, gs: gsForTier(tier), room: input.room, gameName: game.name } : { kind: outcome as "retry" | "wrong" | "timeout" }, after);
   });
 }
 

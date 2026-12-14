@@ -2,6 +2,8 @@
  * Chilean Spanish, the default language (D11). Plain strings only, so the dictionary can be passed to
  * client components; `{name}` placeholders are filled by `format()` in `./index.ts`.
  */
+import { ERROR_PAGE } from "./error-page";
+
 export const esCL = {
   meta: {
     description: "Trivia diaria de videojuegos: recorre 7 salas, abre cofres y derrota al jefe.",
@@ -123,6 +125,40 @@ export const esCL = {
     tiers: "Objetos obtenidos",
     empty: "Espacios vacíos",
     none: "Aún no hay partidas en este modo.",
+  },
+  errors: {
+    notFoundTitle: "Esta sala no existe",
+    notFoundBody: "La puerta está cerrada: el enlace está roto o la página ya no existe.",
+    notFoundArt: "Una puerta cerrada",
+    /** errorTitle, errorBody, errorArt, retry, home: the error pages' words (`error-page.ts`). */
+    ...ERROR_PAGE["es-CL"],
+    playMode: "Jugar {mode}",
+    playToday: "Jugar el puzzle de hoy",
+    unavailableTitle: "Puzzle no disponible",
+    badMode: "Ese modo no existe. Elige Normal o Hardcore.",
+    dateNotAllowed: "Solo se puede jugar el puzzle de hoy.",
+    dayOverTitle: "Este puzzle ya terminó",
+    dayOver: "Cambió el día y este puzzle se cerró. El de hoy ya te espera.",
+    loadFailed: "No se pudo cargar la partida.",
+    resultFailed: "No se pudo cargar el resultado.",
+    /** The room screen's banner while a request can't get through (step 26). */
+    offline: "Sin conexión. Reintentando…",
+    serverBusy: "El servidor no responde. Reintentando…",
+    rateLimited: "Demasiadas solicitudes. Reintentando en un momento…",
+    offlineHint: "El tiempo de la sala sigue corriendo.",
+    backOnline: "Conexión recuperada",
+  },
+  /** Words only screen readers hear (step 26). */
+  a11y: {
+    answerInput: "Tu respuesta: el nombre de un juego",
+    suggestions: "Sugerencias",
+    roomStarted: "Sala {room} de {total}. {prompt} {category}. Tienes {seconds} segundos.",
+    timeLeft: "Quedan {seconds} segundos",
+    found: "{item}: {tier}, más {gs} GS.",
+    boss: "{outcome}. GS {gs} de {requirement}.",
+    /** A tier's pips (DECISIONS L8): "Raro, 3 de 5". */
+    tierRank: "{tier}, {rank} de 5",
+    exit: "Salir al inicio",
   },
   dev: {
     label: "Dev",

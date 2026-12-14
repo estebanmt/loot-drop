@@ -1,14 +1,16 @@
 import type { NextRequest } from "next/server";
 
-import { badRequest, isUuid, playerResponse } from "@/lib/api/http";
+import { apiRoute, badRequest, playerJson, tooManyRequests } from "@/lib/api/http";
+import { failed, parseRunQuery } from "@/lib/api/validate";
+import { clientIp } from "@/lib/rate-limit/client-key";
+import { readLimiter } from "@/lib/rate-limit/limiters";
 import { getRunResult } from "@/lib/runs/service";
 
 // GET /api/runs/:runId/result?playerId= → the finished run's result: each room's guesses and its reveal (spec §8).
 // An unfinished run answers 409 run_not_finished: the reveal names valid answers.
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/runs/[runId]/result">) {
-  const { runId } = await ctx.params;
-  const playerId = request.nextUrl.searchParams.get("playerId");
-  if (!isUuid(runId)) return badRequest("runId must be a UUID");
-  if (!isUuid(playerId)) return badRequest("playerId must be a UUID");
-  return playerResponse(() => getRunResult(runId, playerId));
-}
+export const GET = apiRoute("GET /api/runs/:runId/result", async (request: NextRequest, ctx: RouteContext<"/api/runs/[runId]/result">) => {
+  const query = parseRunQuery((await ctx.params).runId, request.nextUrl.searchParams.get("playerId"));
+  if (failed(query)) return badRequest(query.error);
+  if (!readLimiter.hit(clientIp(request.headers))) return tooManyRequests();
+  return playerJson(await getRunResult(query.runId, query.playerId));
+});

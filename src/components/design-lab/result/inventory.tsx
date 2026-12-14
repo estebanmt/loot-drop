@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BossPortrait } from "@/components/scene/boss";
 import { bossFightPlan } from "@/components/scene/boss-fight";
 import { ItemIcon } from "@/components/scene/item-icon";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 import { slotLabel } from "@/lib/items/names";
 
 import {
@@ -121,7 +121,7 @@ export function InventoryLayout(props: LayoutProps) {
           <p>
             <AnswerLine room={room} dict={dict} />
           </p>
-          <RevealLists room={room} dict={dict} />
+          <RevealLists room={room} locale={locale} dict={dict} />
           <ReportButton room={room} dict={dict} />
         </>
       ) : (

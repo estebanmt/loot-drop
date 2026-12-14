@@ -5,7 +5,8 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
 import { BLOOD, GOLD } from "@/components/game/result-parts";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import { lootCount, type ModeDay } from "@/lib/plays/mode-day";
 import type { Locale } from "@/lib/site";
 

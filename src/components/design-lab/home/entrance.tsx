@@ -8,7 +8,7 @@ import { DOOR_ROWS, DOOR_SIZE } from "@/components/scene/door";
 import { TorchSprite } from "@/components/scene/room-background";
 import { Sprite, svgId, type Palette } from "@/components/scene/sprite";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 
 import type { ModeDay } from "./samples";
 import { anim, animated, ChangeLook, CountdownText, fitPixel, GOLD, HomeFooter, LangSwitch, PlayButton, StatsButton, statusColor, styles, useHomeActions, useHomeView, type HomeProps } from "./shared";

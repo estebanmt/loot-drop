@@ -2,7 +2,7 @@
 
 import { ItemIcon } from "@/components/scene/item-icon";
 import { SCENE } from "@/components/scene/room-background";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 import { slotLabel } from "@/lib/items/names";
 
 import {
@@ -141,7 +141,7 @@ function RoomCard({ room, props, at }: { room: ResultRoom; props: LayoutProps; a
       <p>
         <AnswerLine room={room} dict={dict} />
       </p>
-      <RevealLists room={room} dict={dict} />
+      <RevealLists room={room} locale={locale} dict={dict} />
       <ReportButton room={room} dict={dict} />
     </article>
   );

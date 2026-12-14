@@ -5,7 +5,10 @@ import type { RunResult } from "@/lib/runs/result";
 import type { RunView } from "@/lib/runs/views";
 import type { SearchResult } from "@/lib/search/search";
 
-/** Browser calls to the game API (PLAN.md step 8). Errors become `ApiError` with the server's code. */
+/**
+ * Browser calls to the game API (PLAN.md step 8). Errors become `ApiError` with the server's code; a request that got
+ * no answer at all (offline, a dropped connection) is status 0, code `network`.
+ */
 
 export class ApiError extends Error {
   constructor(
@@ -19,13 +22,20 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+      cache: "no-store",
+    });
+  } catch (error) {
+    // An aborted search stays an abort; anything else means the request never got an answer (offline, step 26).
+    if (signal?.aborted) throw error;
+    throw new ApiError(0, "network", error instanceof Error ? error.message : "Network error");
+  }
   const json = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
   if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "http_error", json?.error?.message ?? res.statusText);
   return json as T;

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useTransition } from "react";
 
-import { LOCALE_COOKIE } from "@/i18n";
+import { LOCALE_COOKIE } from "@/i18n/locale";
 import { LOCALES, type Locale } from "@/lib/site";
 
 export const LOCALE_LABELS: Record<Locale, string> = { "es-CL": "ES", en: "EN" };

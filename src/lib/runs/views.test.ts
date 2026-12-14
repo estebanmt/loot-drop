@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { GAME_CONFIG, modeConfig } from "@/config/game";
 
-import { publicPuzzle, runView, type StoredRoom } from "./views";
+import { answerView, publicPuzzle, runView, type StoredRoom } from "./views";
 
 const T0 = Date.UTC(2026, 11, 5, 12);
 const roomNames = [1, 2, 3, 4, 5, 6, 7].map((room) => ({ room, nameEsCl: `Sala ${room}`, nameEn: `Room ${room}` }));
@@ -73,5 +73,27 @@ describe("runView", () => {
 
   it("reports the boss outcome only when given (finished runs)", () => {
     assert.equal("boss" in view, false);
+  });
+});
+
+describe("answerView", () => {
+  const run = runView({ runId: "r", date: "2026-12-05", mode: "normal", rooms: [], gameNames: new Map(), roomNames });
+  it("a valid answer carries its loot", () => {
+    const view = answerView({ kind: "correct", tier: "rare", gs: 20, room: 3, gameName: "Okami" }, run);
+    assert.equal(view.valid, true);
+    assert.deepEqual(Object.keys(view).sort(), ["gameName", "gs", "itemName", "run", "tier", "valid"]);
+  });
+  it("a wrong answer, a retry or a late answer says only that: no game, tier or hint of the valid set", () => {
+    for (const kind of ["retry", "wrong", "timeout"] as const) {
+      const view = answerView({ kind }, run);
+      assert.deepEqual(Object.keys(view).sort(), ["retryAllowed", "run", "timedOut", "valid"], kind);
+      assert.equal(view.valid, false);
+      if (!view.valid) {
+        assert.equal(view.retryAllowed, kind === "retry");
+        assert.equal(view.timedOut, kind === "timeout");
+      }
+      const keys = keysOf(view);
+      for (const k of SECRET_KEYS) assert.equal(keys.has(k), false, `${k} leaked`);
+    }
   });
 });

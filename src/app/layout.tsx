@@ -6,6 +6,10 @@ import { LocaleSwitch } from "@/components/game/locale-switch";
 import { SiteChrome } from "@/components/game/site-chrome";
 import { SiteFooter } from "@/components/game/site-footer";
 import { dictionary } from "@/i18n";
+import { LocaleProvider } from "@/i18n/locale-context";
+import { cookies } from "next/headers";
+import { DEV_THROW_LAYOUT_COOKIE } from "@/lib/dev/dev-errors";
+import { devToolsEnabled } from "@/lib/dev/guard";
 import { getLocale } from "@/i18n/server";
 import { SITE_NAME, siteUrl } from "@/lib/site";
 
@@ -23,6 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
+  // Dev only: lets the browser tests see `global-error.tsx`, which shows only when this layout itself fails.
+  if (devToolsEnabled() && (await cookies()).get(DEV_THROW_LAYOUT_COOKIE)) throw new Error("dev: the root layout fails on request");
   const dict = dictionary(locale);
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable} ${pixelFont.variable} dark h-full antialiased`}>
@@ -35,7 +41,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <LocaleSwitch locale={locale} label={dict.common.language} />
           </header>
         </SiteChrome>
-        {children}
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
         <SiteChrome>
           <SiteFooter dict={dict} />
         </SiteChrome>

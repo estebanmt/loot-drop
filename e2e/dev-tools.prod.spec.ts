@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { DEV_THROW_LAYOUT_COOKIE } from "../src/lib/dev/dev-errors";
+
 /** Dev-only tools must not exist in a production build (D16, PLAN.md step 10). */
 
-const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/design-lab/chest", "/design-lab/boss", "/design-lab/result", "/design-lab/home", "/design-lab/adventurers", "/dev/catalogue", "/dev/categories", "/dev/puzzle"];
+const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/design-lab/chest", "/design-lab/boss", "/design-lab/result", "/design-lab/home", "/design-lab/adventurers", "/design-lab/tiers", "/dev/catalogue", "/dev/categories", "/dev/puzzle", "/dev/throw"];
 
 for (const path of DEV_PAGES) {
   test(`${path} is a 404 in production`, async ({ page }) => {
@@ -16,6 +18,13 @@ test("the dev reset endpoint is a 404 in production", async ({ request }) => {
     data: { playerId: "00000000-0000-4000-8000-000000000000", mode: "normal" },
   });
   expect(response.status()).toBe(404);
+});
+
+test("the dev cookie that fails the root layout does nothing in production", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: DEV_THROW_LAYOUT_COOKIE, value: "1", url: baseURL! }]);
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByTestId("home")).toBeVisible({ timeout: 30_000 });
 });
 
 test("the date override is refused in production", async ({ request }) => {

@@ -31,7 +31,7 @@ export function CharacterSheet({ r, locale, dict, reduced, wide }: { r: ResultMo
             className={`grid shrink-0 place-items-center rounded-sm border-2 bg-[#14101f] ${a.className} ${room.tier ? "" : "border-dashed"}`}
             style={{ ...a.style, borderColor: color, ["--tier" as string]: color }}
           >
-            <ItemIcon slot={s} tier={room.tier} glow={!!room.tier} pixel={wide ? 3 : 2} label={itemLabel(room, locale, dict)} />
+            <ItemIcon slot={s} tier={room.tier} glow={!!room.tier} pixel={wide ? 3 : 2} label={itemLabel(room, locale, dict)} pips />
           </span>
           <span className="text-[10px] leading-tight text-white/50">
             {slotLabel(s, locale)}

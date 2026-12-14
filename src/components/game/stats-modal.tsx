@@ -5,11 +5,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import styles from "@/components/home/home.module.css";
 import { modeEdge, Stepped } from "@/components/home/mode-picker";
 import { PixelLine } from "@/components/home/pixel-line";
+import { TierPips } from "@/components/scene/tier-pips";
 import { GAME_MODES, type GameMode } from "@/config/game";
 import type { Dictionary } from "@/i18n";
 import { tierLabel } from "@/lib/items/names";
 import { browserStore, loadStats, STORAGE_EVENT } from "@/lib/plays/storage";
-import { TIERS } from "@/lib/rarity/tiers";
+import { TIERS, type Tier } from "@/lib/rarity/tiers";
 import type { Locale } from "@/lib/site";
 import type { ModeStats } from "@/lib/stats/stats";
 
@@ -62,7 +63,7 @@ function Numbers({ s, dict }: { s: ModeStats; dict: Dictionary }) {
 }
 
 function Tiers({ s, locale, dict }: { s: ModeStats; locale: Locale; dict: Dictionary }) {
-  const rows = [...[...TIERS].reverse().map((t) => ({ key: t, label: tierLabel(t, locale), color: TIER_HEX[t], count: s.tierCounts[t] })), { key: "empty", label: dict.stats.empty, color: EMPTY_HEX, count: s.emptySlots }];
+  const rows = [...[...TIERS].reverse().map((t) => ({ key: t, tier: t as Tier | null, label: tierLabel(t, locale), color: TIER_HEX[t], count: s.tierCounts[t] })), { key: "empty", tier: null, label: dict.stats.empty, color: EMPTY_HEX, count: s.emptySlots }];
   const most = Math.max(1, ...rows.map((r) => r.count));
   return (
     <section>
@@ -70,8 +71,9 @@ function Tiers({ s, locale, dict }: { s: ModeStats; locale: Locale; dict: Dictio
       <ul className="space-y-1">
         {rows.map((r) => (
           <li key={r.key} className="grid grid-cols-[8.25rem_1fr_2.5rem] items-center gap-2 text-sm" data-testid={`stats-tier-${r.key}`}>
-            <span className="truncate font-semibold" style={{ color: r.color }}>
-              {r.label}
+            <span className="flex min-w-0 items-center gap-1.5 font-semibold" style={{ color: r.color }}>
+              {r.tier && <TierPips tier={r.tier} pixel={2} className="shrink-0" />}
+              <span className="truncate">{r.label}</span>
             </span>
             <span className="h-2 bg-white/[0.08]" aria-hidden>
               <span className="block h-full" style={{ width: `${(r.count / most) * 100}%`, background: r.color }} />

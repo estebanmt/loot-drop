@@ -225,7 +225,7 @@ export function HudInventory({
             className={`flex items-center gap-3 rounded-md px-2 py-1.5 ${r.room === current ? "bg-white/10 ring-1 ring-white/30" : ""} ${fx.className}`}
             style={fx.style}
           >
-            <ItemIcon slot={r.slot} tier={tier} pixel={3} label={label} animated={false} />
+            <ItemIcon slot={r.slot} tier={tier} pixel={3} label={label} animated={false} pips />
             <span className="min-w-0 leading-tight">
               <span className={`block text-sm font-medium ${tier || r.room === current ? "text-white" : "text-white/75"}`}>{slot}</span>
               <span
@@ -256,7 +256,7 @@ export function HudInventory({
             } ${fx.className}`}
             style={fx.style}
           >
-            <ItemIcon slot={r.slot} tier={tier} pixel={2} label={label} animated={false} />
+            <ItemIcon slot={r.slot} tier={tier} pixel={2} label={label} animated={false} pips />
           </li>
         );
       })}

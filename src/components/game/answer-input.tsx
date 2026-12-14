@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
-import { format, type Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
+import type { Dictionary } from "@/i18n";
 import { api } from "@/lib/plays/api";
 import { highlightParts } from "@/lib/search/highlight";
 import type { SearchResult } from "@/lib/search/search";
@@ -126,6 +127,8 @@ export function AnswerInput({
         readOnly={!enabled}
         aria-readonly={!enabled}
         placeholder={dict.run.placeholder}
+        aria-label={dict.a11y.answerInput}
+        aria-autocomplete="list"
         enterKeyHint="go"
         autoComplete="off"
         autoCorrect="off"
@@ -152,19 +155,24 @@ export function AnswerInput({
         <ul
           id={listId}
           role="listbox"
+          aria-label={dict.a11y.suggestions}
           className={`absolute z-20 w-full overflow-hidden rounded-md border border-white/15 bg-[#17131f] text-white shadow-xl ${drop === "up" ? "bottom-full mb-1 flex flex-col-reverse" : "top-full mt-1"}`}
         >
           {visible.map((game, i) => (
-            <li key={game.id} id={`${listId}-${game.id}`} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(game)}
-                onMouseEnter={() => setActive(i)}
-                data-testid="answer-option"
-                data-game-id={game.id}
-                className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === active ? "bg-white/10" : ""}`}
-              >
+            // The input keeps the focus (the combobox pattern): the arrows move `aria-activedescendant` and Enter picks;
+            // a tap or click picks directly. Options are not buttons, so nothing interactive sits inside an option.
+            <li
+              key={game.id}
+              id={`${listId}-${game.id}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(game)}
+              onMouseEnter={() => setActive(i)}
+              data-testid="answer-option"
+              data-game-id={game.id}
+              className={`flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm ${i === active ? "bg-white/10" : ""}`}
+            >
                 {game.coverUrl && (
                   // Plain thumbnails from IGDB's CDN; the art-style step decides how covers look.
                   // eslint-disable-next-line @next/next/no-img-element
@@ -188,8 +196,7 @@ export function AnswerInput({
                     {game.badge === "remake" ? dict.run.remake : dict.run.remaster}
                   </span>
                 )}
-                {game.year && <span className="text-xs text-white/50 tabular-nums">{game.year}</span>}
-              </button>
+                {game.year && <span className="text-xs text-white/60 tabular-nums">{game.year}</span>}
             </li>
           ))}
         </ul>

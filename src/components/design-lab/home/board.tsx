@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { outcomeText } from "@/components/game/result-parts";
 import { BossPortrait } from "@/components/scene/boss";
 import { GAME_MODES, type GameMode } from "@/config/game";
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 import { bossRequirement } from "@/lib/scoring/boss";
 
 import { anim, animated, CountdownText, GOLD, HomeFooter, LangSwitch, PlayButton, SlotRow, StatsButton, styles, useHomeView, type HomeProps } from "./shared";

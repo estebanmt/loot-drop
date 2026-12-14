@@ -1,19 +1,17 @@
 import type { NextRequest } from "next/server";
 
 import { GAME_CONFIG } from "@/config/game";
-import { badRequest, tooManyRequests } from "@/lib/api/http";
+import { apiRoute, badRequest, tooManyRequests } from "@/lib/api/http";
 import { clientIp } from "@/lib/rate-limit/client-key";
-import { createMemoryLimiter } from "@/lib/rate-limit/memory";
+import { searchLimiter } from "@/lib/rate-limit/limiters";
 import { parseSearch, searchGames, shapeResults } from "@/lib/search/search";
 
-const limiter = createMemoryLimiter(GAME_CONFIG.rateLimits.search);
-
 // GET /api/search?q=zelda&mode=normal → { results: [{ id, name, badge?, year?, coverUrl? }] }, at most 8.
-export async function GET(request: NextRequest) {
+export const GET = apiRoute("GET /api/search", async (request: NextRequest) => {
   const params = request.nextUrl.searchParams;
   const parsed = parseSearch(params.get("q"), params.get("mode"));
   if (!parsed.ok) return badRequest(parsed.error);
-  if (!limiter.hit(clientIp(request.headers))) return tooManyRequests();
+  if (!searchLimiter.hit(clientIp(request.headers))) return tooManyRequests();
   const results =
     "empty" in parsed
       ? []
@@ -26,4 +24,4 @@ export async function GET(request: NextRequest) {
     { results },
     { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
   );
-}
+});

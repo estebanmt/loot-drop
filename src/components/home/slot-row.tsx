@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 
 import { TIER_COLORS } from "@/components/scene/colors";
 import { ItemIcon } from "@/components/scene/item-icon";
+import { PIPS_EXTRA_HEIGHT } from "@/components/scene/tier-pips";
 import { GAME_CONFIG } from "@/config/game";
 import type { Dictionary } from "@/i18n";
 import { slotForRoom, slotLabel, tierLabel } from "@/lib/items/names";
@@ -22,6 +23,8 @@ import { statusText } from "./words";
 export function SlotRow({ day, locale, dict, pixel = 2, reduced, gap = 4, className = "", bright = false }: { day: ModeDay; locale: Locale; dict: Dictionary; pixel?: number; reduced: boolean; gap?: number; className?: string; bright?: boolean }) {
   const faint = bright ? "#7a7296" : "#3b3452";
   const size = 10 * pixel + 4;
+  // The tier's pips under each icon (DECISIONS L8) make the slot taller than wide.
+  const height = (10 + PIPS_EXTRA_HEIGHT) * pixel + 4;
   const pulse = { "--pulse": `${GAME_CONFIG.home.currentRoomPulseMs}ms` } as CSSProperties;
   return (
     <ol className={`flex ${className}`} style={{ gap }} aria-label={statusText(day, dict)} data-testid="home-slots">
@@ -37,7 +40,7 @@ export function SlotRow({ day, locale, dict, pixel = 2, reduced, gap = 4, classN
             style={{
               ...pulse,
               width: size,
-              height: size,
+              height,
               border: `1px ${st.kind === "pending" ? "dashed" : "solid"} ${border}`,
               background: tier ? `${TIER_COLORS[tier].dark}55` : bright ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.25)",
             }}
@@ -45,7 +48,7 @@ export function SlotRow({ day, locale, dict, pixel = 2, reduced, gap = 4, classN
             data-kind={st.kind}
             data-tier={tier ?? ""}
           >
-            <ItemIcon slot={slot} tier={tier} pixel={pixel} animated={!reduced} label={name} className={st.kind === "pending" ? (bright ? "opacity-75" : "opacity-40") : st.kind === "tier" && !tier ? (bright ? "opacity-90" : "opacity-60") : ""} />
+            <ItemIcon slot={slot} tier={tier} pixel={pixel} animated={!reduced} pips label={name} className={st.kind === "pending" ? (bright ? "opacity-75" : "opacity-40") : st.kind === "tier" && !tier ? (bright ? "opacity-90" : "opacity-60") : ""} />
           </li>
         );
       })}

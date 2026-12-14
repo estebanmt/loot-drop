@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { format } from "@/i18n";
+import { format } from "@/i18n/format";
 import { nextResetAt } from "@/lib/puzzles/day";
 
 const pad = (n: number) => String(n).padStart(2, "0");
