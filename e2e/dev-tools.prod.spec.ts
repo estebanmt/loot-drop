@@ -4,7 +4,7 @@ import { DEV_THROW_LAYOUT_COOKIE } from "../src/lib/dev/dev-errors";
 
 /** Dev-only tools must not exist in a production build (D16, PLAN.md step 10). */
 
-const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/design-lab/chest", "/design-lab/boss", "/design-lab/result", "/design-lab/home", "/design-lab/adventurers", "/design-lab/tiers", "/design-lab/picker", "/dev/catalogue", "/dev/categories", "/dev/puzzle", "/dev/throw"];
+const DEV_PAGES = ["/design-lab", "/design-lab/art-style", "/design-lab/room-layout", "/design-lab/chest", "/design-lab/boss", "/design-lab/result", "/design-lab/home", "/design-lab/adventurers", "/design-lab/tiers", "/design-lab/picker", "/design-lab/name-plate", "/dev/catalogue", "/dev/categories", "/dev/puzzle", "/dev/throw"];
 
 for (const path of DEV_PAGES) {
   test(`${path} is a 404 in production`, async ({ page }) => {

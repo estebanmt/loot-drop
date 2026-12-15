@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import { GOLD } from "@/components/game/result-parts";
 import { PLAIN_PALETTE } from "@/components/scene/adventurer-frames";
-import { CAMP_HERO_X, GROUND } from "@/components/scene/camp";
 import { lookPalette, REGULAR_LOOK, type Look } from "@/components/scene/looks";
 import { Sprite } from "@/components/scene/sprite";
 import { preloadLooks } from "@/components/scene/use-look";
@@ -13,16 +12,13 @@ import type { Dictionary } from "@/i18n";
 import { LOOK_IDS, type LookId } from "@/lib/character/looks";
 
 import { Stepped } from "./mode-picker";
-import { PixelLine } from "./pixel-line";
 
 /**
  * The character picker (PLAN.md step 28, DECISIONS L9: B, arrows and a roster sheet). The home's ◀ ▶ and the tap on
  * the adventurer still turn through the characters (L7); after each change the name shows on a plate over its head
- * for a moment. A button in the header (the chosen character's head; "Personaje" beside it on desktop) opens the
- * roster: every character's portrait, name and line, in a radio group. Choosing one changes it at once.
+ * for a moment (`name-plate.tsx`). A button in the header (the chosen character's head; "Personaje" beside it on
+ * desktop) opens the roster: every character's portrait, name and line, in a radio group. Choosing one changes it at once.
  */
-
-const PLATE_MS = 2500;
 
 /** The idle frame, still (no bob): whole (13 × 21) or the head and shoulders (13 × 10). */
 export function Portrait({ look, pixel, crop = "full" }: { look: Look; pixel: number; crop?: "full" | "head" }) {
@@ -32,37 +28,6 @@ export function Portrait({ look, pixel, crop = "full" }: { look: Look; pixel: nu
     <svg viewBox={`0 0 13 ${h}`} width={13 * pixel} height={h * pixel} shapeRendering="crispEdges" aria-hidden className="block" data-look={look.id}>
       <Sprite rows={look.frames.idle.rows} palette={palette} />
     </svg>
-  );
-}
-
-/**
- * The character's name on a dark plate over the adventurer's head for 2.5 s after each change made on this page
- * (`changes` counts them; 0 shows nothing). Pixel art inside the scene: Jersey 10 at the sign's size. Decorative:
- * the change is announced by the home's live region.
- */
-export function NamePlate({ p, name, changes, reduced }: { p: number; name: string; changes: number; reduced: boolean }) {
-  const [hidden, setHidden] = useState(0);
-  const visible = changes !== 0 && hidden !== changes;
-  useEffect(() => {
-    if (changes === 0) return;
-    const id = setTimeout(() => setHidden(changes), PLATE_MS);
-    return () => clearTimeout(id);
-  }, [changes]);
-  const k = Math.max(1, Math.floor(p / 3));
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute -translate-x-1/2"
-      style={{ left: (CAMP_HERO_X + 6.5) * p, top: (GROUND - 21 - 4) * p - 12 * k, opacity: visible ? 1 : 0, transition: reduced ? "none" : "opacity 200ms" }}
-      data-testid="home-look-name"
-      data-visible={visible}
-    >
-      <div style={{ background: "#1b1424", border: `${k}px solid #000`, padding: `${2 * k}px ${3 * k}px`, boxShadow: `0 0 0 ${k}px #eadbb4` }}>
-        <PixelLine size={k} style={{ color: "#f4e7c3" }}>
-          {name}
-        </PixelLine>
-      </div>
-    </div>
   );
 }
 

@@ -22,6 +22,9 @@ export const en: Dictionary = {
     nextPuzzle: "Next puzzle in {time}",
     normalHint: "30 s per room · broad categories · one retry",
     hardcoreHint: "15 s per room · two categories combined · no retries",
+    /** The short line on each mode's card, under its name. */
+    normalCard: "{seconds} s · one retry",
+    hardcoreCard: "{seconds} s · no retries",
     stats: "Stats",
     signNext: "New puzzle in",
     campLabel: "The adventurer camps near today's castle",

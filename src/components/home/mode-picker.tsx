@@ -13,11 +13,11 @@ import type { Locale } from "@/lib/site";
 import styles from "./home.module.css";
 import { PixelLine } from "./pixel-line";
 import { SlotRow } from "./slot-row";
-import { ctaText, hintText, statusText } from "./words";
+import { cardText, ctaText, hintText, statusText } from "./words";
 
 /**
  * The mode picker under the scene (DECISIONS L7): clean modern UI with stepped pixel corners. The tagline, two tabs
- * (each mode's name in Jersey 10 and today's state), then the chosen mode's panel: its one-line rules, "Botín de hoy
+ * (each mode's name in Jersey 10, its room time and retries, and today's state), then the chosen mode's panel: its one-line rules, "Botín de hoy
  * n/7" over the seven slots, and one button that opens the mode ("Entrar", "Continuar" or "Ver resultado").
  */
 
@@ -94,6 +94,9 @@ export function ModePicker({ modes, mode, onMode, wide, locale, dict, reduced, p
               <PixelLine size={wide ? 2 : 1} style={{ color: on ? edge : "#f4f4f5" }}>
                 {dict.common[m]}
               </PixelLine>
+              <span className={`-mt-0.5 font-semibold ${wide ? "text-xs" : "text-[11px]"} ${on ? "text-white/80" : "text-white/60"}`} data-testid={`home-card-${m}`}>
+                {cardText(m, dict)}
+              </span>
               <span className={`font-semibold text-balance ${wide ? "text-xs" : "text-[11px]"}`} style={{ color: statusColor(d) }} data-testid={`home-status-${m}`}>
                 {statusText(d, dict)}
               </span>

@@ -10,6 +10,7 @@ const LABS: { href: string; title: string; step?: number }[] = [
   { href: "/design-lab/tiers", title: "Tier marks: tiers shown by more than colour", step: 26 },
   { href: "/design-lab/adventurers", title: "Adventurer looks (characters to choose from; docs/ADVENTURER_LOOKS_BRIEF.md)" },
   { href: "/design-lab/picker", title: "Character picker: where it lives", step: 28 },
+  { href: "/design-lab/name-plate", title: "Character name plate: style and motion", step: 28 },
 ];
 
 /** Index of the design labs (spec §10.2), dev only. */

@@ -1,3 +1,4 @@
+import { modeConfig, type GameMode } from "@/config/game";
 import { format } from "@/i18n/format";
 import type { Dictionary } from "@/i18n";
 import type { ModeDay } from "@/lib/plays/mode-day";
@@ -19,3 +20,7 @@ export const ctaText = (day: ModeDay, dict: Dictionary) => (day.status === "fres
 
 /** A mode's one-line rules. */
 export const hintText = (mode: "normal" | "hardcore", dict: Dictionary) => (mode === "normal" ? dict.home.normalHint : dict.home.hardcoreHint);
+
+/** The short line on a mode's card: its room time and retries ("30 s · un reintento"). */
+export const cardText = (mode: GameMode, dict: Dictionary) =>
+  format(mode === "normal" ? dict.home.normalCard : dict.home.hardcoreCard, { seconds: modeConfig(mode).roomTimerSeconds });

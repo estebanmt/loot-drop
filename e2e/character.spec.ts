@@ -98,6 +98,18 @@ test.describe("the home's picker", () => {
     await page.getByTestId("home-look-next").click();
     await expect(hero(page)).toHaveAttribute("data-look", "ranger");
     await expect(page.getByTestId("home-look-name")).toHaveAttribute("data-visible", "true");
+    // The plate is the scroll (L10); a second change while it shows swaps the name without a new entrance.
+    const plate = page.getByTestId("home-look-name");
+    await expect(plate.locator("[data-plate]")).toHaveAttribute("data-plate", "scroll");
+    // The animated element is kept (not mounted again), so its entrance doesn't play twice.
+    await plate.locator("[data-plate]").evaluate((el) => el.parentElement!.setAttribute("data-mark", "first"));
+    await page.getByTestId("home-look-next").click();
+    await expect(hero(page)).toHaveAttribute("data-look", "pirate");
+    await expect(plate).toHaveAttribute("data-phase", "in");
+    await expect(plate).toContainText("Corsaria");
+    await expect(plate.locator('[data-mark="first"]')).toHaveCount(1);
+    await expect(plate).toHaveAttribute("data-phase", "hidden", { timeout: 5_000 });
+    await page.getByTestId("home-look-prev").click();
     await page.reload();
     await expect(hero(page)).toHaveAttribute("data-look", "ranger", { timeout: 60_000 });
   });

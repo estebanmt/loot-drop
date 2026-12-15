@@ -27,6 +27,9 @@ export const esCL = {
     nextPuzzle: "Próximo puzzle en {time}",
     normalHint: "30 s por sala · categorías amplias · un reintento",
     hardcoreHint: "15 s por sala · dos categorías combinadas · sin reintentos",
+    /** The short line on each mode's card, under its name. */
+    normalCard: "{seconds} s · un reintento",
+    hardcoreCard: "{seconds} s · sin reintentos",
     stats: "Estadísticas",
     /** The signpost (L7): "Puzzle #10", then this line, then the hourglass and the countdown. */
     signNext: "Nuevo puzzle en",

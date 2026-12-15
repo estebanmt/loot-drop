@@ -24,3 +24,31 @@
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .rise { animation: rise var(--dur) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at, 0ms) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/*
+ * The name plate over the adventurer (step 28, `name-plate.tsx`). --p is a scene pixel: the plate moves in whole
+ * scene pixels. In: it drops three pixels and bounces one (step-end: no in-between positions). Out: it fades while it
+ * rises two. The scroll appears and unrolls instead. Reduced motion: a short fade either way.
+ */
+.plateIn { animation: plate-drop var(--in) step-end both; }
+@keyframes plate-drop {
+  0% { opacity: 0.5; translate: 0 calc(-3 * var(--p)); }
+  18% { opacity: 1; translate: 0 calc(-2 * var(--p)); }
+  36% { translate: 0 calc(-1 * var(--p)); }
+  52% { translate: 0 0; }
+  70% { translate: 0 calc(-1 * var(--p)); }
+  86%, 100% { opacity: 1; translate: 0 0; }
+}
+.plateOut { animation: plate-rise var(--out) steps(2, jump-end) both, plate-fade var(--out) linear both; }
+@keyframes plate-rise { to { translate: 0 calc(-2 * var(--p)); } }
+@keyframes plate-fade { to { opacity: 0; } }
+.plateAppear { animation: fade 80ms linear both; }
+.plateFadeIn { animation: fade var(--fade) linear both; }
+.plateFadeOut { animation: plate-fade var(--fade) linear both; }
+.unrollPaper { animation: unroll-paper var(--in) steps(var(--n), jump-end) both; }
+/* The paper's clip runs a scene pixel inside each roll (the rolls are four wide), so no paper shows past them. */
+@keyframes unroll-paper { from { clip-path: inset(0 calc(var(--half) + var(--px)) 0 calc(var(--half) + var(--px))); } to { clip-path: inset(0 var(--px) 0 var(--px)); } }
+.unrollLeft { animation: unroll-left var(--in) steps(var(--n), jump-end) both; }
+@keyframes unroll-left { from { translate: var(--half) 0; } to { translate: 0 0; } }
+.unrollRight { animation: unroll-right var(--in) steps(var(--n), jump-end) both; }
+@keyframes unroll-right { from { translate: calc(-1 * var(--half)) 0; } to { translate: 0 0; } }

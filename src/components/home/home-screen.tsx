@@ -15,9 +15,10 @@ import type { LookId } from "@/lib/character/looks";
 import { LOCALES, type Locale } from "@/lib/site";
 import { useViewportBox } from "@/lib/viewport/use-viewport-box";
 
-import { NamePlate, RosterButton, RosterSheet } from "./character-picker";
+import { RosterButton, RosterSheet } from "./character-picker";
 import styles from "./home.module.css";
 import { ModePicker } from "./mode-picker";
+import { NamePlate, type PlateStyle } from "./name-plate";
 import { LookControls } from "./look-controls";
 import { HOME_SCENE } from "./scene-style";
 import { Signpost } from "./signpost";
@@ -137,9 +138,11 @@ export interface HomeScreenProps {
   roster?: boolean;
   /** Something under the scene (the picker lab's portrait strip). */
   belowScene?: (wide: boolean) => ReactNode;
+  /** The name plate's style: the game's is the scroll (L10); the name-plate lab compares the others. */
+  plate?: PlateStyle;
 }
 
-export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, lookId, onLook, onLookIntent, roster = true, belowScene }: HomeScreenProps) {
+export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, lookId, onLook, onLookIntent, roster = true, belowScene, plate }: HomeScreenProps) {
   const box = useViewportBox();
   const wide = box.width >= GAME_CONFIG.ui.wideLayoutFromPx;
   const [picked, setPicked] = useState<GameMode | null>(null);
@@ -192,7 +195,7 @@ export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, p
             {look && (
               <>
                 <LookControls p={p} lookId={lookId} dict={dict} onLook={(step) => choose(stepLook(lookId, step))} onIntent={onLookIntent} />
-                <NamePlate p={p} name={words.name} changes={changes} reduced={reduced} />
+                <NamePlate p={p} name={words.name} look={look} changes={changes} reduced={reduced} plate={plate} />
               </>
             )}
           </CampScene>
