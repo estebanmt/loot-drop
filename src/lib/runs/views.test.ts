@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { GAME_CONFIG, modeConfig } from "@/config/game";
+import { LOOK_IDS } from "@/lib/character/looks";
 
 import { answerView, publicPuzzle, runView, type StoredRoom } from "./views";
 
@@ -95,5 +96,15 @@ describe("answerView", () => {
       const keys = keysOf(view);
       for (const k of SECRET_KEYS) assert.equal(keys.has(k), false, `${k} leaked`);
     }
+  });
+});
+
+describe("the run's character (step 28)", () => {
+  const view = (look?: string | null) => runView({ runId: "r", date: "2026-12-05", mode: "normal", look, rooms: [], gameNames: new Map(), roomNames });
+  it("the view returns the run's look", () => {
+    for (const id of LOOK_IDS) assert.equal(view(id).look, id);
+  });
+  it("a run from before step 28, or with an id this code doesn't know, reads as the regular adventurer", () => {
+    for (const look of [undefined, null, "", "wizard"]) assert.equal(view(look).look, "adventurer");
   });
 });

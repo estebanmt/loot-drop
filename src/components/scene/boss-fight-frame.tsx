@@ -1,6 +1,6 @@
 "use client";
 
-import { useDevLook } from "@/lib/dev/dev-look";
+import { useRunCharacter } from "@/lib/character/run-character";
 import type { Look } from "./looks";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -239,7 +239,7 @@ function HealthBar({ x, y, width, left, health, opacity }: { x: number; y: numbe
 /** The fight playing in real time from when it mounts (requestAnimationFrame), until `plan.total`. */
 export function BossFightLayer({ plan, design, loadout, uid }: { plan: BossFightPlan; design: BossDesignId; loadout: Loadout; uid: string }) {
   const [t, setT] = useState(0);
-  const character = useDevLook();
+  const character = useRunCharacter();
   useEffect(() => {
     const start = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
@@ -251,7 +251,7 @@ export function BossFightLayer({ plan, design, loadout, uid }: { plan: BossFight
   }, [plan]);
   const { svg, shake } = bossFightFrame({ plan, t, design, loadout, uid, character });
   return (
-    <g transform={shake ? `translate(${shake.dx} ${shake.dy})` : undefined} data-testid="boss-fight" data-won={plan.won} data-ms={plan.total} data-boss={design}>
+    <g transform={shake ? `translate(${shake.dx} ${shake.dy})` : undefined} data-testid="boss-fight" data-won={plan.won} data-ms={plan.total} data-boss={design} data-look={character.id}>
       {svg}
     </g>
   );

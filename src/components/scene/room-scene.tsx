@@ -1,6 +1,6 @@
 "use client";
 
-import { useDevLook } from "@/lib/dev/dev-look";
+import { useRunCharacter } from "@/lib/character/run-character";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { Slot } from "@/lib/items/names";
@@ -129,7 +129,7 @@ export function RoomScene({
   label?: string;
 }) {
   const [box, size] = useBoxSize();
-  const look = useDevLook();
+  const look = useRunCharacter();
   const uid = svgId(useId(), "room");
   const room = { width: size.width, height: Math.max(0, size.height - reserveBottom) };
   const scale = pixelScale(room, SCENE, fit, min);
@@ -154,6 +154,7 @@ export function RoomScene({
     <div
       ref={box}
       data-scale={scale}
+      data-look={look.id}
       className={`${position} min-h-0 overflow-hidden bg-[#211b30] ${className}`}
       {...(label ? { role: "img", "aria-label": label } : {})}
     >

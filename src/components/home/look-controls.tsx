@@ -1,15 +1,15 @@
 "use client";
 
 import { CAMP_HERO_X, GROUND } from "@/components/scene/camp";
-import type { Look } from "@/components/scene/looks";
 import { Sprite } from "@/components/scene/sprite";
 import { GAME_CONFIG } from "@/config/game";
 import { format } from "@/i18n/format";
 import type { Dictionary } from "@/i18n";
+import type { LookId } from "@/lib/character/looks";
 
 /**
- * ◀ ▶ by the adventurer, and the adventurer itself: each turns to another look (DECISIONS L7, ahead of step 28's
- * picker). Pixel art inside the scene, at the scene's pixel size; every target is at least 44 px.
+ * ◀ ▶ by the adventurer, and the adventurer itself: each turns to another character (DECISIONS L7; step 28 keeps
+ * the choice). Pixel art inside the scene, at the scene's pixel size; every target is at least 44 px.
  */
 
 /** Arrows by the adventurer at torso height, a pixel clear of the sprite (13 × 21). */
@@ -40,16 +40,16 @@ const ARROW_PALETTE = { c: "#eadbb4", k: "#120a06" };
 export interface LookControlsProps {
   /** CSS pixels per scene pixel. */
   p: number;
-  look: Look;
+  lookId: LookId;
   dict: Dictionary;
   onLook: (step: 1 | -1) => void;
   /** A pointer or focus reached the controls: a good moment to start loading the looks' art. */
   onIntent?: () => void;
 }
 
-export function LookControls({ p, look, dict, onLook, onIntent }: LookControlsProps) {
+export function LookControls({ p, lookId, dict, onLook, onIntent }: LookControlsProps) {
   const t = dict.home;
-  const character = format(t.character, { name: look.name });
+  const character = format(t.character, { name: dict.character.looks[lookId].name });
   const heroPad = Math.max(0, Math.ceil((TAP - HERO_W * p) / 2));
   const intent = onIntent && { onPointerEnter: onIntent, onFocus: onIntent, onTouchStart: onIntent };
   const arrow = (x: number, rows: readonly string[], step: 1 | -1, label: string, testid: string) => {
@@ -86,7 +86,7 @@ export function LookControls({ p, look, dict, onLook, onIntent }: LookControlsPr
         className="absolute cursor-pointer"
         style={{ left: CAMP_HERO_X * p - heroPad, top: (GROUND - HERO_H) * p, width: HERO_W * p + 2 * heroPad, height: HERO_H * p }}
         data-testid="home-change-look"
-        data-look={look.id}
+        data-look={lookId}
       />
       {arrow(ARROW_LEFT_X - 1, ARROW_LEFT, -1, t.prevLook, "home-look-prev")}
       {arrow(ARROW_RIGHT_X - 1, ARROW_RIGHT, 1, t.nextLook, "home-look-next")}

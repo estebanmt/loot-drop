@@ -10,6 +10,7 @@ import { BOSS_DESIGNS } from "@/components/scene/bosses";
 import type { Look } from "@/components/scene/looks";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { dictionary, format, type Dictionary } from "@/i18n";
+import type { LookId } from "@/lib/character/looks";
 import type { ModeDay } from "@/lib/plays/mode-day";
 import { IGDB_CREDIT, LOCALES, type Locale } from "@/lib/site";
 import { useViewportBox } from "@/lib/viewport/use-viewport-box";
@@ -43,10 +44,12 @@ export interface HomeActions {
   stats: () => void;
   /** The next look (or the previous one, `-1`): step 28's picker. */
   changeLook: (step?: 1 | -1) => void;
+  /** H (the game's home) chooses a character directly: its arrows and the roster. */
+  setLook: (id: LookId) => void;
   setLocale: (locale: Locale) => void;
 }
 
-const Actions = createContext<HomeActions>({ play: () => {}, stats: () => {}, changeLook: () => {}, setLocale: () => {} });
+const Actions = createContext<HomeActions>({ play: () => {}, stats: () => {}, changeLook: () => {}, setLook: () => {}, setLocale: () => {} });
 export const HomeActionsProvider = Actions.Provider;
 export const useHomeActions = () => useContext(Actions);
 

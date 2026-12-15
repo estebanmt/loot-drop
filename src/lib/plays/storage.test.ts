@@ -9,6 +9,7 @@ const run = (date: string, gs: number, won: boolean): RunView => ({
   runId: "11111111-1111-4111-8111-111111111111",
   date,
   mode: "normal",
+  look: "rogue",
   puzzleNumber: 5,
   currentRoom: null,
   totalGs: gs,
@@ -47,6 +48,17 @@ describe("run cache", () => {
     saveCachedRun(store, null, "2027-01-05", "normal");
     assert.equal(loadCachedRun(store, "2027-01-05", "normal"), null);
   });
+  it("keeps the run's character; a run cached before step 28 (or with an unknown one) reads as the regular adventurer", () => {
+    const store = memoryStore();
+    saveCachedRun(store, run("2027-01-05", 270, true), "2027-01-05", "normal");
+    assert.equal(loadCachedRun(store, "2027-01-05", "normal")?.look, "rogue");
+    const old: Partial<RunView> = run("2027-01-05", 270, true);
+    delete old.look;
+    store.setItem("loot-drop:run:2027-01-05:normal", JSON.stringify(old));
+    assert.equal(loadCachedRun(store, "2027-01-05", "normal")?.look, "adventurer");
+    store.setItem("loot-drop:run:2027-01-05:normal", JSON.stringify({ ...old, look: "wizard" }));
+    assert.equal(loadCachedRun(store, "2027-01-05", "normal")?.look, "adventurer");
+  });
   it("ignores corrupted data", () => {
     const store = memoryStore();
     store.setItem("loot-drop:run:2027-01-05:normal", "{oops");
@@ -62,6 +74,7 @@ describe("history", () => {
     const again = recordResult(store, run("2027-01-05", 270, true));
     assert.deepEqual(again.map((h) => h.date), ["2027-01-04", "2027-01-05"]);
     assert.deepEqual(again[1].rooms, ["rare", "rare", null, "rare", "rare", "rare", "rare"]);
+    assert.equal(again[1].look, "rogue");
     assert.equal(again[1].won, true);
     forgetRun(store, "2027-01-05", "normal");
     assert.deepEqual(loadHistory(store, "normal").map((h) => h.date), ["2027-01-04"]);

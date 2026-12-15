@@ -1,3 +1,4 @@
+import { toLookId, type LookId } from "@/lib/character/looks";
 import { GAME_CONFIG, modeConfig, type GameMode } from "@/config/game";
 import { itemName, slotForRoom, type Slot } from "@/lib/items/names";
 import { puzzleNumber } from "@/lib/puzzles/day";
@@ -60,6 +61,8 @@ export interface RunView {
   runId: string;
   date: string;
   mode: GameMode;
+  /** The character the run is played with (step 28); fixed once room 1 starts. */
+  look: LookId;
   puzzleNumber: number;
   /** The room being played, or null when the run is over. */
   currentRoom: number | null;
@@ -107,6 +110,8 @@ export function runView(input: {
   runId: string;
   date: string;
   mode: GameMode;
+  /** `runs.look` as stored: an id this code doesn't know (or none) is the regular adventurer. */
+  look?: string | null;
   rooms: readonly StoredRoom[];
   gameNames: ReadonlyMap<number, string>;
   /** Category names of the puzzle's rooms; only started rooms' names are put in the view. */
@@ -157,6 +162,7 @@ export function runView(input: {
     runId: input.runId,
     date: input.date,
     mode,
+    look: toLookId(input.look),
     puzzleNumber: puzzleNumber(input.date),
     currentRoom: current,
     totalGs: views.reduce((sum, r) => sum + r.gs, 0),

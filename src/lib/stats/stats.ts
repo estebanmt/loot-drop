@@ -1,4 +1,5 @@
 import { GAME_CONFIG, type GameMode } from "@/config/game";
+import type { LookId } from "@/lib/character/looks";
 import { addDays } from "@/lib/puzzles/day";
 import { TIERS, type Tier } from "@/lib/rarity/tiers";
 
@@ -10,6 +11,8 @@ export interface HistoryEntry {
   won: boolean;
   /** The 7 rooms' tiers, null for empty slots. */
   rooms: (Tier | null)[];
+  /** The character the run was played with (step 28; entries from before it have none: the regular adventurer). */
+  look?: LookId;
 }
 
 export interface ModeStats {

@@ -208,3 +208,11 @@ describe("withAccepted", () => {
     assert.equal(reveal.common[1].tier, "common");
   });
 });
+
+describe("the result's character (step 28)", () => {
+  const result = (look?: string | null) => runResult({ runId: "r", date: "2026-12-09", mode: "normal", look, rooms: ROOMS, guesses: GUESSES, reveals, names: NAMES, reported: new Set() });
+  it("the result returns the run's look; an unknown or missing one is the regular adventurer", () => {
+    assert.equal(result("pirate").look, "pirate");
+    for (const look of [undefined, null, "wizard"]) assert.equal(result(look).look, "adventurer");
+  });
+});

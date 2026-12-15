@@ -1,19 +1,21 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
 import { SiteFooter } from "@/components/game/site-footer";
 import { LOCALE_LABELS } from "@/components/game/locale-switch";
 import { CAMP, CampScene } from "@/components/scene/camp";
 import { LogoSprite } from "@/components/scene/logo";
-import type { Look } from "@/components/scene/looks";
+import { stepLook, type Look } from "@/components/scene/looks";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { format } from "@/i18n/format";
 import type { Dictionary } from "@/i18n";
 import { firstOpenMode, flagOf, type ModeDay } from "@/lib/plays/mode-day";
+import type { LookId } from "@/lib/character/looks";
 import { LOCALES, type Locale } from "@/lib/site";
 import { useViewportBox } from "@/lib/viewport/use-viewport-box";
 
+import { NamePlate, RosterButton, RosterSheet } from "./character-picker";
 import styles from "./home.module.css";
 import { ModePicker } from "./mode-picker";
 import { LookControls } from "./look-controls";
@@ -117,8 +119,9 @@ export interface HomeScreenProps {
   locale: Locale;
   dict: Dictionary;
   reduced: boolean;
-  /** The adventurer to draw (the regular one; the dev option's look; step 28's choice). */
-  look: Look;
+  /** The player's character (step 28), and its art: null while it loads (the camp shows without the adventurer). */
+  lookId: LookId;
+  look: Look | null;
   /** Each mode's play route, and an optional hook on the button's click (the lab cancels it). */
   playHref: (mode: GameMode) => string;
   onPlay?: (mode: GameMode, event: MouseEvent<HTMLAnchorElement>) => void;
@@ -126,18 +129,31 @@ export interface HomeScreenProps {
   onStats: (mode: GameMode) => void;
   onLocale: (locale: Locale) => void;
   localePending?: boolean;
-  /** Turns to the next (1) or previous (-1) look: the arrows by the adventurer, and tapping it. */
-  onLook: (step: 1 | -1) => void;
+  /** Chooses a character: the arrows by the adventurer, tapping it, or the roster. */
+  onLook: (id: LookId) => void;
   /** A pointer or focus reached the look controls (the home starts loading the looks' art). */
   onLookIntent?: () => void;
+  /** The roster button and sheet (step 28's choice, L9); the picker lab turns it off for its other options. */
+  roster?: boolean;
+  /** Something under the scene (the picker lab's portrait strip). */
+  belowScene?: (wide: boolean) => ReactNode;
 }
 
-export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, onLook, onLookIntent }: HomeScreenProps) {
+export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, playHref, onPlay, onStats, onLocale, localePending = false, lookId, onLook, onLookIntent, roster = true, belowScene }: HomeScreenProps) {
   const box = useViewportBox();
   const wide = box.width >= GAME_CONFIG.ui.wideLayoutFromPx;
   const [picked, setPicked] = useState<GameMode | null>(null);
   const mode = picked ?? firstOpenMode(modes);
   const hard = mode === "hardcore";
+  const [sheet, setSheet] = useState(false);
+  // Changes made on this page: each shows the name plate and is announced (a first visit, or a reload, says nothing).
+  const [changes, setChanges] = useState(0);
+  const choose = (id: LookId) => {
+    if (id === lookId) return;
+    onLook(id);
+    setChanges((n) => n + 1);
+  };
+  const words = dict.character.looks[lookId];
   const fit = wide ? H.scenePixel.wide : H.scenePixel.phone;
   const p = fitPixel(CAMP.width, CAMP.height, box.width - fit.reserveWidthPx, box.height - fit.reserveHeightPx, fit.min, fit.max);
   const sceneWidth = CAMP.width * p;
@@ -152,6 +168,7 @@ export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, p
     <div ref={rootRef} className="flex min-h-full flex-1 flex-col px-3 pt-2 pb-3 text-white" style={{ background: HOME_PAGE_BG }} data-testid="home" data-wide={wide} data-pixel={p}>
       <div className={wide ? "my-auto" : "contents"}>
         <header className="mb-2 flex items-center justify-end gap-2" style={column}>
+          {roster && <RosterButton look={look} dict={dict} wide={wide} onOpen={() => setSheet(true)} />}
           <button
             type="button"
             onClick={() => onStats(mode)}
@@ -172,14 +189,24 @@ export function HomeScreen({ puzzleNumber, modes, locale, dict, reduced, look, p
               <LogoSprite pixel={p} />
             </h1>
             <Signpost p={p} puzzle={format(dict.home.puzzleNumber, { number: puzzleNumber })} next={dict.home.signNext} />
-            <LookControls p={p} look={look} dict={dict} onLook={onLook} onIntent={onLookIntent} />
+            {look && (
+              <>
+                <LookControls p={p} lookId={lookId} dict={dict} onLook={(step) => choose(stepLook(lookId, step))} onIntent={onLookIntent} />
+                <NamePlate p={p} name={words.name} changes={changes} reduced={reduced} />
+              </>
+            )}
           </CampScene>
         </div>
+        {belowScene && <div style={column}>{belowScene(wide)}</div>}
         <div className={`${wide ? "mt-4" : "mt-2"} ${pickerIn.className}`} style={{ ...pickerIn.style, ...column }}>
           <ModePicker modes={modes} mode={mode} onMode={setPicked} wide={wide} locale={locale} dict={dict} reduced={reduced} playHref={playHref} onPlay={onPlay} />
         </div>
       </div>
       <SiteFooter dict={dict} className={`${wide ? "" : "mt-auto "}pt-4 text-xs text-white/60`} />
+      {roster && <RosterSheet open={sheet} onClose={() => setSheet(false)} value={lookId} onChoose={choose} dict={dict} wide={wide} />}
+      <p className="sr-only" aria-live="polite" data-testid="home-look-announce">
+        {changes > 0 ? format(dict.character.describe, { name: words.name, line: words.line }) : ""}
+      </p>
     </div>
   );
 }

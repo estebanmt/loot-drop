@@ -1,6 +1,7 @@
 "use client";
 
 import { HomeScreen } from "@/components/home/home-screen";
+import { toLookId } from "@/lib/character/looks";
 
 import { useHomeActions, useHomeView, type HomeProps } from "./shared";
 
@@ -13,7 +14,7 @@ import { useHomeActions, useHomeView, type HomeProps } from "./shared";
 export function CampMixHome(props: HomeProps) {
   const { s, locale, reduced, look } = props;
   const v = useHomeView(props);
-  const { play, stats, setLocale, changeLook } = useHomeActions();
+  const { play, stats, setLocale, setLook } = useHomeActions();
   return (
     <HomeScreen
       puzzleNumber={s.puzzleNumber}
@@ -21,6 +22,7 @@ export function CampMixHome(props: HomeProps) {
       locale={locale}
       dict={v.dict}
       reduced={reduced}
+      lookId={toLookId(look.id)}
       look={look}
       playHref={(mode) => `/play/${mode}`}
       onPlay={(mode, e) => {
@@ -29,7 +31,7 @@ export function CampMixHome(props: HomeProps) {
       }}
       onStats={() => stats()}
       onLocale={setLocale}
-      onLook={changeLook}
+      onLook={setLook}
     />
   );
 }

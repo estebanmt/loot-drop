@@ -2,6 +2,8 @@
  * Chilean Spanish, the default language (D11). Plain strings only, so the dictionary can be passed to
  * client components; `{name}` placeholders are filled by `format()` in `./index.ts`.
  */
+import type { LookId } from "@/lib/character/looks";
+
 import { ERROR_PAGE } from "./error-page";
 
 export const esCL = {
@@ -42,7 +44,7 @@ export const esCL = {
     seeResult: "Ver resultado",
     /** The play button: "Entrar: Normal". */
     ctaMode: "{cta}: {mode}",
-    /** The look arrows by the adventurer, and the adventurer itself (step 28 names the looks in English too). */
+    /** The look arrows by the adventurer, and the adventurer itself (`{name}` from `character.looks`). */
     character: "Personaje: {name}",
     prevLook: "Personaje anterior",
     nextLook: "Siguiente personaje",
@@ -176,8 +178,29 @@ export const esCL = {
     forceBossWin: "Victoria",
     forceBossLoss: "Derrota",
     look: "Personaje",
-    lookRegular: "Aventurero normal",
-    lookHint: "Dibuja otro aspecto del aventurero (PLAN.md paso 28). Solo cambia el arte.",
+    lookRegular: "El del jugador",
+    lookHint: "Dibuja otro personaje en vez del elegido (solo el arte; la partida guarda el del jugador).",
+  },
+  /** The character picker (step 28): the home's header button, the roster sheet, each character's name and line. */
+  character: {
+    open: "Personaje",
+    title: "Elige tu personaje",
+    done: "Listo",
+    group: "Personajes",
+    /** A character's accessible name, and what's announced when it changes. */
+    describe: "{name}. {line}",
+    looks: {
+      adventurer: { name: "Aventurero", line: "El de siempre: espada, escudo y olfato para el botín." },
+      rogue: { name: "Pícara", line: "Capucha arriba y pasos que nadie oye." },
+      dwarf: { name: "Enano", line: "Barba trenzada, gorro de cuero y cero miedo." },
+      adventuress: { name: "Aventurera", line: "Coleta al viento y el mapa en la cabeza." },
+      automaton: { name: "Autómata", line: "Engranajes de bronce y un núcleo que nunca se apaga." },
+      monk: { name: "Monje", line: "Descalzo, sereno y más rápido de lo que parece." },
+      knight: { name: "Escudera", line: "Todavía no es caballero, pero el tabardo ya le queda." },
+      ranger: { name: "Explorador", line: "Sombrero de ala ancha y botas para cualquier camino." },
+      pirate: { name: "Corsaria", line: "Pañuelo, rayas y un aro de oro de la suerte." },
+      bard: { name: "Juglar", line: "Boina con pluma y una canción para cada jefe." },
+    } satisfies Record<LookId, { name: string; line: string }>,
   },
 };
 

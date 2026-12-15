@@ -12,6 +12,7 @@ import type { ExtraLookId, Look } from "./looks";
 
 /**
  * The other looks' art, read from `docs/adventurers/<id>.json` (the source of truth, checked by
- * `scripts/adventurer-art/validate.ts`). Imported on demand only (`useDevLook`), so it stays out of the game's bundle.
+ * `scripts/adventurer-art/validate.ts`), all at once: for the tests, the scripts and the design labs. The game loads
+ * them one at a time through `look-loaders.ts`.
  */
 export const LOOK_DATA = { rogue, dwarf, adventuress, automaton, monk, knight, ranger, pirate, bard } as unknown as Record<ExtraLookId, Look>;

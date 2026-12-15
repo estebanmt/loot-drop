@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { StatsModal } from "@/components/game/stats-modal";
 import { EXTRA_LOOKS, REGULAR_LOOK, stepLook } from "@/components/scene/looks";
-import { useLook } from "@/components/scene/use-look";
+import { useLookOrRegular } from "@/components/scene/use-look";
 import type { GameMode } from "@/config/game";
 import { dictionary } from "@/i18n";
 import { LOCALES, type Locale } from "@/lib/site";
@@ -44,11 +44,11 @@ type Overlay = { kind: "stats" } | { kind: "play"; mode: GameMode } | null;
  * game's stats modal (this browser's history), "change" cycles the adventurer looks, the language switch changes the
  * lab's language.
  */
-function HomeStage({ children, locale, setLocale, cycleLook, fixed = false }: { children: ReactNode; locale: Locale; setLocale: (l: Locale) => void; cycleLook: (step?: 1 | -1) => void; fixed?: boolean }) {
+function HomeStage({ children, locale, setLocale, cycleLook, setLook, fixed = false }: { children: ReactNode; locale: Locale; setLocale: (l: Locale) => void; cycleLook: (step?: 1 | -1) => void; setLook: (id: LookId) => void; fixed?: boolean }) {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const actions: HomeActions = useMemo(
-    () => ({ play: (mode) => setOverlay({ kind: "play", mode }), stats: () => setOverlay({ kind: "stats" }), changeLook: cycleLook, setLocale }),
-    [cycleLook, setLocale],
+    () => ({ play: (mode) => setOverlay({ kind: "play", mode }), stats: () => setOverlay({ kind: "stats" }), changeLook: cycleLook, setLook, setLocale }),
+    [cycleLook, setLook, setLocale],
   );
   useEffect(() => {
     if (overlay?.kind !== "play") return;
@@ -86,7 +86,7 @@ export function HomeLab({ live }: { live: LiveOptions | null }) {
   const [phoneId, setPhoneId] = useState(PHONES[0].id);
   const [replay, setReplay] = useState(0);
   const s = useMemo(() => homeSample(sampleId), [sampleId]);
-  const look = useLook(lookId);
+  const look = useLookOrRegular(lookId);
   const phone = PHONES.find((p) => p.id === phoneId) ?? PHONES[0];
   const cycleLook = useMemo(() => (step: 1 | -1 = 1) => setLookId((id) => stepLook(id, step)), []);
 
@@ -94,7 +94,7 @@ export function HomeLab({ live }: { live: LiveOptions | null }) {
     const home = HOMES.find((h) => h.id === live.home)!;
     return (
       <div className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-[#0b0814]" data-testid="home-live">
-        <HomeStage locale={locale} setLocale={setLocale} cycleLook={cycleLook} fixed>
+        <HomeStage locale={locale} setLocale={setLocale} cycleLook={cycleLook} setLook={setLookId} fixed>
           <home.Component s={s} locale={locale} reduced={reduced} look={look} />
         </HomeStage>
         <Link href="?" className="fixed right-2 bottom-2 z-50 rounded bg-black/70 px-2 py-0.5 text-[10px] text-white/80">
@@ -155,7 +155,7 @@ export function HomeLab({ live }: { live: LiveOptions | null }) {
       <div className={device === "desktop" ? "space-y-10" : "flex flex-wrap gap-8"}>
         {HOMES.map(({ id, letter, title, Component, summary, good, bad }) => {
           const home = (
-            <HomeStage locale={locale} setLocale={setLocale} cycleLook={cycleLook}>
+            <HomeStage locale={locale} setLocale={setLocale} cycleLook={cycleLook} setLook={setLookId}>
               <div className="h-full overflow-x-hidden overflow-y-auto overscroll-contain" data-testid={`home-${id}-scroller`}>
                 <Component key={key} s={s} locale={locale} reduced={reduced} look={look} />
               </div>

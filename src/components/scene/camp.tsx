@@ -114,7 +114,8 @@ export interface CampSceneProps {
   hardcore: boolean;
   flag?: CastleFlag;
   reduced: boolean;
-  look: Look;
+  /** The adventurer; null while the player's character loads (the camp shows without it, then it fades in). */
+  look: Look | null;
   /** A journal by the bedroll (home G's stats). */
   book?: boolean;
   label: string;
@@ -219,7 +220,11 @@ export function CampSceneSvg({ uid, pixel, hardcore, flag = "banner", reduced, l
           </g>
         )}
 
-        <AdventurerSprite pose="idle" x={CAMP_HERO_X} y={GROUND - 21} animated={!reduced} look={look} />
+        {look && (
+          <g className={reduced ? undefined : "reveal-fade-in"}>
+            <AdventurerSprite pose="idle" x={CAMP_HERO_X} y={GROUND - 21} animated={!reduced} look={look} />
+          </g>
+        )}
       </svg>
   );
 }

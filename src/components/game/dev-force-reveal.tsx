@@ -1,8 +1,8 @@
 "use client";
 
-import { EXTRA_LOOKS, type ExtraLookId } from "@/components/scene/looks";
 import { FORCED_REVEALS, type ForcedReveal } from "@/components/scene/sequence";
 import type { Dictionary } from "@/i18n";
+import { LOOK_IDS, type LookId } from "@/lib/character/looks";
 import { setDevLook, useDevLookId } from "@/lib/dev/dev-look";
 import { FORCED_BOSS, setForcedBoss, setForcedReveal, useForcedBoss, useForcedReveal, type ForcedBoss } from "@/lib/dev/forced-reveal";
 import { tierLabel } from "@/lib/items/names";
@@ -48,12 +48,12 @@ export function DevForceReveal({ dict, locale, compact = false }: { dict: Dictio
       </label>
       <label className={row} title={dict.dev.lookHint}>
         <span className={compact ? "sr-only" : undefined}>{dict.dev.look}</span>
-        <select value={lookId ?? ""} onChange={(e) => setDevLook((e.target.value || null) as ExtraLookId | null)} className={select} data-testid="dev-look">
+        <select value={lookId ?? ""} onChange={(e) => setDevLook((e.target.value || null) as LookId | null)} className={select} data-testid="dev-look">
           <option value="">{compact ? `${dict.dev.look}: ${dict.dev.lookRegular}` : dict.dev.lookRegular}</option>
-          {EXTRA_LOOKS.map(({ id, name }) => (
+          {LOOK_IDS.map((id) => (
             <option key={id} value={id}>
               {compact ? `${dict.dev.look}: ` : ""}
-              {name}
+              {dict.character.looks[id].name}
             </option>
           ))}
         </select>

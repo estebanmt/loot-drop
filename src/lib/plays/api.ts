@@ -1,4 +1,5 @@
 import type { GameMode } from "@/config/game";
+import type { LookId } from "@/lib/character/looks";
 import type { Locale } from "@/lib/site";
 import type { Tier } from "@/lib/rarity/tiers";
 import type { RunResult } from "@/lib/runs/result";
@@ -46,7 +47,8 @@ export type AnswerResponse =
   | { valid: false; retryAllowed: boolean; timedOut: boolean; run: RunView };
 
 export const api = {
-  createRun: (mode: GameMode, playerId: string, date?: string) => request<RunView>("POST", "/api/runs", { mode, playerId, date }),
+  /** Today's run, created with the character `look` (or, until its room 1 starts, given it). */
+  createRun: (mode: GameMode, playerId: string, look: LookId, date?: string) => request<RunView>("POST", "/api/runs", { mode, playerId, look, date }),
   getRun: (runId: string, playerId: string) => request<RunView>("GET", `/api/runs/${runId}?playerId=${playerId}`),
   startRoom: (runId: string, playerId: string, room: number) =>
     request<RunView>("POST", `/api/runs/${runId}/rooms/${room}/start`, { playerId }),

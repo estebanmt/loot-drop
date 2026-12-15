@@ -1,6 +1,6 @@
 "use client";
 
-import { useDevLook } from "@/lib/dev/dev-look";
+import { useRunCharacter } from "@/lib/character/run-character";
 import Link from "next/link";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 
@@ -96,7 +96,7 @@ export const itemLabel = (room: ResultRoom, locale: Locale, dict: Dictionary) =>
  */
 export function Doll({ r, locale, dict, pixel, pose, aura = true, className }: { r: ResultModel; locale: Locale; dict: Dictionary; pixel: number; pose?: FighterPose; aura?: boolean; className?: string }) {
   const uid = svgId(useId(), "doll");
-  const look = useDevLook();
+  const look = useRunCharacter();
   const best = bestTier(r);
   const p = pose ?? (r.won ? "victory" : "kneel");
   return (
@@ -105,6 +105,7 @@ export function Doll({ r, locale, dict, pixel, pose, aura = true, className }: {
       height={33}
       pixel={pixel}
       className={className}
+      look={look.id}
       label={`${outcomeText(r.won, dict)}: ${r.rooms.map((x) => itemLabel(x, locale, dict)).join(", ")}`}
       defs={aura && best ? <GlowFilter id={uid} color={TIER_COLORS[best].base} strength={0.7} /> : undefined}
     >

@@ -6,7 +6,8 @@ import { clientIp } from "@/lib/rate-limit/client-key";
 import { hitDbLimit } from "@/lib/rate-limit/db";
 import { createOrResumeRun } from "@/lib/runs/service";
 
-// POST /api/runs { mode, playerId, date? (dev only) } → today's run for this player and mode, created or resumed.
+// POST /api/runs { mode, playerId, look?, date? (dev only) } → today's run for this player and mode, created or resumed.
+// `look` is the character: it's set on a new run, and changes an existing run only until its room 1 starts.
 // Limited per IP (generously: many players can share one address) and per player.
 export const POST = apiRoute("POST /api/runs", async (request: Request) => {
   const read = await readJson(request);
@@ -20,5 +21,5 @@ export const POST = apiRoute("POST /api/runs", async (request: Request) => {
     hitDbLimit(`runs:${input.playerId}`, limits.runsPerPlayer),
   ]);
   if (!perIp || !perPlayer) return tooManyRequests(limits.runs.windowSeconds);
-  return playerJson(await createOrResumeRun({ playerId: input.playerId, mode: input.mode, date }));
+  return playerJson(await createOrResumeRun({ playerId: input.playerId, mode: input.mode, look: input.look, date }));
 });

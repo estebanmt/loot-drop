@@ -55,6 +55,7 @@ export function PixelSvg({
   className,
   children,
   defs,
+  look,
 }: {
   width: number;
   height: number;
@@ -64,6 +65,8 @@ export function PixelSvg({
   className?: string;
   children: ReactNode;
   defs?: ReactNode;
+  /** The character drawn, as `data-look` (for tests). */
+  look?: string;
 }) {
   return (
     <svg
@@ -71,6 +74,7 @@ export function PixelSvg({
       width={width * pixel}
       height={height * pixel}
       className={className}
+      data-look={look}
       shapeRendering="crispEdges"
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label })}
     >

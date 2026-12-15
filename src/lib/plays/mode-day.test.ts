@@ -22,6 +22,7 @@ function run(mode: GameMode, resolved: (Tier | null)[], next: "open" | "pending"
     runId: "11111111-1111-4111-8111-111111111111",
     date,
     mode,
+    look: "adventurer",
     puzzleNumber: 16,
     currentRoom: finished ? null : resolved.length + 1,
     totalGs: gs,

@@ -1,4 +1,5 @@
 import { GAME_MODES, type GameMode } from "@/config/game";
+import { toLookId } from "@/lib/character/looks";
 import type { RunView } from "@/lib/runs/views";
 import { computeStats, type HistoryEntry, type ModeStats } from "@/lib/stats/stats";
 
@@ -53,7 +54,11 @@ function readJson<T>(store: KeyValueStore, key: string, valid: (value: unknown) 
 const isRunView = (value: unknown): value is RunView =>
   !!value && typeof value === "object" && typeof (value as RunView).runId === "string" && Array.isArray((value as RunView).rooms);
 
-export const loadCachedRun = (store: KeyValueStore, date: string, mode: GameMode) => readJson(store, runKey(date, mode), isRunView);
+/** Today's cached run; one cached before step 28 has no character and reads as the regular adventurer. */
+export function loadCachedRun(store: KeyValueStore, date: string, mode: GameMode): RunView | null {
+  const run = readJson(store, runKey(date, mode), isRunView);
+  return run && { ...run, look: toLookId(run.look) };
+}
 
 export function saveCachedRun(store: KeyValueStore, run: RunView | null, date: string, mode: GameMode) {
   if (run) store.setItem(runKey(date, mode), JSON.stringify(run));
@@ -73,6 +78,7 @@ export function recordResult(store: KeyValueStore, run: RunView): HistoryEntry[]
     gs: run.totalGs,
     won: run.boss?.won ?? false,
     rooms: run.rooms.map((r) => r.tier ?? null),
+    look: toLookId(run.look),
   };
   const history = [...loadHistory(store, run.mode).filter((h) => h.date !== run.date), entry].sort((a, b) =>
     a.date.localeCompare(b.date),

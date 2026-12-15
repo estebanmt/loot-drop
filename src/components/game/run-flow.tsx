@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { loadLook, useLook } from "@/components/scene/use-look";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { format } from "@/i18n/format";
 import type { Dictionary } from "@/i18n";
+import { RunCharacter } from "@/lib/character/run-character";
+import { loadSavedLook } from "@/lib/character/saved";
 import { api, ApiError } from "@/lib/plays/api";
 import { browserStore, getPlayerId, notifyStorage, recordResult, saveCachedRun } from "@/lib/plays/storage";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
@@ -22,6 +25,11 @@ import { RoomScreen } from "./room-screen";
  * A run (PLAN.md steps 9 and 13): a short lobby (start, or continue after a reload), the room screen through the
  * 7 rooms, then the result screen (step 19, DECISIONS L6). The server decides everything (step 8); a reload resumes where the run was, inside an
  * open room with its timer still running.
+ *
+ * The character (step 28): the run is created with the home's saved choice, and takes a new one only until room 1
+ * starts ("Comenzar" sends it again if it changed in another tab). The rooms, the boss fight and the result draw the
+ * run's character (`RunCharacter`). Its art starts loading with the run request, and nothing past the loading line
+ * shows until it's here, so the regular adventurer never flashes in its place.
  */
 export function RunFlow({
   puzzle,
@@ -56,6 +64,8 @@ export function RunFlow({
   const [resultTry, setResultTry] = useState(0);
   const requested = useRef(false);
   const reduced = useReducedMotion();
+  /** The run's character's art (null while it loads; the regular adventurer if it can't be loaded). */
+  const runLook = useLook(run?.look ?? null);
 
   /** Stores a fresh run state from the server: clock offset, browser cache, history when finished. */
   const accept = useCallback(
@@ -76,9 +86,11 @@ export function RunFlow({
     requested.current = true;
     const id = getPlayerId(browserStore());
     setPlayerId(id);
+    const look = loadSavedLook(browserStore());
+    void loadLook(look);
     const sentAt = Date.now();
     api
-      .createRun(mode, id, sendDate ? date : undefined)
+      .createRun(mode, id, look, sendDate ? date : undefined)
       .then((r) => {
         if (r.date !== date) {
           // The day changed between loading the page and starting: load the new puzzle.
@@ -127,9 +139,25 @@ export function RunFlow({
     [run, playerId],
   );
 
+  /** "Comenzar": room 1 takes the character chosen now (another tab may have changed it since the page opened). */
+  const enter = async () => {
+    if (run && run.currentRoom === 1 && run.rooms[0].status === "pending") {
+      const look = loadSavedLook(browserStore());
+      if (look !== run.look) {
+        const sentAt = Date.now();
+        try {
+          accept(await api.createRun(mode, playerId, look, sendDate ? date : undefined), sentAt);
+        } catch {
+          // Not worth stopping for: the run keeps the character it was created with.
+        }
+      }
+    }
+    setPlaying(true);
+  };
+
   if (dayOver) return <PuzzleUnavailable state={{ reason: "over", mode }} dict={dict} homeHref={homeHref} as="div" />;
   if (error) return <LoadFailed text={error} dict={dict} onRetry={() => window.location.reload()} />;
-  if (!run) return <p className="text-muted-foreground">{dict.common.loading}</p>;
+  if (!run || !runLook) return <p className="text-muted-foreground">{dict.common.loading}</p>;
 
   if (showResult && run.finished) {
     if (resultError) {
@@ -145,30 +173,36 @@ export function RunFlow({
       );
     }
     if (!result) return <p className="text-muted-foreground" data-testid="result-loading">{dict.common.loading}</p>;
-    return <ResultScreen r={result} locale={locale} dict={dict} reduced={reduced} otherModeHref={otherModeHref} onReport={report} />;
+    return (
+      <RunCharacter look={run.look}>
+        <ResultScreen r={result} locale={locale} dict={dict} reduced={reduced} otherModeHref={otherModeHref} onReport={report} />
+      </RunCharacter>
+    );
   }
 
   if (playing) {
     return (
-      <RoomScreen
-        puzzle={puzzle}
-        run={run}
-        playerId={playerId}
-        clockOffset={clockOffset}
-        locale={locale}
-        dict={dict}
-        homeHref={homeHref}
-        accept={accept}
-        resync={resync}
-        onFinished={() => {
-          setPlaying(false);
-          setShowResult(true);
-        }}
-        onDayOver={() => {
-          setPlaying(false);
-          setDayOver(true);
-        }}
-      />
+      <RunCharacter look={run.look}>
+        <RoomScreen
+          puzzle={puzzle}
+          run={run}
+          playerId={playerId}
+          clockOffset={clockOffset}
+          locale={locale}
+          dict={dict}
+          homeHref={homeHref}
+          accept={accept}
+          resync={resync}
+          onFinished={() => {
+            setPlaying(false);
+            setShowResult(true);
+          }}
+          onDayOver={() => {
+            setPlaying(false);
+            setDayOver(true);
+          }}
+        />
+      </RunCharacter>
     );
   }
 
@@ -186,7 +220,7 @@ export function RunFlow({
             <p className="text-sm text-muted-foreground">{format(dict.run.room, { room: current, total: GAME_CONFIG.rooms })}</p>
             <button
               type="button"
-              onClick={() => setPlaying(true)}
+              onClick={() => void enter()}
               className="rounded-md bg-foreground px-4 py-2 text-background"
               data-testid="enter-room"
             >

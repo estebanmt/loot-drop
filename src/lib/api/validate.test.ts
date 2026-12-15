@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { GAME_CONFIG } from "@/config/game";
+import { LOOK_IDS } from "@/lib/character/looks";
 
 import {
   failed,
@@ -49,11 +50,19 @@ describe("parsePuzzleQuery", () => {
 
 describe("parseRunCreate", () => {
   const ok = { mode: "normal", playerId: PLAYER };
+  const parsed = { ...ok, look: "adventurer" };
   it("accepts a mode and a player, and an optional date string", () => {
-    assert.deepEqual(parseRunCreate(ok), ok);
-    assert.deepEqual(parseRunCreate({ ...ok, date: "2000-01-01" }), { ...ok, date: "2000-01-01" });
-    assert.deepEqual(parseRunCreate({ ...ok, date: null }), ok);
-    assert.deepEqual(parseRunCreate({ ...ok, extra: "ignored" }), ok);
+    assert.deepEqual(parseRunCreate(ok), parsed);
+    assert.deepEqual(parseRunCreate({ ...ok, date: "2000-01-01" }), { ...parsed, date: "2000-01-01" });
+    assert.deepEqual(parseRunCreate({ ...ok, date: null }), parsed);
+    assert.deepEqual(parseRunCreate({ ...ok, extra: "ignored" }), parsed);
+  });
+  it("takes the character: every known look, the regular adventurer when it's missing (pages from before step 28)", () => {
+    for (const look of LOOK_IDS) assert.deepEqual(parseRunCreate({ ...ok, look }), { ...ok, look });
+    assert.deepEqual(parseRunCreate({ ...ok, look: null }), parsed);
+  });
+  it("refuses an unknown or malformed character", () => {
+    for (const look of [...WRONG_TYPES.filter((v) => v !== null), "", "Rogue", "wizard", "adventurer ", "x".repeat(500)]) refused(parseRunCreate({ ...ok, look }), `look ${String(look)}`);
   });
   it("refuses a missing body, bad modes, players and dates", () => {
     refused(parseRunCreate(null), "no body");

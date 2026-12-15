@@ -1,0 +1,1 @@
+ALTER TABLE "loot_drop"."runs" ADD COLUMN "look" varchar(32) DEFAULT 'adventurer' NOT NULL;

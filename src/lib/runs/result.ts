@@ -1,3 +1,4 @@
+import { toLookId, type LookId } from "@/lib/character/looks";
 import { GAME_CONFIG, type GameMode } from "@/config/game";
 import { itemName, slotForRoom, type Slot } from "@/lib/items/names";
 import { puzzleNumber } from "@/lib/puzzles/day";
@@ -57,6 +58,8 @@ export interface RunResult {
   runId: string;
   date: string;
   mode: GameMode;
+  /** The character the run was played with (step 28). */
+  look: LookId;
   puzzleNumber: number;
   totalGs: number;
   boss: BossOutcome;
@@ -190,6 +193,8 @@ export function runResult(input: {
   runId: string;
   date: string;
   mode: GameMode;
+  /** `runs.look` as stored: an id this code doesn't know (or none) is the regular adventurer. */
+  look?: string | null;
   /** The run's 7 resolved rooms, with their category names. */
   rooms: readonly { room: number; result: RoomResult | null; gameId: number | null; tier: Tier | null; gs: number; nameEsCl: string; nameEn: string }[];
   /** The run's guesses, in the order they were made. */
@@ -228,6 +233,7 @@ export function runResult(input: {
     runId: input.runId,
     date: input.date,
     mode: input.mode,
+    look: toLookId(input.look),
     puzzleNumber: puzzleNumber(input.date),
     totalGs,
     boss: bossOutcome(totalGs, input.mode, input.date),

@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import type { GameMode } from "@/config/game";
+import type { LookId } from "@/lib/character/looks";
 import { getDb } from "@/db";
 import type { Db } from "@/db/client";
 import { acceptedAnswers, answerReports, games, guesses, puzzleRooms, puzzles, runRooms, runs } from "@/db/schema";
@@ -141,6 +142,7 @@ function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
     runId: run.id,
     date: run.date,
     mode: run.mode,
+    look: run.look,
     rooms,
     gameNames: names,
     roomNames: rooms.map((r) => ({ room: r.room, nameEsCl: r.nameEsCl, nameEn: r.nameEn })),
@@ -149,23 +151,35 @@ function view(run: typeof runs.$inferSelect, rooms: LoadedRoom[]): RunView {
 }
 
 /** Creates the player's run of the day's puzzle, or returns the existing one (one per player, mode and day). */
-export async function createOrResumeRun(input: { playerId: string; mode: GameMode; date: string }): Promise<RunView> {
+type RunCreate = { playerId: string; mode: GameMode; look: LookId; date: string };
+
+export async function createOrResumeRun(input: RunCreate): Promise<RunView> {
   return withFallback(input.date, input.mode, () => createOrResume(input));
 }
 
-function createOrResume(input: { playerId: string; mode: GameMode; date: string }): Promise<RunView> {
+/**
+ * Today's run for this player and mode, created with `look` (the character, step 28) or resumed. Resuming a run whose
+ * room 1 hasn't started yet takes the new look (the player went home and chose another before entering); once room 1
+ * has started the run's character never changes.
+ */
+function createOrResume(input: RunCreate): Promise<RunView> {
   return getDb().transaction(async (tx) => {
     const puzzle = await lockedPuzzle(tx, input.date, input.mode);
     await tx
       .insert(runs)
-      .values({ puzzleId: puzzle.id, playerId: input.playerId, mode: input.mode, date: input.date })
+      .values({ puzzleId: puzzle.id, playerId: input.playerId, mode: input.mode, date: input.date, look: input.look })
       .onConflictDoNothing({ target: [runs.puzzleId, runs.playerId] });
     const [run] = await tx
       .select()
       .from(runs)
       .where(and(eq(runs.puzzleId, puzzle.id), eq(runs.playerId, input.playerId)))
       .for("update");
-    return view(run, await settle(tx, run, Date.now()));
+    const rooms = await settle(tx, run, Date.now());
+    if (run.look !== input.look && rooms.length === 0) {
+      await tx.update(runs).set({ look: input.look }).where(eq(runs.id, run.id));
+      run.look = input.look;
+    }
+    return view(run, rooms);
   });
 }
 
@@ -350,6 +364,7 @@ export async function getRunResult(runId: string, playerId: string): Promise<Run
       runId: run.id,
       date: run.date,
       mode: run.mode,
+      look: run.look,
       rooms,
       guesses: runGuesses,
       reveals,

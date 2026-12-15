@@ -1,4 +1,5 @@
 import { GAME_CONFIG, GAME_MODES, type GameMode } from "@/config/game";
+import { DEFAULT_LOOK, isLookId, type LookId } from "@/lib/character/looks";
 
 /**
  * Input validation for every game API route (PLAN.md step 26). Pure functions: each takes what the route read (the
@@ -46,15 +47,20 @@ export function parsePuzzleQuery(mode: string | null): Parsed<{ mode: GameMode }
   return isMode(mode) ? { mode } : { error: "mode must be normal or hardcore" };
 }
 
-/** `POST /api/runs { mode, playerId, date? }`. */
-export function parseRunCreate(body: Record<string, unknown> | null): Parsed<{ mode: GameMode; playerId: string; date?: string }> {
+/**
+ * `POST /api/runs { mode, playerId, look?, date? }`. `look` is the character (step 28): a missing one is the regular
+ * adventurer (pages loaded before step 28 don't send it); an unknown one is a 400.
+ */
+export function parseRunCreate(body: Record<string, unknown> | null): Parsed<{ mode: GameMode; playerId: string; look: LookId; date?: string }> {
   if (!body) return { error: OBJECT };
   const { mode, playerId } = body;
   if (!isMode(mode)) return { error: "mode must be normal or hardcore" };
   if (!isUuid(playerId)) return { error: "playerId must be a UUID" };
+  const look = body.look ?? DEFAULT_LOOK;
+  if (!isLookId(look)) return { error: "look must be a known character" };
   const date = optionalDate(body.date);
   if (typeof date === "object") return date;
-  return date === undefined ? { mode, playerId } : { mode, playerId, date };
+  return date === undefined ? { mode, playerId, look } : { mode, playerId, look, date };
 }
 
 /** `GET /api/runs/:runId?playerId=` and `GET /api/runs/:runId/result?playerId=`. */

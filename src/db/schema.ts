@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 import { DB_SCHEMA } from "./constants";
@@ -417,6 +418,12 @@ export const runs = lootDrop.table(
     finishedAt: timestamp({ withTimezone: true }),
     totalGs: integer(),
     bossWon: boolean(),
+    /**
+     * The character the run is played with (step 28, `src/lib/character/looks.ts`), fixed once room 1 starts. Plain
+     * text with no database check, so a new character needs no migration; the API accepts only known ids, and an id
+     * this code doesn't know reads as the regular adventurer.
+     */
+    look: varchar({ length: 32 }).notNull().default("adventurer"),
   },
   (t) => [uniqueIndex().on(t.puzzleId, t.playerId), index().on(t.playerId)],
 );
