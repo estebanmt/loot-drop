@@ -144,6 +144,9 @@ test.describe("both languages on a phone", () => {
     await page.getByTestId("home-character").click();
     await expect(page.getByRole("heading", { name: "Choose your character" })).toBeVisible();
     await expect(page.getByTestId("character-pirate")).toHaveAccessibleName("Corsair. Bandana, stripes and a lucky gold earring.");
+    // The ten don't fit a 375 × 553 screen: the sheet scrolls, so the last row can be tapped.
+    await page.getByTestId("character-bard").click();
+    await expect(page.getByTestId("character-bard")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("character-adventuress").click();
     await expect(page.getByTestId("home-look-announce")).toHaveText("Heroine. Ponytail in the wind, the map in her head.");
     await page.getByTestId("character-done").click();

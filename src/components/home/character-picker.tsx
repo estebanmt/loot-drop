@@ -125,8 +125,10 @@ export function RosterSheet({ open, onClose, value, onChoose, dict, wide }: {
       style={{ width: wide ? "min(46rem, calc(100vw - 1.5rem))" : "round(down, min(26rem, calc(100vw - 1.5rem)), 2px)" }}
       data-testid="character-sheet-dialog"
     >
-      <Stepped edge="rgba(255,255,255,0.22)" fill="#14101f" className="max-h-[calc(100dvh-1.5rem)]" innerClassName="overflow-y-auto px-4 pt-3 pb-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      {/* A flex column, so the inner box can shrink to the screen and scroll (on phones the ten don't fit). */}
+      <Stepped edge="rgba(255,255,255,0.22)" fill="#14101f" className="flex max-h-[calc(100dvh-1.5rem)] flex-col" innerClassName="min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
+        {/* The title and "Listo" stay in view while the sheet scrolls. */}
+        <div className="sticky -top-3 z-10 -mx-4 -mt-3 mb-2 flex items-center justify-between gap-2 bg-[#14101f] px-4 pt-3 pb-1">
           <h2 id="character-title" className="text-base font-semibold">
             {t.title}
           </h2>
