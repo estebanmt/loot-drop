@@ -149,6 +149,7 @@ export const en: Dictionary = {
     roomStarted: "Room {room} of {total}. {prompt} {category}. You have {seconds} seconds.",
     timeLeft: "{seconds} seconds left",
     found: "{item}: {tier}, plus {gs} GS.",
+    goOn: "Press Enter to go into room {room}.",
     boss: "{outcome}. GS {gs} of {requirement}.",
     /** A tier's pips (DECISIONS L8): "Rare, 3 of 5". */
     tierRank: "{tier}, {rank} of 5",

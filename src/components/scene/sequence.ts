@@ -1,15 +1,18 @@
 import { GAME_CONFIG } from "@/config/game";
 import { TIERS, type Tier } from "@/lib/rarity/tiers";
 
-import { resolvePlan, roomToRoomLimitMs, type PhaseStep, type Timings } from "./transition";
+import { advancePlan, outcomeLimitMs, outcomePlan, type PhaseStep, type Timings } from "./transition";
 
 /**
- * What happens in a room after an answer, as a small state machine (PLAN.md step 15, DECISIONS L3). The room screen
- * feeds it the server's replies and plays its phases in order; the chest effects run on the reveal timeline.
+ * What happens in a room after an answer, as a small state machine (PLAN.md steps 15 and 29, DECISIONS L3, D88). The
+ * room screen feeds it the server's replies and the player's go-ahead, and plays its phases in order; the chest
+ * effects run on the reveal timeline.
  *
  *   open ──retry──▶ open (the input shakes, the scene doesn't move; Normal's first wrong guess, spec §3)
- *   open ──correct / wrong / timeout──▶ playing (walk to the chest, try it, loot or failure, the way out)
- *   playing ──phase done…──▶ next (start the next room) │ finished (the last room)
+ *   open ──correct / wrong / timeout──▶ playing (walk to the chest, try it, loot or failure)
+ *   playing ──phase done…──▶ waiting (rooms 1–6) │ finished (room 7: the boss follows on its own, D43)
+ *   waiting ──the player goes on──▶ advancing (out through the door, into the next room)
+ *   advancing ──phase done…──▶ next (start the next room)
  *   next ──room started──▶ open
  */
 
@@ -83,14 +86,21 @@ export type SequenceState =
       steps: PhaseStep[];
       index: number;
       timeline: RevealTimeline;
-      /** The room-to-room limit for this outcome (`maxRoomToRoomMs` + the tier's extra hold). */
+      /** The limit from the answer's reply to the way on showing (`maxOutcomeMs` + the tier's extra hold). */
       limitMs: number;
       last: boolean;
     }
+  /** The outcome has shown; nothing more happens until the player goes on (`onConfirm`). */
+  | { status: "waiting" }
+  /** The player went on: the way into the next room. */
+  | { status: "advancing"; steps: PhaseStep[]; index: number }
   | { status: "next" }
   | { status: "finished" };
 
 export const OPEN_ROOM: SequenceState = { status: "open", retries: 0 };
+
+/** Between rooms after a reload (D88): the outcome showed before it, the player hasn't gone on yet. */
+export const WAITING: SequenceState = { status: "waiting" };
 
 export interface SequenceContext {
   /** The run's last room: the sequence ends after the outcome. */
@@ -107,26 +117,33 @@ export function onAnswer(state: SequenceState, event: AnswerEvent, ctx: Sequence
   const play = chestPlay(event);
   const tier = play.kind === "loot" ? play.tier : null;
   const t = ctx.timings ?? GAME_CONFIG.transitions;
-  const steps = resolvePlan(tier, ctx.last, ctx.reduced, t);
+  const steps = outcomePlan(tier, ctx.reduced, t);
   return {
     status: "playing",
     play,
     steps,
     index: 0,
     timeline: revealTimeline(play, steps, ctx.reduced, ctx.reveal),
-    limitMs: roomToRoomLimitMs(tier, t),
+    limitMs: outcomeLimitMs(tier, t),
     last: ctx.last,
   };
 }
 
 /** The current phase has played. */
 export function onPhaseDone(state: SequenceState): SequenceState {
+  if (state.status === "advancing") return state.index + 1 < state.steps.length ? { ...state, index: state.index + 1 } : { status: "next" };
   if (state.status !== "playing") return state;
   if (state.index + 1 < state.steps.length) return { ...state, index: state.index + 1 };
-  return state.last ? { status: "finished" } : { status: "next" };
+  return state.last ? { status: "finished" } : { status: "waiting" };
+}
+
+/** The player goes on from the wait: the way into the next room plays. Anything else is ignored (a second tap). */
+export function onConfirm(state: SequenceState, reduced: boolean, t: Timings = GAME_CONFIG.transitions): SequenceState {
+  return state.status === "waiting" ? { status: "advancing", steps: advancePlan(reduced, t), index: 0 } : state;
 }
 
 /** The next room's input is active (its timer runs). */
 export const onRoomStarted = (state: SequenceState): SequenceState => (state.status === "next" ? OPEN_ROOM : state);
 
-export const currentStep = (state: SequenceState): PhaseStep | null => (state.status === "playing" ? state.steps[state.index] : null);
+export const currentStep = (state: SequenceState): PhaseStep | null =>
+  state.status === "playing" || state.status === "advancing" ? state.steps[state.index] : null;

@@ -17,6 +17,8 @@ function roomToRoomMs(play: Play, extraTime: boolean): number {
   return t.walkToChestMs + timeline(play, extraTime).holdEnd + t.walkOutMs + t.fadeMs + t.walkInMs;
 }
 
+const ROOM_TO_ROOM_MS = 2500;
+
 export function ChestLab() {
   const [play, setPlay] = useState<Play>({ kind: "tier", tier: "rare" });
   const [run, setRun] = useState(0);
@@ -52,7 +54,8 @@ export function ChestLab() {
   };
 
   const total = roomToRoomMs(play, extraTime);
-  const budget = GAME_CONFIG.transitions.maxRoomToRoomMs + (extraTime && play.kind === "tier" ? (GAME_CONFIG.transitions.extraRevealHoldMs[play.tier] ?? 0) : 0);
+  // D37's room-to-room budget when this lab was made (step 14); since step 29 the wait between rooms splits it (D88).
+  const budget = ROOM_TO_ROOM_MS + (extraTime && play.kind === "tier" ? (GAME_CONFIG.transitions.extraRevealHoldMs[play.tier] ?? 0) : 0);
   const t = timeline(play, extraTime);
   const isActive = (p: Play) => (p.kind === "tier" ? play.kind === "tier" && play.tier === p.tier : play.kind === "fail" && play.failure === p.failure);
 

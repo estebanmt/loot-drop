@@ -13,7 +13,7 @@ import { BossFightLayer } from "./boss-fight-frame";
 import type { BossDesignId } from "./bosses";
 import { ChestSprite } from "./chest";
 import { ROOM_COLORS } from "./colors";
-import { DoorSprite } from "./door";
+import { DOOR_SIZE, DoorSprite } from "./door";
 import { Fighter } from "./fighter";
 import { revealLayers } from "./reveal";
 import { FLOOR_Y, RoomBackgroundSprite, SCENE } from "./room-background";
@@ -112,8 +112,11 @@ export function RoomScene({
   className = "",
   label,
   reserveBottom = 0,
+  doorGlow = false,
 }: {
   scene?: SceneState;
+  /** The open door glows, inviting the adventurer on (step 29 lab, B). */
+  doorGlow?: boolean;
   /** Keep this many pixels at the bottom free of the room (the floor continues there), e.g. for a dialogue box. */
   reserveBottom?: number;
   fit?: StageFit;
@@ -206,6 +209,7 @@ export function RoomScene({
                 <g clipPath={`url(#${uid}-scene)`}>
                   <RoomBackgroundSprite />
                 </g>
+                {doorGlow && <DoorGlow />}
                 <DoorSprite open={scene.doorOpen} x={DOOR.x} y={DOOR.y} />
                 {layers ? (
                   <g key={`${reveal.key}-under`} data-testid="chest-reveal" data-play={reveal.play.kind === "loot" ? reveal.play.tier : reveal.play.kind}>
@@ -240,5 +244,31 @@ export function RoomScene({
         aria-hidden
       />
     </div>
+  );
+}
+
+/**
+ * The open door's glow (step 29 lab, B): a pulsing ring of light around its frame, in whole scene pixels, and the
+ * doorway's light spilling onto the floor in front of it.
+ */
+function DoorGlow() {
+  const { x, y } = DOOR;
+  const w = DOOR_SIZE.width;
+  const h = DOOR_SIZE.height;
+  return (
+    <g data-testid="door-glow" aria-hidden>
+      <g className="scene-twinkle" fill="#f6c453" opacity={0.55}>
+        <rect x={x + 1} y={y - 2} width={w - 2} height={1} />
+        <rect x={x - 1} y={y} width={1} height={h} />
+        <rect x={x + w} y={y} width={1} height={h} />
+        <rect x={x} y={y - 1} width={1} height={1} />
+        <rect x={x + w - 1} y={y - 1} width={1} height={1} />
+      </g>
+      <g fill="#fff1a8">
+        <rect x={x + 2} y={FLOOR_Y} width={w - 4} height={1} opacity={0.35} />
+        <rect x={x} y={FLOOR_Y + 1} width={w} height={2} opacity={0.22} />
+        <rect x={x - 3} y={FLOOR_Y + 3} width={w + 6} height={2} opacity={0.12} />
+      </g>
+    </g>
   );
 }

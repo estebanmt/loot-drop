@@ -4,8 +4,9 @@ import postgres from "postgres";
 
 import { GAME_CONFIG } from "../src/config/game";
 import { bossOfPuzzle } from "../src/components/scene/bosses";
+import { advanceLimitMs, outcomeLimitMs } from "../src/components/scene/transition";
 import { puzzleNumber } from "../src/lib/puzzles/day";
-import { tierForPopularity, type TierCutoffs } from "../src/lib/rarity/tiers";
+import { tierForPopularity, type Tier, type TierCutoffs } from "../src/lib/rarity/tiers";
 
 /** Shared by the browser tests: the reserved E2E date (D18) and answers read from the frozen puzzle. */
 
@@ -63,13 +64,43 @@ export async function pick(page: Page, game: { id: number; name: string }) {
   await option.click();
 }
 
-/** The sequence's own time between two rooms, as the room screen measured it (network excluded). */
+/** From the player's go-ahead to asking for the next room, as the room screen measured it (network excluded). */
 export async function lastTransitionMs(page: Page) {
   return Number(await page.getByTestId("run").getAttribute("data-transition-ms"));
 }
 
+/** From the answer's reply to the way on showing, as the room screen measured it (step 29). */
+export async function lastWaitMs(page: Page) {
+  return Number(await page.getByTestId("run").getAttribute("data-wait-ms"));
+}
+
 /** Timer and frame jitter allowed on top of the configured limit. */
 export const TRANSITION_SLACK_MS = 300;
+
+/** How the player goes on between rooms: the button (a mouse click or a tap), Enter, or the glowing door (clicked or tapped). */
+export type GoOn = "click" | "tap" | "enter" | "door" | "door-tap";
+
+/**
+ * Between rooms (step 29, D88): waits for the way on after room `from`'s outcome, goes on (`via`), and waits for
+ * room `from + 1` to open with the input focused. With `tier` (null: a wrong answer or a timeout) it checks both
+ * halves against their limits: the reply to the way on, and the go-ahead to asking for the next room.
+ */
+export async function nextRoom(page: Page, from: number, { via = "click", tier }: { via?: GoOn; tier?: Tier | null } = {}) {
+  const run = page.getByTestId("run");
+  await expect(run).toHaveAttribute("data-room", String(from), { timeout: 20_000 });
+  await expect(run).toHaveAttribute("data-stage", "waiting", { timeout: 20_000 });
+  const button = page.getByTestId("next-room");
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAccessibleName(new RegExp(`(sala|room) ${from + 1}$`, "i"));
+  if (tier !== undefined) expect(await lastWaitMs(page), `room ${from}: reply → the way on`).toBeLessThanOrEqual(outcomeLimitMs(tier) + TRANSITION_SLACK_MS);
+  if (via === "enter") await page.keyboard.press("Enter");
+  else if (via === "tap") await button.tap();
+  else if (via === "door") await page.getByTestId("door-target").click();
+  else if (via === "door-tap") await page.getByTestId("door-target").tap();
+  else await button.click();
+  await waitForRoom(page, from + 1);
+  if (tier !== undefined) expect(await lastTransitionMs(page), `room ${from}: go-ahead → next room`).toBeLessThanOrEqual(advanceLimitMs() + TRANSITION_SLACK_MS);
+}
 
 export async function cleanUp(request: { post: (url: string, init: { data: unknown }) => Promise<unknown> }, playerId: string, mode: string) {
   if (!playerId) return;

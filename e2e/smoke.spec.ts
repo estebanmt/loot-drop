@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { roomToRoomLimitMs } from "../src/components/scene/transition";
 import { GAME_CONFIG } from "../src/config/game";
 import { slotForRoom } from "../src/lib/items/names";
 import { puzzleNumber } from "../src/lib/puzzles/day";
@@ -9,7 +8,7 @@ import { bossOutcome } from "../src/lib/scoring/boss";
 import { gsForTier } from "../src/lib/scoring/gs";
 import { buildShareText } from "../src/lib/share/share-text";
 
-import { cleanUp, E2E_DATE, expectBossFight, gameNames, lastTransitionMs, lockedRooms, pick, sql, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, nextRoom, pick, sql, topAnswers, waitForRoom } from "./helpers";
 
 /**
  * Plays one full Normal run on the reserved E2E date (D18) through the browser, on desktop (layout C), then resets
@@ -44,8 +43,9 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
 
   const expected: (Tier | null)[] = [];
   for (const r of rooms.slice(0, 6)) {
-    await waitForRoom(page, r.room);
-    if (r.room > 1) expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(top[r.room - 2].tier) + TRANSITION_SLACK_MS);
+    // Between rooms the game waits for the player (step 29): both halves within their limits.
+    if (r.room === 1) await waitForRoom(page, 1);
+    else await nextRoom(page, r.room - 1, { tier: top[r.room - 2].tier });
     const game = top[r.room - 1];
     await pick(page, { id: game.id, name: names.get(game.id)! });
     await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "correct");
@@ -55,8 +55,7 @@ test("plays a full Normal run on the E2E date and shares the result", async ({ p
   }
 
   // Room 7: Normal's retry (the input shakes, the chest doesn't move), then the locked chest and the empty slot.
-  await waitForRoom(page, 7);
-  expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(top[5].tier) + TRANSITION_SLACK_MS);
+  await nextRoom(page, 6, { tier: top[5].tier });
   await pick(page, { id: wrong[0], name: names.get(wrong[0])! });
   await expect(page.getByTestId("notice")).not.toBeEmpty();
   await expect(page.getByTestId("chest-reveal")).toHaveCount(0);

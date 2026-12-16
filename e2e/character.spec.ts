@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { bossOutcome } from "../src/lib/scoring/boss";
 import { totalGs } from "../src/lib/scoring/gs";
 
-import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, pick, topAnswers, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, nextRoom, pick, topAnswers, waitForRoom } from "./helpers";
 
 /**
  * The character picker (PLAN.md step 28, DECISIONS L9) on the reserved E2E date (D18). On the home: a first visit is
@@ -192,7 +192,7 @@ test.describe("the run's character", () => {
       await waitForRoom(page, 1);
       await expect(roomScene(page)).toHaveAttribute("data-look", "monk");
       await answer(0);
-      await waitForRoom(page, 2);
+      await nextRoom(page, 1);
 
       // Another tab: the home, a new choice. The run's tab stays in room 2 (its timer keeps running).
       const home = await context.newPage();
@@ -206,7 +206,7 @@ test.describe("the run's character", () => {
       expect((await request.post("/api/runs", { data: { mode: RUN_MODE, playerId, look: "wizard", date: E2E_DATE } })).status()).toBe(400);
       await expect(roomScene(page)).toHaveAttribute("data-look", "monk");
       await answer(1);
-      await waitForRoom(page, 3);
+      await nextRoom(page, 2);
       // Back on the play page (a reload inside an open room goes straight back into it): still the run's character.
       await page.reload();
       await waitForRoom(page, 3);
@@ -215,7 +215,7 @@ test.describe("the run's character", () => {
 
     await test.step("every room, the boss fight and the result draw it", async () => {
       for (let i = 2; i < top.length; i++) {
-        if (i > 2) await waitForRoom(page, i + 1);
+        if (i > 2) await nextRoom(page, i);
         await expect(roomScene(page)).toHaveAttribute("data-look", "monk");
         await answer(i);
       }

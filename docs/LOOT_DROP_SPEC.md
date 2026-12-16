@@ -35,7 +35,7 @@ Inspired by Formullion (formudle.com/formullion): a daily run of 7 timed categor
 4. The server checks the answer and returns: valid or not, and if valid, the tier and GS.
 5. **Correct:** the adventurer walks to the chest and opens it. The item pops out glowing in its tier colour, with a label such as "Rare Helm of Fatal Frame II", and fills that slot in the inventory bar.
 6. **Wrong or timeout:** the chest stays locked, or opens to dust. The slot is shown as empty.
-7. The adventurer walks through the door to the next room. Repeat until 7 rooms are done.
+7. The game waits until the player goes on (a button, the door, or Enter; D88), then the adventurer walks through the door to the next room, whose timer starts then. Repeat until 7 rooms are done; after room 7 the boss fight follows on its own.
 8. Boss room: the adventurer, wearing all the gear found, fights the boss. GS at or above the requirement means the boss is defeated (win). Below means the adventurer is defeated (loss).
 9. Result screen (§8).
 
@@ -200,7 +200,7 @@ Kept separately for each mode: runs played, wins, win %, current and best streak
 - The boss fight is short (2–4 s), and its outcome follows from GS.
 - Mobile first. The answer input must stay visible above the on-screen keyboard.
 - Respect `prefers-reduced-motion` with simpler fades.
-- The game must feel fast: the full animation between rooms takes at most about 2.5 s (up to 3 s after an Epic or Legendary find, DECISIONS L3), and the timer only runs while the input is active.
+- The game must feel fast: from the answer to the way on showing takes at most 1.6 s (up to 2.1 s after an Epic or Legendary find, DECISIONS L3), and from the player's go-ahead to the next room at most 1.1 s (D88); the timer only runs while the input is active.
 
 ### 10.2 Design-lab requirement
 Every step involving visual design starts with a design lab: a dev-only route showing 3–4 genuinely different options side by side, interactive where it matters. I pick one, the choice is recorded in `DECISIONS.md`, and only then is it built. Topics that need a lab:

@@ -10,6 +10,7 @@ import { RunCharacter } from "@/lib/character/run-character";
 import { loadSavedLook } from "@/lib/character/saved";
 import { api, ApiError } from "@/lib/plays/api";
 import { browserStore, getPlayerId, notifyStorage, recordResult, saveCachedRun } from "@/lib/plays/storage";
+import { waitingAfter } from "@/lib/runs/between-rooms";
 import type { PublicPuzzle, RunView } from "@/lib/runs/views";
 import type { Locale } from "@/lib/site";
 import { useReducedMotion } from "@/lib/viewport/use-reduced-motion";
@@ -22,9 +23,9 @@ import { ResultScreen } from "./result-screen";
 import { RoomScreen } from "./room-screen";
 
 /**
- * A run (PLAN.md steps 9 and 13): a short lobby (start, or continue after a reload), the room screen through the
- * 7 rooms, then the result screen (step 19, DECISIONS L6). The server decides everything (step 8); a reload resumes where the run was, inside an
- * open room with its timer still running.
+ * A run (PLAN.md steps 9 and 13): a short lobby ("Comenzar"), the room screen through the 7 rooms, then the result
+ * screen (step 19, DECISIONS L6). The server decides everything (step 8); a reload resumes where the run was, inside an
+ * open room with its timer still running, or between rooms back at the wait for the player (step 29, D88).
  *
  * The character (step 28): the run is created with the home's saved choice, and takes a new one only until room 1
  * starts ("Comenzar" sends it again if it changed in another tab). The rooms, the boss fight and the result draw the
@@ -99,7 +100,8 @@ export function RunFlow({
         }
         accept(r, sentAt);
         if (r.finished) setShowResult(true);
-        else if (r.currentRoom && r.rooms[r.currentRoom - 1].status === "open") setPlaying(true);
+        // Inside an open room, or between rooms (back to the wait, D88): straight to the room screen.
+        else if ((r.currentRoom && r.rooms[r.currentRoom - 1].status === "open") || waitingAfter(r) !== null) setPlaying(true);
       })
       .catch((e: unknown) => {
         // The day ended between rendering the page and asking for its run.

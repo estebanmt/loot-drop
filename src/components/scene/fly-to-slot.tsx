@@ -23,18 +23,25 @@ export interface Flight {
   key: string | number;
   slot: Slot;
   tier: Tier;
-  /** Viewport boxes of the item in the room and of the slot's icon. */
+  /** Boxes of the item in the room and of the slot's icon, relative to the room screen. */
   from: Box;
   to: Box;
   ms: number;
 }
 
-/** The item's box in the room (`[data-reveal-anchor]`) and the slot's icon for `room` in the HUD, or null. */
+/**
+ * The item's box in the room (`[data-reveal-anchor]`) and the slot's icon for `room` in the HUD, or null, relative
+ * to `container` (the room screen, which the flight is drawn in: the screen of a phone, or a design lab's frame).
+ */
 export function measureFlight(container: HTMLElement, room: number): { from: Box; to: Box } | null {
   const from = container.querySelector("[data-reveal-anchor]")?.getBoundingClientRect();
   const to = container.querySelector(`[data-testid="hud-inventory"] [data-room="${room}"] svg`)?.getBoundingClientRect();
   if (!from || !to || from.width === 0 || to.width === 0) return null;
-  return { from: { left: from.left, top: from.top, width: from.width }, to: { left: to.left, top: to.top, width: to.width } };
+  const origin = container.getBoundingClientRect();
+  return {
+    from: { left: from.left - origin.left, top: from.top - origin.top, width: from.width },
+    to: { left: to.left - origin.left, top: to.top - origin.top, width: to.width },
+  };
 }
 
 /** Glow padding around the icon, in sprite pixels (as `ItemIcon glow` draws it). */
@@ -56,7 +63,7 @@ export function FlyToSlot({ flight }: { flight: Flight | null }) {
     "--lift": `${4 * pixel}px`,
   } as CSSProperties;
   return (
-    <div className="reveal-fly pointer-events-none fixed z-50" style={style} data-testid="fly-to-slot" data-tier={flight.tier} aria-hidden>
+    <div className="reveal-fly pointer-events-none absolute z-50" style={style} data-testid="fly-to-slot" data-tier={flight.tier} aria-hidden>
       <ItemIcon slot={flight.slot} tier={flight.tier} glow pixel={pixel} label="" />
     </div>
   );

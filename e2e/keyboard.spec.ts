@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { bossOutcome } from "../src/lib/scoring/boss";
 import { gsForTier } from "../src/lib/scoring/gs";
 
-import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, topAnswers, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, nextRoom, topAnswers, waitForRoom } from "./helpers";
 
 /**
  * Keyboard-only play (PLAN.md step 26): a full Normal run on the E2E date without touching the mouse. From the home,
@@ -70,17 +70,21 @@ test("a full Normal run, the result and the home, with the keyboard only", async
 
   const announcer = page.getByTestId("announcer");
   for (const r of rooms.slice(0, 6)) {
-    await waitForRoom(page, r.room);
+    // Between rooms Enter goes on (step 29): focus never leaves the input.
+    if (r.room === 1) await waitForRoom(page, 1);
+    else await nextRoom(page, r.room - 1, { via: "enter" });
     // Screen readers hear the room open with its category.
     await expect(announcer).toContainText(await page.getByTestId("room-name").innerText());
     const game = top[r.room - 1];
     await answerByKeyboard(page, { id: game.id, name: names.get(game.id)! });
     await expect(page.getByTestId("outcome")).toHaveAttribute("data-tier", game.tier);
     await expect(announcer).toContainText("GS", { timeout: 5_000 });
+    // The outcome and the way on, said once.
+    await expect(announcer).toContainText(`Pulsa Enter para entrar a la sala ${r.room + 1}.`);
   }
 
   // Room 7: a wrong guess (the retry notice is announced), then another (an empty slot).
-  await waitForRoom(page, 7);
+  await nextRoom(page, 6, { via: "enter" });
   await answerByKeyboard(page, { id: wrong[0], name: names.get(wrong[0])! });
   await expect(page.getByTestId("notice")).not.toBeEmpty();
   await expect(page.getByTestId("answer-input")).toBeFocused();

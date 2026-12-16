@@ -129,17 +129,18 @@ export const GAME_CONFIG = {
   },
 
   /**
-   * Room-to-room sequence (spec §10.1, PLAN.md step 13). After an answer: walk to the chest, open it, hold the
-   * loot, walk out through the door, fade, walk into the next room. The whole sequence stays within
-   * `maxRoomToRoomMs`, plus the tier's `extraRevealHoldMs` (DECISIONS L3); the timer only runs once the next
-   * room's input is active.
+   * Between rooms (spec §10.1, PLAN.md steps 13 and 29). After an answer: walk to the chest, open it, hold the loot
+   * (or show the failure); then the game waits for the player (D88). Going on: walk out through the door, fade, walk
+   * into the next room, whose timer only starts then. Each half has its limit, not counting the server's replies:
+   * from the answer's reply to the way on showing, `maxOutcomeMs` plus the tier's `extraRevealHoldMs` (DECISIONS L3);
+   * from the tap to asking for the next room, `maxAdvanceMs`.
    */
   transitions: {
     walkToChestMs: 350,
     chestOpenMs: 250,
-    /** How long the loot stays up before the adventurer walks on. */
+    /** How long the loot stays up before it flies to its slot and the way on shows. */
     revealHoldMs: 900,
-    /** Epic and Legendary loot stays up longer (DECISIONS L3); this time adds to `maxRoomToRoomMs` for that room. */
+    /** Epic and Legendary loot stays up longer (DECISIONS L3); this time adds to `maxOutcomeMs` for that room. */
     extraRevealHoldMs: { epic: 250, legendary: 500 } as Readonly<Partial<Record<"common" | "uncommon" | "rare" | "epic" | "legendary", number>>>,
     /** A wrong answer or a timeout: after trying the chest, it stays locked (or lies open and empty) this long. */
     missHoldMs: 700,
@@ -147,7 +148,10 @@ export const GAME_CONFIG = {
     /** Fade between rooms (each way). */
     fadeMs: 150,
     walkInMs: 400,
-    maxRoomToRoomMs: 2500,
+    /** From the answer's reply to the way on showing (the outcome's plan is 1.5 s; a miss 1.3 s). */
+    maxOutcomeMs: 1600,
+    /** From the tap (or Enter) to asking for the next room (the walk out, the fade and the walk in: 1.0 s). */
+    maxAdvanceMs: 1100,
   },
 
   /**

@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { GAME_CONFIG, type GameMode } from "../src/config/game";
 import { puzzleDateAt } from "../src/lib/puzzles/day";
 
-import { gameNames, lockedRooms, pick, sql, topAnswers, waitForRoom, type Room } from "./helpers";
+import { gameNames, lockedRooms, nextRoom, pick, sql, topAnswers, waitForRoom, type Room } from "./helpers";
 
 /**
  * Security in a production build (PLAN.md step 26).
@@ -238,14 +238,15 @@ test("Normal in the browser: no response before the result leaks a room's answer
   record.setRoom(1);
   await pick(page, { id: top.id, name: names.get(top.id)! });
   await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "correct");
-  await waitForRoom(page, 2);
+  // Between rooms the player goes on (step 29); room 2 starts only then.
+  await nextRoom(page, 1);
   record.setRoom(2);
   // Normal's retry, then the empty slot: neither reply may say which game would have been right.
   await pick(page, { id: wrong[0], name: names.get(wrong[0])! });
   await expect(page.getByTestId("notice")).not.toBeEmpty();
   await pick(page, { id: wrong[1], name: names.get(wrong[1])! });
   await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "wrong");
-  await waitForRoom(page, 3);
+  await nextRoom(page, 2);
   record.setRoom(3);
 
   // Every response so far, searches apart (the whole catalogue by design, D19), checked against the room it came in.

@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { ForcedReveal } from "../src/components/scene/sequence";
-import { roomToRoomLimitMs } from "../src/components/scene/transition";
 import { GAME_CONFIG } from "../src/config/game";
 import { TIERS, type Tier } from "../src/lib/rarity/tiers";
 
-import { cleanUp, E2E_DATE, gameNames, lastTransitionMs, lockedRooms, pick, topAnswers, TRANSITION_SLACK_MS, waitForRoom } from "./helpers";
+import { cleanUp, E2E_DATE, gameNames, lockedRooms, nextRoom, pick, topAnswers, waitForRoom } from "./helpers";
 
 /**
  * The chest and item reveal in real rooms (step 15, DECISIONS L3), on desktop (layout C) and on a phone (layout A).
@@ -90,8 +89,8 @@ for (const device of ["desktop", "phone"] as const) {
       let previous: Tier | null = null;
       for (const [i, tier] of TIERS.entries()) {
         const room = i + 1;
-        await waitForRoom(page, room);
-        if (room > 1) expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(previous) + TRANSITION_SLACK_MS);
+        if (room === 1) await waitForRoom(page, 1);
+        else await nextRoom(page, room - 1, { tier: previous });
         await force(page, tier);
         await pick(page, { id: top[i].id, name: names.get(top[i].id)! });
         await expectLoot(page, room, tier, top[i].tier, device);
@@ -99,8 +98,7 @@ for (const device of ["desktop", "phone"] as const) {
       }
 
       // Room 6: a wrong answer rattles the locked chest under a padlock.
-      await waitForRoom(page, 6);
-      expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(previous) + TRANSITION_SLACK_MS);
+      await nextRoom(page, 5, { tier: previous });
       if (device === "desktop") {
         await force(page, "wrong");
         await pick(page, { id: top[5].id, name: names.get(top[5].id)! });
@@ -113,8 +111,7 @@ for (const device of ["desktop", "phone"] as const) {
       await expect(page.locator('[data-testid="hud-inventory"] [data-room="6"]')).toHaveAttribute("data-tier", device === "desktop" ? top[5].tier : "");
 
       // Room 7: a timeout opens the chest dark and empty, to dust and moths.
-      await waitForRoom(page, 7);
-      expect(await lastTransitionMs(page)).toBeLessThanOrEqual(roomToRoomLimitMs(null) + TRANSITION_SLACK_MS);
+      await nextRoom(page, 6, { tier: null });
       if (device === "desktop") {
         await force(page, "timeout");
         await pick(page, { id: top[6].id, name: names.get(top[6].id)! });

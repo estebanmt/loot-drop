@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { GAME_CONFIG } from "../src/config/game";
 import { bossRequirement } from "../src/lib/scoring/boss";
 
-import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, pick, waitForRoom, wrongFor } from "./helpers";
+import { cleanUp, E2E_DATE, expectBossFight, gameNames, lockedRooms, nextRoom, pick, waitForRoom, wrongFor } from "./helpers";
 
 /**
  * The boss fight after room 7 (PLAN.md step 17, DECISIONS L4: strike exchange). Each test plays a quick Hardcore
@@ -24,7 +24,8 @@ async function playToTheBoss(page: Page) {
   const playerId = await page.evaluate(() => localStorage.getItem("loot-drop:player-id") ?? "");
   await page.getByTestId("enter-room").click();
   for (const [i, id] of wrong.entries()) {
-    await waitForRoom(page, i + 1);
+    if (i === 0) await waitForRoom(page, 1);
+    else await nextRoom(page, i);
     await pick(page, { id, name: names.get(id)! });
     await expect(page.getByTestId("outcome")).toHaveAttribute("data-kind", "wrong");
   }

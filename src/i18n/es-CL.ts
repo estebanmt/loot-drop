@@ -160,6 +160,8 @@ export const esCL = {
     roomStarted: "Sala {room} de {total}. {prompt} {category}. Tienes {seconds} segundos.",
     timeLeft: "Quedan {seconds} segundos",
     found: "{item}: {tier}, más {gs} GS.",
+    /** After a room's outcome (step 29, D88): how to go on. */
+    goOn: "Pulsa Enter para entrar a la sala {room}.",
     boss: "{outcome}. GS {gs} de {requirement}.",
     /** A tier's pips (DECISIONS L8): "Raro, 3 de 5". */
     tierRank: "{tier}, {rank} de 5",
