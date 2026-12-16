@@ -1,6 +1,6 @@
 # Loot Drop
 
-Daily video game trivia: an adventurer walks through 7 dungeon rooms, names a game that fits each room's category, and the rarer the answer, the rarer the loot. Reach the boss's Gear Score requirement to win.
+Daily video game trivia: an adventurer walks through 7 dungeon rooms, names a game that fits each room's category, and the rarer the answer, the rarer the loot. Reach the boss's Aura requirement to win (Aura was called Gear Score, GS, until step 30; the code still says `gs`).
 
 - Design: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md)
 - Implementation plan and progress: [`PLAN.md`](PLAN.md)
@@ -39,7 +39,7 @@ npx playwright install chromium   # once, for the browser tests
 | `npm run categories:list [-- --mode hardcore] [--out FILE] [--force]` | Every valid category of a mode as an editable checklist (default `docs/categories/normal.md`; refuses to overwrite without `--force`), and how many the curation (`src/config/category-curation.ts`, D39) leaves out |
 | `npm run categories:preview -- --mode hardcore --sample 30` | Valid categories per mode and template, the spec's examples, and a sample with names, pool sizes, tiers and top/bottom games (`--kind franchise`, `--seed 7`, `--summary`) |
 | `npm run puzzles:generate -- --days 7 [--dry-run] [--from YYYY-MM-DD] [--mode normal]` | Candidate puzzles for upcoming days (see "Puzzles") |
-| `npm run tuning:simulate -- --days 14 --runs 2000` | Simulated runs over the generator's puzzles: GS distribution and win rate per mode (D75); writes nothing |
+| `npm run tuning:simulate -- --days 14 --runs 2000` | Simulated runs over the generator's puzzles: Aura distribution and win rate per mode (D75); writes nothing |
 
 ## Database
 
@@ -65,11 +65,11 @@ Every run scans IGDB in full and writes only changed rows, so reruns write almos
 
 ## Game rules
 
-Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, attempts, tier shares, Gear Score, boss requirements, autocomplete minimums, pool sizes, popularity weights. The rules are pure, unit-tested functions:
+Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, attempts, tier shares, Aura per tier (`gearScore`), boss requirements, autocomplete minimums, pool sizes, popularity weights. The rules are pure, unit-tested functions:
 
 - `src/lib/popularity/prior.ts`: the popularity prior (D7), `0.6 · norm(log(1 + Played · 1e6)) + 0.4 · norm(log(1 + ratings))`, min–max normalised over the catalogue.
 - `src/lib/rarity/tiers.ts`: tiers by share of a category's popularity (spec §5.3, D25), with cutoffs stored as popularity thresholds (D13).
-- `src/lib/scoring/`: Gear Score and the boss check; `src/lib/runs/rules.ts`: attempts and the room deadline (start + timer + grace).
+- `src/lib/scoring/`: Aura (`gs.ts`) and the boss check; `src/lib/runs/rules.ts`: attempts and the room deadline (start + timer + grace).
 - `src/lib/items/names.ts`: item names in both languages ("Botas Legendarias de Okami" / "Legendary Boots of Okami"); `src/lib/share/share-text.ts`: the share text.
 
 ## Categories
@@ -111,7 +111,7 @@ Every tunable number is in [`src/config/game.ts`](src/config/game.ts): timers, a
   - **Rename** a room in both languages (3–80 characters, no repeated name within the puzzle), locked puzzles too.
   - Nothing before today is changed, and 2000-01-01 (the E2E date) never is.
 - **Reports:** pending answer reports, one entry per game and room. Approving adds the game to `accepted_answers`; from the next answer on (runs in progress included) it is valid, at the tier the room's stored cutoffs give its popularity. Finished runs keep their result. Unreleased games (D17) and reports from before launch can't be approved.
-- **Tuning:** per mode and day, runs started and finished, win rate, median GS, the GS distribution against the boss requirement, and each room's answer rate.
+- **Tuning:** per mode and day, runs started and finished, win rate, median Aura, the Aura distribution against the boss requirement, and each room's answer rate.
 
 ### Weekly sync (GitHub Actions)
 
@@ -128,11 +128,11 @@ The workflow sets `DATABASE_URL` from `DATABASE_URL_UNPOOLED`, as game-grid's do
 
 ## Playing (plain game)
 
-PLAN.md step 9: the whole game with plain components, before any art. `/` shows the puzzle number, the countdown, both modes (with today's result or "continue") and the stats; `/play/normal` and `/play/hardcore` run the day's puzzle. A room's category and timer appear when you enter it; the timer runs on the server's clock (D14). After room 7, the result: GS, the boss outcome, each item and the share text.
+PLAN.md step 9: the whole game with plain components, before any art. `/` shows the puzzle number, the countdown, both modes (with today's result or "continue") and the stats; `/play/normal` and `/play/hardcore` run the day's puzzle. A room's category and timer appear when you enter it; the timer runs on the server's clock (D14). After room 7, the result: Aura, the boss outcome, each item and the share text.
 
 - Languages (D11): `src/i18n/{es-CL,en}.ts` (plain strings with `{placeholders}`, typed to the same keys), kept in the `loot-drop-locale` cookie; es-CL by default, `<html lang>` follows it. Category and item names come from the server in both languages.
 - Browser storage (`src/lib/plays/storage.ts`): the anonymous player id, each day's run (so the home page shows it instantly) and each mode's history; the server stays the source of truth and a reload resumes the run, timer included.
-- Stats (`src/lib/stats/stats.ts`, spec §9): played, wins, win %, current and best streak (consecutive days won, D35), best GS, items per tier and empty slots. Dates before launch don't count.
+- Stats (`src/lib/stats/stats.ts`, spec §9): played, wins, win %, current and best streak (consecutive days won, D35), best Aura, items per tier and empty slots. Dates before launch don't count.
 - Dev bar (only under `npm run dev`): play another day (`?date=`) and reset that day's run.
 
 ## Game API
@@ -230,7 +230,7 @@ Every push to `main` deploys to production on Vercel (`loot-drop-wheat.vercel.ap
 - **Answer reports:** `/admin/reports` lists "Creo que era correcta" reports from launch on, one entry per game and room, with the tier approval would give. Approve adds the game to that day's valid answers from the next guess on (finished runs keep their result); reject closes it. Both settle every pending report of that game in that room.
 - **Rerunning the catalogue sync:** GitHub → **Actions** → **Catalogue sync** → **Run workflow** (`main`), or from a shell with write access to the repository: `gh workflow run catalogue-sync.yml -R estebanmt/loot-drop`, then `gh run watch -R estebanmt/loot-drop`. Locally: `npm run catalogue:sync` then `npm run popularity:prior`. It writes only changed rows; `npm run ops:status` shows the newest games and the sync's result afterwards.
 - **Running the nightly job by hand:** `npm run cron:run` (needs the same `CRON_SECRET` in `.env` as in Vercel), or Vercel → **Settings** → **Cron Jobs** → **Run**. Every step is idempotent: a second run changes nothing. It also settles today if today was missed.
-- **Rechecking the tuning:** `/admin/tuning` (win rate, median GS, GS histogram against the boss requirement, answer rate per room) after the first week or two; the target is a 30–40 % win rate (spec §4). `npm run tuning:simulate -- --puzzles locked` replays the locked days. To change a requirement, add an entry to `GAME_CONFIG.bossRequirements` dated on a day nobody has played yet; never edit an entry whose days were played (D73).
+- **Rechecking the tuning:** `/admin/tuning` (win rate, median Aura, Aura histogram against the boss requirement, answer rate per room) after the first week or two; the target is a 30–40 % win rate (spec §4). `npm run tuning:simulate -- --puzzles locked` replays the locked days. To change a requirement, add an entry to `GAME_CONFIG.bossRequirements` dated on a day nobody has played yet; never edit an entry whose days were played (D73).
 - **A day has no puzzle** (players see "Puzzle no disponible: no puzzle yet", or the nightly check fails):
   1. `npm run ops:status`. If the day has candidates, the first visit locks the top one (D71); if it still shows nothing, run `npm run cron:run`, which approves and locks today and tomorrow.
   2. If the day has no candidates: `npm run puzzles:generate -- --from YYYY-MM-DD --days 1`, then `npm run cron:run`.

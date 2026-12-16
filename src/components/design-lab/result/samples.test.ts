@@ -68,7 +68,7 @@ describe("result lab samples", () => {
       it("shares a text that agrees with the result", () => {
         const [, squares, line] = shareTextOf(r, "es-CL").split("\n");
         assert.equal([...squares].length, GAME_CONFIG.rooms);
-        assert.ok(line.startsWith(`GS ${r.gs} · ${r.won ? "Jefe derrotado" : "Derrotado por el jefe"}`));
+        assert.ok(line.startsWith(`Aura ${r.gs} · ${r.won ? "Jefe derrotado" : "Derrotado por el jefe"}`));
       });
     });
   }

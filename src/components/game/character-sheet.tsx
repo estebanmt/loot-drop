@@ -3,6 +3,7 @@
 import { ItemIcon } from "@/components/scene/item-icon";
 import { GAME_CONFIG } from "@/config/game";
 import type { Dictionary } from "@/i18n";
+import { format } from "@/i18n/format";
 import { slotLabel, type Slot } from "@/lib/items/names";
 import type { Locale } from "@/lib/site";
 
@@ -37,7 +38,7 @@ export function CharacterSheet({ r, locale, dict, reduced, wide }: { r: ResultMo
             {slotLabel(s, locale)}
             <br />
             <b className="tabular-nums" style={{ color }}>
-              {room.gs} GS
+              {format(dict.run.auraAmount, { gs: room.gs })}
             </b>
           </span>
         </div>

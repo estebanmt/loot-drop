@@ -19,6 +19,9 @@ const MODE_NAMES: Record<Locale, Record<GameMode, string>> = {
   en: { normal: "Normal", hardcore: "Hardcore" },
 };
 
+/** The stat's name (step 30, D89; "GS" before), the same in both languages. */
+const AURA = "Aura";
+
 const OUTCOMES: Record<Locale, { won: string; lost: string }> = {
   "es-CL": { won: "Jefe derrotado ⚔️", lost: "Derrotado por el jefe 💀" },
   en: { won: "Boss defeated ⚔️", lost: "Defeated by the boss 💀" },
@@ -41,10 +44,10 @@ export interface ShareInput {
  *
  *   Loot Drop #142 · Normal
  *   ⬜🟦🟦🟩⬜🟪⬛
- *   GS 205 · Boss defeated ⚔️
+ *   Aura 205 · Boss defeated ⚔️
  *   lootdrop.example
  *
- * The GS and outcome are computed here from the rooms, so the text can't disagree with the scoring.
+ * The Aura (`gs`) and outcome are computed here from the rooms, so the text can't disagree with the scoring.
  */
 export function buildShareText({ puzzleNumber, date, mode, rooms, locale, site }: ShareInput): string {
   if (rooms.length !== GAME_CONFIG.rooms) {
@@ -56,7 +59,7 @@ export function buildShareText({ puzzleNumber, date, mode, rooms, locale, site }
   return [
     `${SITE_NAME} #${puzzleNumber} · ${MODE_NAMES[locale][mode]}`,
     squares,
-    `GS ${gs} · ${won ? OUTCOMES[locale].won : OUTCOMES[locale].lost}`,
+    `${AURA} ${gs} · ${won ? OUTCOMES[locale].won : OUTCOMES[locale].lost}`,
     site.replace(/^https?:\/\//, "").replace(/\/$/, ""),
   ].join("\n");
 }

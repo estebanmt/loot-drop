@@ -123,6 +123,6 @@ describe("tuning report", () => {
     );
     assert.equal(report.players.outcomes.timeout, 0.125);
     assert.equal(report.validTierShares.common, 1);
-    assert.match(formatModeReport(report), /boss at 200 GS · 2 puzzles/);
+    assert.match(formatModeReport(report), /boss at 200 Aura · 2 puzzles/);
   });
 });

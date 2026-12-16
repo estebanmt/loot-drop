@@ -78,7 +78,7 @@ test("a full Normal run, the result and the home, with the keyboard only", async
     const game = top[r.room - 1];
     await answerByKeyboard(page, { id: game.id, name: names.get(game.id)! });
     await expect(page.getByTestId("outcome")).toHaveAttribute("data-tier", game.tier);
-    await expect(announcer).toContainText("GS", { timeout: 5_000 });
+    await expect(announcer).toContainText("de Aura", { timeout: 5_000 });
     // The outcome and the way on, said once.
     await expect(announcer).toContainText(`Pulsa Enter para entrar a la sala ${r.room + 1}.`);
   }
@@ -95,7 +95,7 @@ test("a full Normal run, the result and the home, with the keyboard only", async
   const gs = top.slice(0, 6).reduce((sum, t) => sum + gsForTier(t.tier), 0);
   const boss = bossOutcome(gs, MODE, E2E_DATE);
   await expectBossFight(page, boss.won);
-  await expect(announcer).toContainText(`GS ${gs}`);
+  await expect(announcer).toContainText(`${gs} de Aura; el jefe pedía`);
   await expect(page.getByTestId("to-result")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("result-gs")).toHaveAttribute("data-gs", String(gs), { timeout: 60_000 });
@@ -104,7 +104,7 @@ test("a full Normal run, the result and the home, with the keyboard only", async
   const share = page.getByTestId("share-button");
   await tabTo(page, share);
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`GS ${gs}`);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`Aura ${gs} ·`);
 
   // Room 7's row opens with Enter on its summary; its report button works with Space.
   const row7 = page.locator('[data-testid="result-room"][data-room="7"]');

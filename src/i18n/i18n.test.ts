@@ -33,6 +33,30 @@ describe("dictionaries (i18n review, step 26)", () => {
   });
 });
 
+describe("Aura (step 30, D89): Gear Score's new name", () => {
+  const all = [...strings(esCL), ...strings(en)];
+  it("no string a player reads or hears still says GS or Gear Score", () => {
+    for (const [k, v] of all) {
+      assert.doesNotMatch(v, /\bGS\b/, k);
+      assert.doesNotMatch(v, /gear score/i, k);
+    }
+  });
+  it("every amount of it is named: each string with a {gs} says Aura", () => {
+    // Except the phone's boss-room counter, which has no room for it (D89): "Aura" is right under it.
+    const amounts = all.filter(([k, v]) => v.includes("{gs}") && k !== "run.bossNeedsShort");
+    assert.ok(amounts.length >= 20, `${amounts.length} strings with {gs}`);
+    for (const [k, v] of amounts) assert.match(v, /\bAura\b/, k);
+  });
+  it("reads as agreed (D89)", () => {
+    assert.equal(format(esCL.run.itemAura, { gs: 100 }), "+100 Aura");
+    assert.equal(format(esCL.result.overBy, { gs: 15 }), "Sobraron 15 de Aura");
+    assert.equal(format(esCL.result.shortBy, { gs: 35 }), "Faltaron 35 de Aura");
+    assert.equal(format(en.result.shortBy, { gs: 35 }), "35 Aura short");
+    assert.equal(format(esCL.a11y.found, { item: "Escudo Legendario de Chrono Trigger", tier: "Legendario", gs: 100 }), "Escudo Legendario de Chrono Trigger: Legendario, más 100 de Aura.");
+    assert.equal(format(en.a11y.boss, { outcome: en.result.won, gs: 215, requirement: 200 }), "Boss defeated. 215 Aura; the boss needed 200.");
+  });
+});
+
 describe("localeFromCookies", () => {
   it("reads the language cookie among others, and falls back to es-CL", () => {
     assert.equal(localeFromCookies(`a=1; ${LOCALE_COOKIE}=en; b=2`), "en");

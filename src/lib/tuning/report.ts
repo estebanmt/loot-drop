@@ -255,7 +255,7 @@ export function formatModeReport(report: ModeReport): string {
   const lines: string[] = [];
   const title = report.mode === "normal" ? "Normal" : "Hardcore";
   lines.push(
-    `══ ${title} · boss at ${report.requirement} GS · ${report.puzzles} puzzles · ${report.runsPerModel} runs per model · seed ${report.seed} ══`,
+    `══ ${title} · boss at ${report.requirement} Aura · ${report.puzzles} puzzles · ${report.runsPerModel} runs per model · seed ${report.seed} ══`,
   );
   lines.push("");
   lines.push(
@@ -286,7 +286,7 @@ export function formatModeReport(report: ModeReport): string {
   );
 
   lines.push("");
-  lines.push(`GS of "the players" (50-point bins, ▒ = boss defeated at ${report.requirement}):`);
+  lines.push(`Aura of "the players" (50-point bins, ▒ = boss defeated at ${report.requirement}):`);
   const max = Math.max(...report.players.bins.map((b) => b.share));
   for (const b of report.players.bins) {
     if (b.from > 0 && b.share === 0 && b.from > report.players.p90 + 100) continue;
@@ -308,7 +308,7 @@ export function formatModeReport(report: ModeReport): string {
 /** Side by side: the key figures of the same simulation under several seeds. */
 export function formatSeedComparison(reports: readonly ModeReport[]): string {
   const seeds = [...new Set(reports.map((r) => r.seed))];
-  const lines: string[] = [`Seeds side by side (${seeds.join(" vs ")}): median GS · win rate · requirement for 30 / 35 / 40 %`];
+  const lines: string[] = [`Seeds side by side (${seeds.join(" vs ")}): median Aura · win rate · requirement for 30 / 35 / 40 %`];
   for (const mode of [...new Set(reports.map((r) => r.mode))]) {
     const mine = reports.filter((r) => r.mode === mode);
     lines.push(`${mode} (boss at ${mine[0].requirement}):`);

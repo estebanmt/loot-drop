@@ -39,7 +39,7 @@ export const esCL = {
     /** A mode's state today, in its tab. */
     fresh: "Sin jugar hoy",
     playing: "En curso · sala {room} de 7",
-    done: "GS {gs} · {outcome}",
+    done: "Aura {gs} · {outcome}",
     /** "Botín de hoy 3/7", over the chosen mode's slots. */
     loot: "Botín de hoy {n}/7",
     enter: "Entrar",
@@ -59,7 +59,15 @@ export const esCL = {
     prompt: "Nombra un juego de:",
     inventory: "Inventario",
     score: "Puntaje",
-    bossNeeds: "El jefe pide {gs} GS",
+    /** The stat the loot adds up to (step 30, D89; Gear Score before): the desktop panel's unit after the total. */
+    aura: "Aura",
+    /** An amount of it: the phone HUD's total and each slot on the character sheet. */
+    auraAmount: "{gs} Aura",
+    /** The reveal's label, after the tier: "Legendario · +100 Aura". */
+    itemAura: "+{gs} Aura",
+    /** The boss fight's label, under the outcome. */
+    bossScore: "Aura {gs} / {requirement}",
+    bossNeeds: "El jefe pide {gs} de Aura",
     timerLabel: "Tiempo: {seconds} s",
     walking: "…",
     slot: "Espacio: {slot}",
@@ -68,8 +76,9 @@ export const esCL = {
     nextRoom: "Siguiente sala",
     toResult: "Ver resultado",
     bossRoom: "Jefe",
-    bossNeedsShort: "pide {gs} GS",
-    bossFight: "El jefe pide {requirement} GS. Tienes {gs} GS.",
+    /** The phone's room counter in the boss room: "Jefe · pide 150" (no unit: it wouldn't fit, and "295 Aura" is right under it, D89). */
+    bossNeedsShort: "pide {gs}",
+    bossFight: "El jefe pide {requirement} de Aura. Tienes {gs} de Aura.",
     placeholder: "Escribe un juego…",
     minChars: "Escribe al menos {count} caracteres",
     noResults: "Sin resultados",
@@ -91,8 +100,8 @@ export const esCL = {
   },
   result: {
     title: "Resultado",
-    gs: "GS {gs}",
-    requirement: "El jefe pide {requirement} GS",
+    gs: "Aura {gs}",
+    requirement: "El jefe pide {requirement} de Aura",
     won: "Jefe derrotado",
     lost: "Derrotado por el jefe",
     share: "Compartir",
@@ -100,8 +109,8 @@ export const esCL = {
     playOther: "Jugar {mode}",
     nextPuzzle: "Próximo puzzle en {time}",
     boss: "Jefe: {name}",
-    overBy: "{gs} GS de sobra",
-    shortBy: "Faltaron {gs} GS",
+    overBy: "Sobraron {gs} de Aura",
+    shortBy: "Faltaron {gs} de Aura",
     exactly: "Justo lo necesario",
     sheet: "Hoja de personaje",
     roomByRoom: "Sala por sala",
@@ -126,7 +135,7 @@ export const esCL = {
     winRate: "% victorias",
     currentStreak: "Racha actual",
     bestStreak: "Mejor racha",
-    bestGs: "Mejor GS",
+    bestGs: "Mejor Aura",
     tiers: "Objetos obtenidos",
     empty: "Espacios vacíos",
     none: "Aún no hay partidas en este modo.",
@@ -159,10 +168,12 @@ export const esCL = {
     suggestions: "Sugerencias",
     roomStarted: "Sala {room} de {total}. {prompt} {category}. Tienes {seconds} segundos.",
     timeLeft: "Quedan {seconds} segundos",
-    found: "{item}: {tier}, más {gs} GS.",
+    found: "{item}: {tier}, más {gs} de Aura.",
     /** After a room's outcome (step 29, D88): how to go on. */
     goOn: "Pulsa Enter para entrar a la sala {room}.",
-    boss: "{outcome}. GS {gs} de {requirement}.",
+    boss: "{outcome}. {gs} de Aura; el jefe pedía {requirement}.",
+    /** The result's meter. */
+    meter: "Aura: {gs} de {requirement}",
     /** A tier's pips (DECISIONS L8): "Raro, 3 de 5". */
     tierRank: "{tier}, {rank} de 5",
     exit: "Salir al inicio",

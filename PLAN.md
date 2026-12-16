@@ -37,6 +37,7 @@ Spec: [`docs/LOOT_DROP_SPEC.md`](docs/LOOT_DROP_SPEC.md) · Working rules: [`doc
 - [ ] 27. Production launch: environment, cron, secrets, launch checklist (built 2026-12-14; launch 2026-12-21, open items below)
 - [x] 28. Character picker: choose your adventurer
 - [x] 29. 🎨 A confirmation between rooms (lab, then build)
+- [x] 30. Gear Score becomes Aura
 
 ---
 
@@ -743,3 +744,17 @@ Conventions follow game-grid: kebab-case files, camelCase columns mapped to snak
 - **Tests:** `transition.test.ts`, `sequence.test.ts` (the wait, going on, a second tap, room 7), `between-rooms.test.ts`; E2E helper `nextRoom(page, from, { via, tier })` (click, tap, Enter, the door) used by `smoke`, `reveal`, `keyboard`, `room-screen`, `boss`, `character` and `security.prod`; new `room-advance.spec.ts`: a Hardcore wait longer than the room's timer (the next room still gets its whole 15 s, started on the tap), Enter, a tap on the button and a tap on the door on a 375 × 553 phone with the focus kept in the input, English on desktop with a reload while waiting and going on offline, and a day that ends while waiting.
 - **Checks:** lint, typecheck and 640 unit tests pass. `test:e2e`: 26 of 27 on the full run; the one failure (`character`) was the reload bug above, and after the fix `character` and `room-screen` pass (5 of 5). `room-advance` passed 4 of 4 in the full run. `test:e2e:prod`: the build passed, then the system stopped the run for low memory after 3 of 33. JS gzip (root and page entry files, same method before and after): home 162.0 → 162.2 KB, play page 178.0 → 180.1 KB.
 - **Open:** `test:e2e:prod` and a full `test:e2e` after the fix, once memory allows; the banner under the outcome label while waiting with the keyboard open (it was there for 1.5 s before, it now stays), and whether the next room's banner should unroll.
+
+### Step 30 — Gear Score becomes Aura
+
+- **Goal:** the loot adds up to Aura instead of Gear Score (GS); only the name changes (D89).
+- **Your answers (2026-12-16):** my recommendations: what players read and hear, the admin and the simulator, and the docs; not the code's names, the API, the database or the browser's saved data; "Aura" capitalised, in GS's position, "N de Aura" inside Spanish sentences; the HUD heading stays "Puntaje"; the labs keep "GS". After the build: the phone's boss-room counter drops the unit ("Jefe · pide 150"), option A of three.
+- **Built:**
+  - **The dictionaries:** every string with GS (home tab, HUD, boss room, result meter and margins, stats, screen-reader announcements), and new keys for the labels that were written into components: `run.aura`, `run.auraAmount`, `run.itemAura`, `run.bossScore`, `a11y.meter`. `room-screen.tsx` (reveal label, boss label, HUD totals), `character-sheet.tsx` (each slot) and `result-parts.tsx` (the meter's aria-label) read them.
+  - **The share text:** "Aura 205 · Jefe derrotado ⚔️" (`share-text.ts`), still 4 lines.
+  - **Admin and simulator:** the tuning page ("boss needs 200 Aura today", "Median Aura", the histogram) and `tuning:simulate`'s report.
+  - **Docs:** the spec says Aura throughout, with a line in §4 that it was Gear Score until this step; the README describes the game with Aura and keeps the config and file names (`gearScore`, `gs.ts`).
+  - **Untouched:** every number, `GAME_CONFIG`, the scoring code, the API, the schema (no migration), the run cache and the stats history, the labs' captions, `DECISIONS.md`'s and this plan's earlier "GS".
+- **Fit** (375 × 553, both languages, keyboard open and closed): the HUD total ("145 Aura"), the reveal and boss labels, the result meter on one line with "El jefe pide 150 de Aura", the margins, the sheet's slots, the stats modal, the desktop panel and dialogue box fit; the home's mode cards wrap at the same place as before. The boss-room counter didn't ("Jefe · pide 150 de Aura" is 179 px in 145 px), hence D89's shorter counter. Room counters with long slot names ("Room 2/7 · Off-hand") already wrapped on the smallest phones before this step; left as they are. The Open Graph image shows no score.
+- **Tests:** `i18n.test.ts` (no "GS" or "Gear Score" in either dictionary, every amount names Aura, the agreed phrasings), `share-text.test.ts` (Aura in both languages, wins and losses, 4 lines), `report.test.ts`, the result lab's sample test, `home.spec.ts` and `keyboard.spec.ts` (the home tab, the announcement, the copied share text).
+- **Checks:** lint, typecheck, 644 unit tests and build pass; `test:e2e` 27 of 27; `test:e2e:prod` 33 of 33 (the first complete run since step 27). The boss-room counter's change came after the e2e runs: lint, typecheck and unit tests rerun and pass; no browser test reads that line. Screenshots before and after, both languages: `docs/screenshots/step30/` (not committed).

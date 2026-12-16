@@ -676,7 +676,7 @@ export function RoomScreen({
           {outcome.itemName}
         </p>
         <p className="text-xs text-white/75">
-          {tierLabel(outcome.tier, locale)} · +{outcome.gs} GS
+          {tierLabel(outcome.tier, locale)} · {format(dict.run.itemAura, { gs: outcome.gs })}
           {outcome.forced && <ForcedTag />}
         </p>
       </>
@@ -701,7 +701,7 @@ export function RoomScreen({
         {bossLabel.won ? `${dict.result.won} ⚔️` : `${dict.result.lost} 💀`}
       </p>
       <p className="text-xs text-white/75">
-        GS {bossLabel.gs} / {bossLabel.requirement}
+        {format(dict.run.bossScore, { gs: bossLabel.gs, requirement: bossLabel.requirement })}
         {bossLabel.forced && <ForcedTag />}
       </p>
     </>
@@ -866,7 +866,7 @@ export function RoomScreen({
               <h3 className="font-pixel-art text-[10px] text-[#e0b04a]">{dict.run.score}</h3>
               <p className="font-pixel-art text-2xl text-white">
                 {shownGs}
-                <span className="ml-2 text-sm text-white/70">GS</span>
+                <span className="ml-2 text-sm text-white/70">{dict.run.aura}</span>
               </p>
               <div className="h-1.5 overflow-hidden rounded-sm bg-white/10">
                 <div className="h-full bg-[#e0b04a]" style={{ width: `${Math.min(100, (shownGs / bossNeeds) * 100)}%` }} />
@@ -892,7 +892,7 @@ export function RoomScreen({
               <p className="flex items-center gap-2">
                 {exit}
                 <span className="font-pixel-art text-[8px] text-[#e0b04a]" data-testid="score">
-                  {shownGs} GS
+                  {format(dict.run.auraAmount, { gs: shownGs })}
                 </span>
               </p>
             </div>

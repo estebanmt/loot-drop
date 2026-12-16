@@ -32,7 +32,7 @@ export default async function AdminTuningPage() {
             <h2 className="text-lg font-semibold">
               <span className="capitalize">{mode}</span>{" "}
               <span className="text-sm font-normal text-zinc-400">
-                · {finished} finished runs, {pct(finished ? wins / finished : null)} won · boss needs {bossRequirement(mode, today)} GS today
+                · {finished} finished runs, {pct(finished ? wins / finished : null)} won · boss needs {bossRequirement(mode, today)} Aura today
               </span>
             </h2>
             {ofMode.length === 0 && <p className="text-zinc-400">No runs yet.</p>}
@@ -61,7 +61,7 @@ function DayPanel({ day, today }: { day: DaySummary; today: string }) {
           ["Started", day.started],
           ["Finished", day.finished],
           ["Won", pct(day.winRate)],
-          ["Median GS", num(day.medianGs)],
+          ["Median Aura", num(day.medianGs)],
         ].map(([label, value]) => (
           <div key={label} className="rounded bg-zinc-900 py-1">
             <dt className="text-xs text-zinc-400">{label}</dt>
@@ -87,12 +87,12 @@ function GsHistogram({ day }: { day: DaySummary }) {
   return (
     <figure className="space-y-1">
       <figcaption className="text-xs text-zinc-400">
-        GS of finished runs (mean {num(day.meanGs)}), boss at {day.requirement}
+        Aura of finished runs (mean {num(day.meanGs)}), boss at {day.requirement}
       </figcaption>
       <div className="relative">
         <div className="flex h-24 items-end gap-0.5 border-b border-zinc-600">
           {day.buckets.map((b) => (
-            <div key={b.from} className="flex h-full flex-1 flex-col justify-end" title={`${b.from}–${b.to - 1} GS: ${b.count} run${b.count === 1 ? "" : "s"}`}>
+            <div key={b.from} className="flex h-full flex-1 flex-col justify-end" title={`${b.from}–${b.to - 1} Aura: ${b.count} run${b.count === 1 ? "" : "s"}`}>
               {b.count > 0 && <span className="text-center text-[10px] text-zinc-300 tabular-nums">{b.count}</span>}
               <div
                 className={`rounded-t ${b.from >= day.requirement ? "bg-amber-400" : "bg-sky-500"}`}

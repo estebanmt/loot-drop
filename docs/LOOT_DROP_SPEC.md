@@ -1,6 +1,6 @@
 # Loot Drop — Game Design Spec
 
-Daily video game trivia. An adventurer walks through 7 dungeon rooms. In each room the player names a video game that fits a category. A correct answer opens the room's chest, and the rarer the answer, the rarer the loot. The loot adds up to a Gear Score (GS). After room 7 the adventurer faces the dungeon boss: reach the boss's GS requirement to win.
+Daily video game trivia. An adventurer walks through 7 dungeon rooms. In each room the player names a video game that fits a category. A correct answer opens the room's chest, and the rarer the answer, the rarer the loot. The loot adds up to Aura. After room 7 the adventurer faces the dungeon boss: reach the boss's Aura requirement to win.
 
 Inspired by Formullion (formudle.com/formullion): a daily run of 7 timed categories, where rarer answers score more, with a spoiler-free coloured share row.
 
@@ -12,7 +12,7 @@ Inspired by Formullion (formudle.com/formullion): a daily run of 7 timed categor
 - One new puzzle per day, in two modes: **Normal** and **Hardcore**. Each mode has its own puzzle and its own stats.
 - 7 rooms per run, each with one category and a timer.
 - Answers come from autocomplete over the IGDB games in the existing database.
-- Rarity tiers, Gear Score, a boss check at the end.
+- Rarity tiers, Aura, a boss check at the end.
 - A result screen with a character sheet, a share text and an answer reveal.
 - Local stats: streak, win rate, tier distribution.
 - Answers are checked on the server; the valid answers never reach the browser.
@@ -32,11 +32,11 @@ Inspired by Formullion (formudle.com/formullion): a daily run of 7 timed categor
 1. Home screen: pick Normal or Hardcore. It shows today's puzzle number and the countdown to the next puzzle. If today's run is finished, it shows that result instead.
 2. Room 1 starts. The adventurer walks in; the room's category is shown on a banner above the chest.
 3. The timer starts. The player types and picks a game from autocomplete.
-4. The server checks the answer and returns: valid or not, and if valid, the tier and GS.
+4. The server checks the answer and returns: valid or not, and if valid, the tier and its Aura.
 5. **Correct:** the adventurer walks to the chest and opens it. The item pops out glowing in its tier colour, with a label such as "Rare Helm of Fatal Frame II", and fills that slot in the inventory bar.
 6. **Wrong or timeout:** the chest stays locked, or opens to dust. The slot is shown as empty.
 7. The game waits until the player goes on (a button, the door, or Enter; D88), then the adventurer walks through the door to the next room, whose timer starts then. Repeat until 7 rooms are done; after room 7 the boss fight follows on its own.
-8. Boss room: the adventurer, wearing all the gear found, fights the boss. GS at or above the requirement means the boss is defeated (win). Below means the adventurer is defeated (loss).
+8. Boss room: the adventurer, wearing all the gear found, fights the boss. Aura at or above the requirement means the boss is defeated (win). Below means the adventurer is defeated (loss).
 9. Result screen (§8).
 
 ### Rooms and slots
@@ -66,15 +66,17 @@ The item name is "{Tier} {Slot} of {Game name}", for example "Legendary Boots of
 | Autocomplete | Starts after 2 characters, shows cover art and year | Starts after 4 characters, text and year only |
 | Wrong guess | The first wrong guess in a room shakes the input and allows one retry. A second wrong guess or a timeout means an empty slot | The first wrong guess means an empty slot |
 | Rarity thresholds | Generous (§4) | Strict (§4) |
-| Boss GS requirement | 150 | 250 |
+| Boss Aura requirement | 150 | 250 |
 
 All numbers here and in §4 are starting values. Keep them in one config file, not scattered through the code.
 
 ---
 
-## 4. Rarity tiers and Gear Score
+## 4. Rarity tiers and Aura
 
-| Tier | Colour | Share emoji | Normal: share of category popularity | Hardcore: share of category popularity | GS |
+Aura was called Gear Score (GS) until step 30 (DECISIONS D89); only the name changed, and the code still calls it `gs`.
+
+| Tier | Colour | Share emoji | Normal: share of category popularity | Hardcore: share of category popularity | Aura |
 |---|---|---|---|---|---|
 | Common | Grey | ⬜ | First 20% | First 40% | 10 |
 | Uncommon | Green | 🟩 | Next 10% | Next 30% | 25 |
@@ -85,7 +87,7 @@ All numbers here and in §4 are starting values. Keep them in one config file, n
 Normal's split was changed from 50/30/15/4/1 to 20/10/10/30/30 (DECISIONS D38).
 | Empty (wrong or timeout) | Black | ⬛ | — | — | 0 |
 
-- Max GS is 700. Seven Commons give 70, seven Uncommons 175, seven Rares 315.
+- Max Aura is 700. Seven Commons give 70, seven Uncommons 175, seven Rares 315.
 - Tune the boss requirements so roughly 30–40% of runs win.
 
 ---
@@ -169,7 +171,7 @@ New puzzle at 00:00 UTC (configurable). Puzzle #1 is launch day.
 ## 8. Result screen
 
 - **Character sheet:** the adventurer wearing the 7 items, each labelled with its tier colour and item name, plus empty slots.
-- **GS total**, the boss requirement, and the outcome: "Boss defeated" or "Defeated by the boss".
+- **Aura total**, the boss requirement, and the outcome: "Boss defeated" or "Defeated by the boss".
 - **Share button:** copies the share text below. Use the Web Share API on mobile, with clipboard as the fallback.
 - **Reveal for each room:** the player's answer and tier, the 3 most common valid answers, and 3 of the rarest valid answers. Before launch these come from the frozen popularity order; once there is enough answer data, from real answers.
 - Countdown to the next puzzle, and a link to play the other mode.
@@ -178,7 +180,7 @@ New puzzle at 00:00 UTC (configurable). Puzzle #1 is launch day.
 ```
 Loot Drop #142 · Normal
 ⬜🟦🟦🟩⬜🟪⬛
-GS 205 · Boss defeated ⚔️
+Aura 205 · Boss defeated ⚔️
 lootdrop.example
 ```
 Hardcore uses the same format with "Hardcore". On a loss the second line ends "Defeated by the boss 💀".
@@ -186,7 +188,7 @@ Hardcore uses the same format with "Hardcore". On a loss the second line ends "D
 ---
 
 ## 9. Stats (stored in the browser)
-Kept separately for each mode: runs played, wins, win %, current and best streak, best GS, and a count of each tier earned. Shown in a stats modal.
+Kept separately for each mode: runs played, wins, win %, current and best streak, best Aura, and a count of each tier earned. Shown in a stats modal.
 
 ---
 
@@ -197,7 +199,7 @@ Kept separately for each mode: runs played, wins, win %, current and best streak
 - In each room: a chest in the centre, the category on a banner, sign or plaque, the door to the next room, the timer, and the answer input.
 - The inventory bar shows the 7 slots, filling as the run goes.
 - Animations: walk in, walk to the chest, chest opens, item rises with a glow in its tier colour (Legendary gets the biggest effect), item flies to its slot, walk out. On wrong: the chest rattles and stays locked, or opens to dust.
-- The boss fight is short (2–4 s), and its outcome follows from GS.
+- The boss fight is short (2–4 s), and its outcome follows from Aura.
 - Mobile first. The answer input must stay visible above the on-screen keyboard.
 - Respect `prefers-reduced-motion` with simpler fades.
 - The game must feel fast: from the answer to the way on showing takes at most 1.6 s (up to 2.1 s after an Epic or Legendary find, DECISIONS L3), and from the player's go-ahead to the next room at most 1.1 s (D88); the timer only runs while the input is active.
@@ -217,7 +219,7 @@ Every step involving visual design starts with a design lab: a dev-only route sh
 - Every step leaves the app runnable locally, with clear test instructions.
 - A dev-only date override (for example `?date=2026-12-24`) to play any day's puzzle, and a dev-only "reset today's run" control.
 - A seed script that creates a sample frozen puzzle for today in both modes, so the game can be played locally without the admin flow.
-- Unit tests for: tier calculation, GS totals, the boss check, attempt and timer rules, and the share text.
+- Unit tests for: tier calculation, Aura totals, the boss check, attempt and timer rules, and the share text.
 - An end-to-end smoke test that plays one full run.
 - Lint and typecheck pass on every step.
 
@@ -236,7 +238,7 @@ Every step involving visual design starts with a design lab: a dev-only route sh
 ## 13. Open decisions (use the default unless I say otherwise)
 | Decision | Default |
 |---|---|
-| Win condition | Boss GS requirement (Normal 150, Hardcore 250) |
+| Win condition | Boss Aura requirement (Normal 150, Hardcore 250) |
 | Daily reset | 00:00 UTC |
 | Puzzle approval | Admin page, 7 days ahead, auto-approve fallback |
 | Domain and name | "Loot Drop", Vercel default domain for now |

@@ -109,12 +109,12 @@ test("the home shows today's state, opens each mode, and has the stats and the l
     await expect(page.getByTestId("result-gs")).toContainText(String(gs), { timeout: 60_000 });
   });
 
-  await test.step("the finished state: GS, outcome, the result button; Hardcore is chosen first", async () => {
+  await test.step("the finished state: Aura, outcome, the result button; Hardcore is chosen first", async () => {
     await openHome(page);
     const normal = page.getByTestId("home-mode-normal");
     await expect(normal).toHaveAttribute("data-status", "done");
     await expect(normal).toHaveAttribute("data-won", String(won));
-    await expect(page.getByTestId("home-status-normal")).toHaveText(`GS ${gs} · ${won ? "Jefe derrotado ⚔️" : "Derrotado por el jefe 💀"}`);
+    await expect(page.getByTestId("home-status-normal")).toHaveText(`Aura ${gs} · ${won ? "Jefe derrotado ⚔️" : "Derrotado por el jefe 💀"}`);
     await expect(page.getByTestId("home-chosen-mode")).toHaveAttribute("data-mode", "hardcore");
     await expect(page.getByTestId("home-play-hardcore")).toHaveText(/Entrar: Hardcore/);
     await normal.click();
@@ -173,7 +173,7 @@ test("the home shows today's state, opens each mode, and has the stats and the l
     await expect(page.getByTestId("locale-en")).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByTestId("home-status-normal")).toHaveText(`GS ${gs} · ${won ? "Boss defeated ⚔️" : "Defeated by the boss 💀"}`);
+    await expect(page.getByTestId("home-status-normal")).toHaveText(`Aura ${gs} · ${won ? "Boss defeated ⚔️" : "Defeated by the boss 💀"}`);
     await expect(page.getByTestId("home-play-hardcore")).toHaveText(/Enter: Hardcore/);
     expect((await page.context().cookies()).find((c) => c.name === "loot-drop-locale")?.value).toBe("en");
     await page.getByTestId("locale-es-CL").click();

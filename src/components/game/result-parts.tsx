@@ -114,7 +114,7 @@ export function Doll({ r, locale, dict, pixel, pose, aura = true, className }: {
   );
 }
 
-/** GS against the boss's requirement: a bar with the requirement marked, counting up. */
+/** Aura (`gs` in the code) against the boss's requirement: a bar with the requirement marked, counting up. */
 export function GsMeter({ r, dict, reduced, at = R.meterAtMs, dark = true, compact = false }: { r: ResultModel; dict: Dictionary; reduced: boolean; at?: number; dark?: boolean; compact?: boolean }) {
   const gs = useCountUp(r.gs, at, R.meterCountMs, reduced);
   // The bar's scale: a bit past whichever is larger, so the mark and the fill both fit.
@@ -132,7 +132,7 @@ export function GsMeter({ r, dict, reduced, at = R.meterAtMs, dark = true, compa
           <span className={`text-xs ${dark ? "text-white/70" : "text-[#5b4a35]"}`}>{format(dict.result.requirement, { requirement: r.requirement })}</span>
         </div>
       )}
-      <div className={`relative h-3 rounded-sm ${dark ? "bg-white/10" : "bg-[#14101f]/15"}`} role="meter" aria-valuemin={0} aria-valuemax={scale} aria-valuenow={r.gs} aria-label={`GS ${r.gs} / ${r.requirement}`}>
+      <div className={`relative h-3 rounded-sm ${dark ? "bg-white/10" : "bg-[#14101f]/15"}`} role="meter" aria-valuemin={0} aria-valuemax={scale} aria-valuenow={r.gs} aria-label={format(dict.a11y.meter, { gs: r.gs, requirement: r.requirement })}>
         <div className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${fill * 100}%`, background: reached ? GOLD : BLOOD }} />
         <div className="absolute -inset-y-1 w-0.5" style={{ left: `${mark * 100}%`, background: dark ? "#fff" : "#14101f" }} title={`${r.requirement}`} />
       </div>
